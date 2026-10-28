@@ -50,6 +50,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
+import { sharedCatalogBackendFromEnv } from "./sharedCatalog";
 
 const DATABASE_NAME = "t3code:connection-runtime";
 const DATABASE_VERSION = 5;
@@ -527,6 +528,8 @@ export interface CatalogBackend {
 }
 
 function makeCatalogBackend(database: DatabaseHandle): CatalogBackend {
+  const shared = sharedCatalogBackendFromEnv();
+  if (shared !== null) return shared;
   const bridge = window.desktopBridge;
   if (bridge !== undefined) {
     return {
