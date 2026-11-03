@@ -1,35 +1,40 @@
+import { EnvironmentAuthorizationError } from "@t3tools/contracts/auth";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentAuthorizationError,
-  GitCommandError,
   ORCHESTRATION_PROTOCOL_HEADER,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   ORCHESTRATION_PROTOCOL_VERSION,
   ORCHESTRATION_PROTOCOL_VERSION_TEXT,
-  ORCHESTRATION_V2_WS_METHODS,
-  OrchestrationDispatchCommandError,
-  OrchestrationV2DispatchCommandError,
-  OrchestrationV2ThreadLaunchError,
-  ProjectMutationError,
-  SourceControlRepositoryError,
-  type OrchestrationV2Command,
-  type OrchestrationV2ShellHttpSnapshot,
-  type OrchestrationV2ThreadLaunchInput,
-  type OrchestrationV2ThreadProjection,
-  type ProjectCloneSnapshot,
-  type ProjectCloneStartInput,
-  type ProjectCloneStartResult,
-  type ProjectMutation,
-  type ThreadId,
-  type UsageSummaryInput,
+} from "@t3tools/contracts/environment";
+import {
+  GitCommandError,
   type VcsCreateRefInput,
   type VcsListRefsInput,
   type VcsListRefsResult,
   type VcsStatusLocalResult,
   type VcsStatusRemoteResult,
   type VcsSwitchRefInput,
-  WS_METHODS,
-  WsRpcGroup,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
+import { OrchestrationDispatchCommandError } from "@t3tools/contracts/orchestrationDispatch";
+import {
+  ORCHESTRATION_V2_WS_METHODS,
+  type OrchestrationV2Command,
+  OrchestrationV2DispatchCommandError,
+  type OrchestrationV2SearchThreadsInput,
+  type OrchestrationV2ShellHttpSnapshot,
+  OrchestrationV2ThreadLaunchError,
+  type OrchestrationV2ThreadLaunchInput,
+  type OrchestrationV2ThreadProjection,
+} from "@t3tools/contracts/orchestrationV2";
+import { type ProjectMutation, ProjectMutationError } from "@t3tools/contracts/project";
+import type {
+  ProjectCloneSnapshot,
+  ProjectCloneStartInput,
+  ProjectCloneStartResult,
+} from "@t3tools/contracts/projectClone";
+import { WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
+import { SourceControlRepositoryError } from "@t3tools/contracts/sourceControl";
+import type { UsageSummaryInput } from "@t3tools/contracts/usage";
 import { resolveRemoteWebSocketConnectionUrl } from "@t3tools/client-runtime/authorization";
 import { orchestrationProtocolCompatibilityError } from "@t3tools/client-runtime/connection";
 import {
@@ -52,7 +57,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Option from "effect/Option";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 import * as RpcClient from "effect/rpc/RpcClient";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as Socket from "effect/socket/Socket";
@@ -70,6 +75,7 @@ const isAuthorizationError = Schema.is(EnvironmentAuthorizationError);
 const isActionError = Schema.is(
   Schema.Union([
     GitCommandError,
+    OrchestrationDispatchCommandError,
     OrchestrationV2DispatchCommandError,
     OrchestrationV2ThreadLaunchError,
   ]),
@@ -111,8 +117,14 @@ const commandFailure = (serverId: string, command: OrchestrationV2Command) => {
       return `T3 server "${serverId}" did not accept the interruption.`;
     case "queued-run.cancel":
       return `T3 server "${serverId}" could not cancel a queued message.`;
-    default:
+    case "queued-run.edit":
+    case "queued-run.reorder":
+    case "queued-message.promote-to-steer":
+      return `T3 server "${serverId}" could not change the queued message.`;
+    case "runtime-request.respond":
       return `T3 server "${serverId}" did not accept the response.`;
+    default:
+      return `T3 server "${serverId}" did not accept the change to the session.`;
   }
 };
 
@@ -249,23 +261,58 @@ const makeEnvironment = Effect.fn("makeEnvironment")(function* (entry: ServerRec
     ),
   );
 
+  const sessionNotFound = (threadId: ThreadId) =>
+    new BridgeError({
+      message: `Session ${threadId} was not found on T3 server "${entry.id}". It may have been archived or deleted.`,
+    });
+
   /**
    * The thread's control state (runs, requests, checkpoints) in full, with
-   * only the recent timeline: status never needs the whole history.
+   * only the recent timeline, and the cursor to the history before it.
    */
-  const thread = (threadId: ThreadId) =>
+  const boundedThread = (threadId: ThreadId) =>
     orchestration(`/api/orchestration/threads/${threadId}/bounded`, (client) =>
       client.threadBoundedSnapshot({ headers, params: { threadId }, query: {} }),
     ).pipe(
-      Effect.map((snapshot) => snapshot.projection),
+      Effect.map((snapshot) => ({
+        projection: snapshot.projection,
+        historyCursor: snapshot.hasMoreHistory ? snapshot.historyCursor : null,
+      })),
       Effect.catch((error) =>
         error._tag === "EnvironmentResourceNotFoundError"
-          ? Effect.fail(
-              new BridgeError({
-                message: `Session ${threadId} was not found on T3 server "${entry.id}". It may have been archived or deleted.`,
-              }),
-            )
+          ? Effect.fail(sessionNotFound(threadId))
           : failRequest("thread")(error),
+      ),
+    );
+
+  /** Status never needs the whole history. */
+  const thread = (threadId: ThreadId) =>
+    boundedThread(threadId).pipe(Effect.map((snapshot) => snapshot.projection));
+
+  /** The conversation page that precedes `cursor`, oldest item first. */
+  const historyPage = (threadId: ThreadId, cursor: string) =>
+    orchestration(`/api/orchestration/threads/${threadId}/history`, (client) =>
+      client.threadHistoryPage({
+        headers,
+        params: { threadId },
+        query: { cursor, view: "conversation" },
+      }),
+    ).pipe(
+      Effect.map((page) => ({
+        items: page.items,
+        historyCursor: page.hasMoreHistory ? page.nextCursor : null,
+      })),
+      Effect.catch((error) =>
+        error._tag === "EnvironmentResourceNotFoundError"
+          ? Effect.fail(sessionNotFound(threadId))
+          : error._tag === "EnvironmentRequestInvalidError"
+            ? Effect.fail(
+                new BridgeError({
+                  message:
+                    "This history cursor is no longer valid. Start again from read_session_history without before.",
+                }),
+              )
+            : failRequest("thread history")(error),
       ),
     );
 
@@ -324,6 +371,22 @@ const makeEnvironment = Effect.fn("makeEnvironment")(function* (entry: ServerRec
     expiresAt: entry.expiresAt,
     shell,
     thread,
+    boundedThread,
+    historyPage,
+    archivedShell: rpc(
+      "archived sessions",
+      `T3 server "${entry.id}" did not list its archived sessions.`,
+      (client) => client[ORCHESTRATION_V2_WS_METHODS.getArchivedShellSnapshot]({}),
+    ),
+    searchThreads: (input: OrchestrationV2SearchThreadsInput) =>
+      rpc("search sessions", `T3 server "${entry.id}" could not search its sessions.`, (client) =>
+        client[ORCHESTRATION_V2_WS_METHODS.searchThreads](input),
+      ),
+    ensureScratchProject: rpc(
+      "scratch project",
+      `T3 server "${entry.id}" could not prepare its scratch folder.`,
+      (client) => client[WS_METHODS.projectsEnsureScratch]({}),
+    ),
     serverConfig,
     dispatch,
     launchThread,
