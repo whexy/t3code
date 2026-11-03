@@ -1,9 +1,9 @@
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2ThreadProjection,
   OrchestrationV2TurnItem,
-  RunId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import type { ThreadRunSummary, ThreadRuntimeSummary } from "@t3tools/client-runtime/state/models";
 import {
   deriveLatestThreadRun,
@@ -189,6 +189,9 @@ export function sessionState(signals: StateSignals): SessionState {
     case "preparing":
     case "starting":
       return "starting";
+    // Held by a request the user does not answer, such as a client tool call; T3 Code shows it as Working.
+    case "waiting":
+      return "running";
     case "cancelled":
       return "interrupted";
     case "rolled_back":

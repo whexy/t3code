@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { RunId, type OrchestrationV2ThreadProjection } from "@t3tools/contracts";
+import { RunId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -76,6 +77,24 @@ describe("get_session_status wait", () => {
       expect(status).toMatchObject({ state: "running", timed_out: false });
       expect(status.updates.at(-1)).toMatchObject({ text: "Fixed the retry loop" });
       expect(status.next_step).toContain("still working");
+    }),
+  );
+
+  it.effect("keeps waiting while the run is held by a request the user does not answer", () =>
+    Effect.gen(function* () {
+      const status = yield* waitForStatus.pipe(
+        Effect.provide(
+          watching([
+            projection(),
+            projection({
+              runs: [run({ status: "waiting" })],
+              runtimeRequests: [runtimeRequest("tool-1", "dynamic_tool_call")],
+            }),
+            projection({ runs: [finishedOne], items: [user, reply] }),
+          ]).layer,
+        ),
+      );
+      expect(status).toMatchObject({ state: "completed", timed_out: false });
     }),
   );
 
