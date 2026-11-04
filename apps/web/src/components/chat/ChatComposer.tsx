@@ -4599,9 +4599,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     <span dir="auto" className="block truncate text-start">
                       {offeredPromptSuggestion}
                     </span>
-                  ) : (
-                    gt`Ask anything...`
-                  )}
+                  ) : null}
                 </button>
                 {collapsedComposerImagePreviews}
                 <CollapsedComposerStopAction
@@ -4811,10 +4809,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                                 ? gt`Type your answer`
                                 : gt`Type your own answer, or leave this blank to use the selected option`
                             : projectSelectionRequired
-                              ? gt`Choose a project above to start a thread`
+                              ? gt`Choose a project below to start a thread`
                               : showProviderUnavailable
                                 ? gt`Enable a provider in Settings to send a message`
-                                : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                                : (offeredPromptSuggestion ?? DEFAULT_COMPOSER_PLACEHOLDER)
                       }
                       placeholderSuffix={
                         offeredPromptSuggestion !== null ? (
