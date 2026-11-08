@@ -29,6 +29,7 @@ export interface PullRequestListPreferences {
   readonly draft?: "only" | "hide" | undefined;
   readonly review?: NonNullable<PullRequestListFilters["review"]> | undefined;
   readonly checks?: NonNullable<PullRequestListFilters["checks"]> | undefined;
+  readonly upstream?: NonNullable<PullRequestListFilters["upstream"]> | undefined;
   readonly author?: string | undefined;
   readonly labels?: ReadonlyArray<string> | undefined;
   readonly sort?: PullRequestListSort | undefined;
@@ -68,6 +69,7 @@ export const PullRequestListPreferencesSchema = Schema.Struct({
   draft: PullRequestListFilters.fields.draft,
   review: PullRequestListFilters.fields.review,
   checks: PullRequestListFilters.fields.checks,
+  upstream: PullRequestListFilters.fields.upstream,
   author: Schema.optional(BoundedPreference),
   labels: Schema.optional(Schema.Array(BoundedPreference).check(Schema.isMaxLength(LABELS_MAX))),
   sort: Schema.optional(PullRequestListSort),
@@ -98,6 +100,7 @@ export function pullRequestListPreferences(
     ...(search.draft ? { draft: search.draft } : {}),
     ...(search.review ? { review: search.review } : {}),
     ...(search.checks ? { checks: search.checks } : {}),
+    ...(search.upstream ? { upstream: search.upstream } : {}),
     ...(search.author ? { author: boundPullRequestFilterText(search.author) } : {}),
     ...(search.labels?.length
       ? { labels: search.labels.slice(0, LABELS_MAX).map(boundPullRequestFilterText) }

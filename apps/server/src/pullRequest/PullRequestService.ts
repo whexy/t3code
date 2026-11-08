@@ -85,6 +85,7 @@ import {
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { foldPullRequestCompletionSearch } from "@t3tools/shared/pullRequestComposerTrigger";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
+import { repositoryViewsOf } from "./forkRepositoryViews.ts";
 
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -405,6 +406,7 @@ export interface SupportedProject {
    * provider with one account per host. Repositories with one share a viewer and batched reads.
    */
   readonly credentialScope: string;
+  readonly upstream: boolean;
 }
 
 interface IndexedProjectRepo {
@@ -1235,7 +1237,11 @@ const make = Effect.gen(function* () {
         ).pipe(Effect.map((folders) => [project, ...folders.flat()])),
       { concurrency: REPOSITORY_CONCURRENCY },
     )).flat();
-    const remoteHosts = yield* resolveRemoteHosts(expanded, filter);
+    const views = expanded.flatMap(repositoryViewsOf);
+    const remoteHosts = yield* resolveRemoteHosts(
+      views.map((view) => view.project),
+      filter,
+    );
     const supported: Array<Omit<SupportedProject, "credentialScope">> = [];
     const unimplemented = new Map<
       string,
@@ -1245,8 +1251,8 @@ const make = Effect.gen(function* () {
     const refinedProjectIdsByHost = new Map<string, ProjectId[]>();
     const projectIdsByRepoKey = new Map<string, ProjectId[]>();
     const reposByProjectId = new Map<ProjectId, Array<IndexedProjectRepo>>();
-    const seen = new Set<string>();
-    for (const project of expanded) {
+    const seen = new Map<string, number>();
+    for (const { project, upstream } of views) {
       if (filter.projectId !== undefined && project.id !== filter.projectId) continue;
       if (filter.projectIds !== undefined && !filter.projectIds.includes(project.id)) continue;
       const identity = project.repositoryIdentity;
@@ -1266,7 +1272,7 @@ const make = Effect.gen(function* () {
       if (host !== sourceControlDefinitions.changeRequestHost(identity, identity.provider)) {
         const projectIds = refinedProjectIdsByHost.get(host);
         if (projectIds === undefined) refinedProjectIdsByHost.set(host, [project.id]);
-        else projectIds.push(project.id);
+        else if (!projectIds.includes(project.id)) projectIds.push(project.id);
       }
       const registered = yield* registry.get(kind);
       const api = registered?.servesHost?.(host) === false ? null : registered;
@@ -1292,9 +1298,17 @@ const make = Effect.gen(function* () {
           projectRepos.push(repoEntry);
         }
       }
-      if (seen.has(key)) continue;
-      seen.add(key);
+      const seenAt = seen.get(key);
+      if (seenAt !== undefined) {
+        // A repository some project reads as its own is not anyone's upstream.
+        const held = supported[seenAt];
+        if (held?.upstream && !upstream) supported[seenAt] = { ...held, upstream: false };
+        continue;
+      }
+      seen.set(key, api === null ? -1 : supported.length);
       if (api === null) {
+        // A fork's upstream view is the same project its fork view counted.
+        if (upstream) continue;
         const counted = unimplemented.get(host);
         if (counted === undefined) unimplemented.set(host, { kind, projectCount: 1 });
         else counted.projectCount += 1;
@@ -1311,6 +1325,7 @@ const make = Effect.gen(function* () {
           repositoryKey ??
           sourceControlDefinitions.repositoryKeyFromRemote(`https://${host}/${repository}`),
         repositoryKey: canonicalKey,
+        upstream,
       });
     }
     const topologyAfter = yield* projects.topologyRevision;
@@ -1386,7 +1401,6 @@ const make = Effect.gen(function* () {
   const requireProject = (ref: PullRequestRef): Effect.Effect<SupportedProject, PullRequestError> =>
     listWorkspaceProjects({ projectId: ref.projectId }).pipe(
       Effect.flatMap(({ supported }): Effect.Effect<SupportedProject, PullRequestError> => {
-        const own = supported[0];
         const repository = ref.repository.trim();
         const host = ref.host?.trim().toLowerCase();
         const match = supported.find(
@@ -1396,7 +1410,7 @@ const make = Effect.gen(function* () {
         );
         if (match !== undefined) return Effect.succeed(match);
         if (host === undefined) {
-          if (own === undefined) {
+          if (supported.length === 0) {
             return Effect.fail(new PullRequestUnavailableError({ reason: "provider-unsupported" }));
           }
           return Effect.fail(
@@ -1454,6 +1468,7 @@ const make = Effect.gen(function* () {
                         `https://${host}/${repository}`,
                       ),
                       repositoryKey: null,
+                      upstream: false,
                     });
                   }
                 }
@@ -1747,6 +1762,7 @@ const make = Effect.gen(function* () {
       projectId: input.project.project.id,
       projectTitle: input.project.project.title,
       repository: input.project.repository,
+      ...(input.project.upstream ? { upstream: true } : {}),
       number: input.item.number,
       title: input.item.title,
       url: input.item.url,
@@ -1784,15 +1800,22 @@ const make = Effect.gen(function* () {
     const involvement = input.involvement ?? "all";
     const epochAtStart = epochCounter;
     const continuation = yield* decodeCursors(input.cursors);
+    const { upstream: upstreamFilter, ...rowFilters } = input.filters ?? {};
+    // Upstream rows are chosen by repository, so they never thin a host's pages.
+    const filters = Object.values(rowFilters).some((value) => value !== undefined)
+      ? rowFilters
+      : undefined;
     const {
       supported: projects,
       unimplemented,
       viewerRoots,
       refinedProjectIdsByHost,
     } = yield* listWorkspaceProjects(input);
-    const projectCounts = new Map<string, number>();
-    for (const { host } of projects) {
-      projectCounts.set(host, (projectCounts.get(host) ?? 0) + 1);
+    const hostProjectIds = new Map<string, Set<ProjectId>>();
+    for (const { host, project } of projects) {
+      const ids = hostProjectIds.get(host);
+      if (ids === undefined) hostProjectIds.set(host, new Set([project.id]));
+      else ids.add(project.id);
     }
 
     const viewerResults = yield* resolveViewers(projects, viewerRoots);
@@ -1827,7 +1850,7 @@ const make = Effect.gen(function* () {
           kind: forHost[0]!.kind,
           searchesOnHost: capabilities?.search ?? false,
           actions: capabilities?.actions ?? [],
-          projectCount: projectCounts.get(host) ?? 1,
+          projectCount: hostProjectIds.get(host)?.size ?? 1,
           projectIds: refinedProjectIdsByHost.get(host),
           configured,
           detail: error === null ? null : providerDetail(requirementOf, error),
@@ -1845,10 +1868,11 @@ const make = Effect.gen(function* () {
       })),
     ];
 
-    const selected =
-      continuation === null
-        ? projects
-        : projects.filter(({ cursorKey }) => continuation.has(cursorKey));
+    const selected = projects.filter(
+      ({ cursorKey, upstream }) =>
+        (continuation === null || continuation.has(cursorKey)) &&
+        (upstreamFilter === undefined || upstream === (upstreamFilter === "only")),
+    );
     const readable = selected.filter((project) => viewerFor(project) !== undefined);
     const unreadable = selected
       .filter((project) => viewerFor(project) === undefined)
@@ -1908,7 +1932,7 @@ const make = Effect.gen(function* () {
             viewer,
             limit,
             query: input.query,
-            filters: input.filters,
+            filters,
             ...(cursor === undefined
               ? {}
               : {
@@ -1937,7 +1961,7 @@ const make = Effect.gen(function* () {
               return {
                 key,
                 entries: items
-                  .filter((item) => matchesRowFilters(item, input.filters, viewer))
+                  .filter((item) => matchesRowFilters(item, filters, viewer))
                   .map((item) => toEntry({ project, item, viewer, observedAt })),
                 errors: [],
                 truncated: page.truncated,
@@ -1981,7 +2005,7 @@ const make = Effect.gen(function* () {
       const fill = (batch: RepositoryBatch, reads: number): Effect.Effect<RepositoryBatch> => {
         const cursor = batch.nextCursor === null ? null : parseListCursor(batch.nextCursor);
         if (
-          input.filters === undefined ||
+          filters === undefined ||
           cursor === null ||
           batch.errors.length > 0 ||
           batch.entries.length >= limit ||
@@ -2020,7 +2044,7 @@ const make = Effect.gen(function* () {
         viewer,
         limit,
         query: input.query,
-        filters: input.filters,
+        filters,
         ...(cursor === undefined
           ? {}
           : {
@@ -2071,7 +2095,7 @@ const make = Effect.gen(function* () {
               return Effect.succeed({
                 key: project.cursorKey,
                 entries: items
-                  .filter((item) => matchesRowFilters(item, input.filters, viewer))
+                  .filter((item) => matchesRowFilters(item, filters, viewer))
                   .map((item) => toEntry({ project, item, viewer, observedAt })),
                 errors: [],
                 truncated: page.truncated,
@@ -3728,7 +3752,7 @@ const make = Effect.gen(function* () {
       string | ReadonlyArray<string> | ReadonlyArray<ReadonlyArray<string>> | null
     >,
   ): PullRequestListFilters => {
-    const [draft, review, checks, author, labels, excludedLabels] = slots;
+    const [draft, review, checks, author, labels, excludedLabels, upstream] = slots;
     return {
       ...(typeof draft === "string" ? { draft: draft as "only" | "hide" } : {}),
       ...(typeof review === "string" ? { review: review as PullRequestListFilters["review"] } : {}),
@@ -3736,6 +3760,7 @@ const make = Effect.gen(function* () {
       ...(typeof author === "string" ? { author } : {}),
       ...(Array.isArray(labels) ? { labels: labels as ReadonlyArray<ReadonlyArray<string>> } : {}),
       ...(Array.isArray(excludedLabels) ? { excludedLabels } : {}),
+      ...(typeof upstream === "string" ? { upstream: upstream as "only" | "hide" } : {}),
     };
   };
 
@@ -3908,6 +3933,7 @@ const make = Effect.gen(function* () {
             input.filters.author ?? null,
             input.filters.labels ?? null,
             input.filters.excludedLabels ?? null,
+            input.filters.upstream ?? null,
           ],
       input.projectId ?? null,
       input.projectIds === undefined ? null : [...input.projectIds].sort(),
