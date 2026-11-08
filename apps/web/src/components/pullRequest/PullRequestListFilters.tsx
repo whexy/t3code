@@ -17,6 +17,7 @@ import {
   CircleXIcon,
   EyeOffIcon,
   FolderGit2Icon,
+  GitForkIcon,
   LayersIcon,
   ListFilterIcon,
   SearchIcon,
@@ -205,6 +206,12 @@ const CHECKS_OPTIONS = [
   { value: "passing", label: msg({ context: "checks filter" })`Passing`, Icon: CircleCheckIcon },
   { value: "failing", label: msg({ context: "checks filter" })`Failing`, Icon: CircleXIcon },
 ] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<string>>>;
+
+const UPSTREAM_OPTIONS = [
+  { value: UNFILTERED_VALUE, label: "All", Icon: LayersIcon },
+  { value: "hide", label: "Hide upstream", Icon: EyeOffIcon },
+  { value: "only", label: "Upstream only", Icon: GitForkIcon },
+] as const satisfies ReadonlyArray<PullRequestFilterOption<string>>;
 
 function PullRequestFilterRadioGroup<Value extends string>({
   label,
@@ -570,6 +577,7 @@ export function PullRequestFiltersMenu({
   onFilters,
   authorOptions = [],
   labelOptions = [],
+  upstreamAvailable = false,
   optionScope,
   host,
   hostOptions,
@@ -594,6 +602,8 @@ export function PullRequestFiltersMenu({
   onFilters: (filters: PullRequestListFilters) => void;
   authorOptions?: ReadonlyArray<PullRequestAuthorFacet>;
   labelOptions?: ReadonlyArray<PullRequestLabelFacet>;
+  /** Some project's origin is a fork, so the list holds its upstream's rows too. */
+  upstreamAvailable?: boolean;
   optionScope: ReadonlyArray<PullRequestFilterOptionScope>;
   host: string | undefined;
   hostOptions: ReadonlyArray<PullRequestFilterOption<string>>;
@@ -620,6 +630,7 @@ export function PullRequestFiltersMenu({
     filters.draft,
     filters.review,
     filters.checks,
+    filters.upstream,
     filters.author,
     ...selectedLabels,
   ].filter(Boolean).length;
@@ -716,6 +727,14 @@ export function PullRequestFiltersMenu({
           options={resolveFilterOptions(CHECKS_OPTIONS, resolve)}
           onChange={(checks) => updateFilter("checks", checks)}
         />
+        {upstreamAvailable ? (
+          <PullRequestFilterRadioSubmenu
+            label="Upstream"
+            value={filters.upstream ?? UNFILTERED_VALUE}
+            options={UPSTREAM_OPTIONS}
+            onChange={(upstream) => updateFilter("upstream", upstream)}
+          />
+        ) : null}
         {hostOptions.length > 2 ? (
           <>
             <MenuSeparator />
