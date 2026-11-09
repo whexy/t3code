@@ -49,6 +49,7 @@ import {
   PUBLISH_AGENT_ACTIVITY_SECRET,
   RELAY_ENVIRONMENT_CREDENTIAL_SECRET,
   RELAY_ISSUER_SECRET,
+  readSelfHostedPushTarget,
   RELAY_URL_SECRET,
 } from "../cloud/config.ts";
 import { EnvironmentSigningKey } from "../cloud/environmentKeys.ts";
@@ -176,6 +177,9 @@ function agentAwarenessPublishIdentity(
 }
 
 const CLEARED_PUBLISH_IDENTITY = agentAwarenessPublishIdentity(null);
+// After a failed publish the receiver may hold any state. This counts as live but matches no
+// real identity (those are "null" or JSON arrays and objects), so the next publish always sends.
+const UNACKNOWLEDGED_PUBLISH_IDENTITY = "unacknowledged";
 
 // A published tombstone stays recorded so repeats are skipped, but it is not live state.
 function hasLivePublishedState(
@@ -514,6 +518,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
       else pendingRemovals.delete(threadId);
       return savePendingRemovals;
     });
+  const pushTarget = yield* readSelfHostedPushTarget;
 
   const readSecretString = (name: string) =>
     secrets
@@ -525,6 +530,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
       );
 
   const readRelayConfig = Effect.gen(function* () {
+    if (pushTarget !== null) return pushTarget;
     const [url, issuer, environmentCredential] = yield* Effect.all(
       [
         readSecretString(RELAY_URL_SECRET),
@@ -538,9 +544,12 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
       : null;
   });
 
-  const readPublishAgentActivityEnabled = readSecretString(PUBLISH_AGENT_ACTIVITY_SECRET).pipe(
-    Effect.map(isAgentActivityPublishingEnabledValue),
-  );
+  const readPublishAgentActivityEnabled =
+    pushTarget !== null
+      ? Effect.succeed(true)
+      : readSecretString(PUBLISH_AGENT_ACTIVITY_SECRET).pipe(
+          Effect.map(isAgentActivityPublishingEnabledValue),
+        );
 
   const makeRelayClient = (relayConfig: {
     readonly url: string;
@@ -1028,10 +1037,17 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
         if (Option.isSome(error) && isRelayPublishRateLimitedError(error.value)) {
           return pausePublishing(threadId, error.value.retryAfterSeconds);
         }
-        return Effect.logWarning("agent activity publish failed", {
-          threadId,
-          cause: Cause.pretty(cause),
-        }).pipe(Effect.andThen(schedulePublishRetry(threadId)));
+        return Ref.update(publishedStateByThreadRef, (publishedStates) =>
+          new Map(publishedStates).set(threadId, UNACKNOWLEDGED_PUBLISH_IDENTITY),
+        ).pipe(
+          Effect.andThen(
+            Effect.logWarning("agent activity publish failed", {
+              threadId,
+              cause: Cause.pretty(cause),
+            }),
+          ),
+          Effect.andThen(schedulePublishRetry(threadId)),
+        );
       }),
       Effect.withSpan("AgentAwarenessRelay.publishThread"),
     );
@@ -1081,9 +1097,9 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
   });
 
   const publishActiveThreadsUnsafe = Effect.gen(function* () {
-    const relayUrl = yield* readSecretString(RELAY_URL_SECRET).pipe(
-      Effect.orElseSucceed(() => null),
-    );
+    const relayUrl =
+      pushTarget?.url ??
+      (yield* readSecretString(RELAY_URL_SECRET).pipe(Effect.orElseSucceed(() => null)));
     if (!relayUrl) {
       yield* Effect.logDebug("agent activity snapshot skipped; relay link credentials unavailable");
       return "unlinked" as const;
