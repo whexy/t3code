@@ -43,6 +43,7 @@ import {
   installAgentNotificationNavigation,
   setAgentNotificationPathname,
 } from "./features/agent-awareness/notificationNavigation";
+import { installSelfHostedPushRegistration } from "./features/agent-awareness/remoteRegistration";
 import {
   installAppShortcuts,
   republishAppShortcuts,
@@ -294,6 +295,7 @@ const appServiceDisposers = [
   installComposerAttachmentUploads(),
   startIncomingShareInbox(),
   installAgentNotificationNavigation(linkToAppPath),
+  installSelfHostedPushRegistration(),
   installAppShortcuts(linkToAppPath),
   installAppUpdateChecks(),
   installStoreUpdateChecks(),
