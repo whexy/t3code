@@ -204,7 +204,7 @@ it.effect("dispatches exactly the rendered prompt and logs the delivery", () =>
   ),
 );
 
-it("builds the relay hook URL from the managed tunnel's key, never the environment id", () => {
+it("builds hook URLs from the public address or the managed tunnel's key, never the environment id", () => {
   const relayUrl = "https://relay.example.com/";
   assert.equal(
     ScheduledTaskService.relayHookBaseUrl({
@@ -215,6 +215,13 @@ it("builds the relay hook URL from the managed tunnel's key, never the environme
   );
   for (const tunnelName of [undefined, "t3coderelay-managedendpoint", "x-0123456789ABCDEF"]) {
     assert.isNull(ScheduledTaskService.relayHookBaseUrl({ relayUrl, tunnelName }));
+  }
+  for (const [publicUrl, expected] of [
+    ["https://host-t3.example.com", "https://host-t3.example.com/api/hooks"],
+    ["https://host-t3.example.com/", "https://host-t3.example.com/api/hooks"],
+    ["https://proxy.example.com/t3//", "https://proxy.example.com/t3/api/hooks"],
+  ] as const) {
+    assert.equal(ScheduledTaskService.publicHookBaseUrl(new URL(publicUrl)), expected);
   }
 });
 
