@@ -92,6 +92,14 @@ describe("connection presentation", () => {
         relayHttpBaseUrl: "https://tunnel.example.test",
       }),
     ).toBe("https://tunnel.example.test/mcp");
+    expect(
+      environmentMcpUrl({
+        entry,
+        connectedTarget: lan.target,
+        publicUrl: "https://host-t3.example.test",
+        relayHttpBaseUrl: "https://tunnel.example.test",
+      }),
+    ).toBe("https://host-t3.example.test/mcp");
   });
 
   it("distinguishes initial connection, reconnect, and retry errors", () => {
