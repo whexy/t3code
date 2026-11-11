@@ -7,6 +7,7 @@ import {
 import { findVoiceDecoder } from "@t3tools/shared/m4a";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { MAX_SOCKET_ACK_WINDOW } from "@t3tools/shared/socketFrameParts";
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
@@ -220,11 +221,17 @@ export const make = Effect.gen(function* () {
 
   const databaseMigration = databaseMigrationHead(serverConfig.dbPath);
   const windowsDrivePaths = yield* opensWindowsDrivePaths();
+  const publicUrl = yield* Config.URL("T3CODE_PUBLIC_URL").pipe(Config.option);
   const baseDescriptor: Omit<ExecutionEnvironmentDescriptor, "label" | "platform"> = {
     environmentId,
     serverVersion: packageJson.version,
     orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
     ...(databaseMigration === undefined ? {} : { databaseMigration }),
+    ...(Option.isSome(publicUrl)
+      ? {
+          publicUrl: `${publicUrl.value.origin}${publicUrl.value.pathname.replace(/\/+$/, "")}`,
+        }
+      : {}),
     capabilities: {
       repositoryIdentity: true,
       connectionProbe: true,
