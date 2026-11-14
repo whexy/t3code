@@ -1,17 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  ProjectId,
-  RunId,
-  SourceControlProviderKind,
-  ThreadId,
-  type OrchestrationProjectShell,
-  type OrchestrationV2ShellSnapshot,
-  type OrchestrationV2ThreadShell,
-  type RepositoryIdentity,
-  type VcsListRefsInput,
-  type VcsRef,
-  type VcsStatusRemoteResult,
-} from "@t3tools/contracts";
+import { ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
+import type { VcsListRefsInput, VcsRef, VcsStatusRemoteResult } from "@t3tools/contracts/git";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import type {
+  OrchestrationV2ShellSnapshot,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as DateTime from "effect/DateTime";
@@ -21,7 +17,7 @@ import * as Schema from "effect/Schema";
 
 import { BridgeError, Environments, type T3Environment, type VcsReads } from "./environment.ts";
 import { redactRemoteUrl } from "./inspect.ts";
-import { appThread, at, callTool, fakeEnvironment, serverConfig } from "./testing.ts";
+import { appThread, at, callTool, fakeEnvironment, serverConfig, noCallbacks } from "./testing.ts";
 import { BridgeToolkitHandlersLive } from "./tools.ts";
 
 const isBridgeError = Schema.is(BridgeError);
@@ -150,7 +146,7 @@ function bridge(...environments: ReadonlyArray<T3Environment>) {
         }),
       ),
     ),
-    Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+    Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, noCallbacks)),
   );
 }
 

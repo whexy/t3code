@@ -1,28 +1,29 @@
 import {
   CheckpointId,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProviderDriverKind,
   CheckpointRef,
   CheckpointScopeId,
+  EnvironmentId,
   MessageId,
   NodeId,
   ProjectId,
-  ProviderInstanceId,
   RunId,
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2Checkpoint,
-  type OrchestrationV2Command,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2Run,
-  type OrchestrationV2RuntimeRequest,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2TurnItem,
-  type ServerConfig,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2Checkpoint,
+  OrchestrationV2Command,
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2Run,
+  OrchestrationV2RuntimeRequest,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerConfig } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as DateTime from "effect/DateTime";
@@ -31,9 +32,10 @@ import * as Layer from "effect/Layer";
 import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { McpSchema } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
 import type * as Tool from "effect/ai/Tool";
 
+import { SessionCallbacks } from "./callbacks.ts";
 import { BridgeError, Environments, type T3Environment } from "./environment.ts";
 import { BridgeToolkit, BridgeToolkitHandlersLive } from "./tools.ts";
 
@@ -98,8 +100,25 @@ export function threadServer(
   return { environment, sent, layer: bridgeLayer(environment) };
 }
 
-export function bridgeLayer(environment: T3Environment) {
+/** No callbacks armed; a test that sets one provides the real service. */
+export const noCallbacks = Layer.succeed(
+  SessionCallbacks,
+  SessionCallbacks.of({
+    set: Effect.fn("SessionCallbacks.set")(function* () {
+      return yield* Effect.die("unused set_session_callback");
+    }),
+    armed: Effect.fn("SessionCallbacks.armed")(function* () {
+      return yield* Effect.succeed(null);
+    }),
+  }),
+);
+
+export function bridgeLayer(
+  environment: T3Environment,
+  callbacks: Layer.Layer<SessionCallbacks> = noCallbacks,
+) {
   return BridgeToolkitHandlersLive.pipe(
+    Layer.provide(callbacks),
     Layer.provide(
       Layer.succeed(
         Environments,
