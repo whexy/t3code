@@ -24,12 +24,15 @@ import * as SecureStore from "expo-secure-store";
 import { useMessages, msg, useGT } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
+import { updateComposerDraftSettings } from "../../state/use-composer-drafts";
+import { markFreshSideChat } from "./freshSideChats";
 import { waitForThreadShell } from "./threadForkNavigation";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 
@@ -52,8 +55,9 @@ export type SideChatMessage = Pick<
 
 /**
  * Forks `source` at its latest stable point into a side chat, sends `message` there, and opens
- * it like any linked thread. Resolves false when the side chat did not start. `settings` are
- * what the parent's composer would send, which its thread gets only on its next send.
+ * it with `open`, or like any linked thread. Without a message it opens empty with `settings` in
+ * its composer. Resolves false when the side chat did not start. `settings` are what the
+ * parent's composer would send, which its thread gets only on its next send.
  */
 export function useStartSideChat() {
   const m = useMessages();
@@ -78,15 +82,16 @@ export function useStartSideChat() {
 
   const start = async (
     source: ScopedThreadRef,
-    message: SideChatMessage,
+    message: SideChatMessage | null,
     settings: { readonly runtimeMode: RuntimeMode; readonly modelSelection: ModelSelection },
+    open: (sideChat: ScopedThreadRef) => void,
     reuseUnconfirmed = true,
   ): Promise<boolean> => {
     const readShell = (threadId: ThreadId) =>
       appAtomRegistry.get(
         environmentThreadShells.threadShellAtom(scopeThreadRef(source.environmentId, threadId)),
       );
-    const turnKey = sideChatTurnKey(message);
+    const turnKey = message === null ? undefined : sideChatTurnKey(message);
     const reused = reuseUnconfirmed
       ? unconfirmedForks.readReusable(source, readShell, turnKey)
       : null;
@@ -131,8 +136,8 @@ export function useStartSideChat() {
       unconfirmedForks.clear(source, commandId, turnKey);
       const shell = readShell(targetThreadId);
       if (shell && threadRuntimeIsActive(shell.runtime))
-        armActivity(message.titleSeed || shell.title);
-      openLinkedThread(targetRef);
+        armActivity(message?.titleSeed || shell.title);
+      open(targetRef);
       return true;
     }
     // Stored before sending so an app restart while the fork is in flight still resends it.
@@ -168,7 +173,7 @@ export function useStartSideChat() {
     }
     // A reused fork-only side chat not yet loaded at the retry may turn out to have its own run.
     if (reused !== null && sideChatHasStarted(sideChat)) {
-      return start(source, message, settings, false);
+      return start(source, message, settings, open, false);
     }
     // A recovered fork may belong to another client even if it still has no messages.
     const discard = () => {
@@ -193,6 +198,14 @@ export function useStartSideChat() {
         discard();
         return false;
       }
+    }
+    if (message === null) {
+      updateComposerDraftSettings(scopedThreadKey(source.environmentId, targetThreadId), {
+        modelSelection: settings.modelSelection,
+      });
+      markFreshSideChat(targetRef);
+      open(targetRef);
+      return true;
     }
     const { titleSeed, draftAttachments: _draftAttachments, ...content } = message;
     const turnId = CommandId.make(uuidv4());
@@ -223,12 +236,13 @@ export function useStartSideChat() {
     }
     unconfirmedForks.clear(source, turnId, turnKey);
     armActivity(titleSeed || sideChat.title);
-    openLinkedThread(targetRef);
+    open(targetRef);
     return true;
   };
   return (
     source: ScopedThreadRef,
-    message: SideChatMessage,
+    message: SideChatMessage | null,
     settings: { readonly runtimeMode: RuntimeMode; readonly modelSelection: ModelSelection },
-  ) => start(source, message, settings);
+    open: (sideChat: ScopedThreadRef) => void = openLinkedThread,
+  ) => start(source, message, settings, open);
 }

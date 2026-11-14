@@ -11,7 +11,10 @@ import {
 } from "@t3tools/client-runtime/state/thread-list";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { serverEnvironment } from "../../state/server";
@@ -29,12 +32,14 @@ import { useAtomCommand } from "../../state/use-atom-command";
 
 import { AppBar } from "../../components/ui/AppBar";
 import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
+import { environmentThreadShells } from "../../state/threads";
 import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
 } from "../layout/AdaptiveWorkspaceLayout";
 import type { ThreadInspectorMode } from "./thread-inspector-navigation";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
+import { describeSideChatsAwaitingUser } from "./sideChatsStatus";
 import {
   threadTerminalMenu,
   useThreadGitMenuDefinition,
@@ -54,6 +59,8 @@ export function ThreadHeader(props: {
   readonly cwd: string | null;
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
+  /** Absent where this thread cannot have side chats. */
+  readonly sideChats?: { readonly thread: ScopedThreadRef; readonly onOpen: () => void };
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -128,16 +135,6 @@ export function ThreadHeader(props: {
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const actions: AppBarAction[] = [];
-  if (props.hasThreadCwd) {
-    actions.push({
-      accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
-      icon: "folder",
-      selected: filesVisible,
-      disabled: !props.gitControls.canOpenFiles,
-      separateBackground: false,
-      onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
-    });
-  }
   if (props.cwd && serverConfig?.availableEditors.includes("devin")) {
     actions.push({
       accessibilityLabel: gt`Open in ${{ editor: "Devin" }}`,
@@ -162,7 +159,49 @@ export function ThreadHeader(props: {
     gitMenu && props.activityMenu
       ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
       : (gitMenu ?? props.activityMenu);
-  const menus = [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null);
+  const sideChatsVisible = props.inspectorMode === "sideChats" && panes.auxiliaryPaneVisible;
+  const sideChatsStatus = useSideChatsStatus(props.sideChats?.thread ?? null);
+  const panelItems: AppBarMenuItem[] = [
+    ...(props.hasThreadCwd
+      ? [
+          {
+            id: "files",
+            title: gt`Files`,
+            icon: "folder",
+            selected: filesVisible,
+            disabled: !props.gitControls.canOpenFiles,
+            onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
+          },
+        ]
+      : []),
+    ...(props.sideChats
+      ? [
+          {
+            id: "side-chats",
+            title: gt`Side chats`,
+            icon: "bubble.left.and.bubble.right",
+            ...(sideChatsStatus === null ? {} : { subtitle: sideChatsStatus }),
+            selected: sideChatsVisible,
+            onPress: sideChatsVisible ? toggleAuxiliaryPane : props.sideChats.onOpen,
+          },
+        ]
+      : []),
+  ];
+  // Panels open beside the thread, so they share one button instead of one each.
+  const panelsMenu: AppBarMenu | null =
+    panelItems.length === 0
+      ? null
+      : {
+          title: gt`Panels`,
+          icon: "sidebar.right",
+          separateBackground: false,
+          ...(sideChatsStatus === null ? {} : { status: sideChatsStatus }),
+          items: panelItems,
+        };
+  // iOS lays out trailing items from the edge inward, so the first menu sits outermost.
+  const menus = [panelsMenu, threadMenu, terminalMenu].filter(
+    (menu): menu is AppBarMenu => menu != null,
+  );
 
   const bar = (
     <AppBar
@@ -197,4 +236,15 @@ export function ThreadHeader(props: {
       </View>
     </>
   );
+}
+
+const NO_SIDE_CHATS_ATOM = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]).pipe(
+  Atom.withLabel("mobile-thread-header-side-chats:none"),
+);
+
+function useSideChatsStatus(ref: ScopedThreadRef | null): string | null {
+  const sideChats = useAtomValue(
+    ref === null ? NO_SIDE_CHATS_ATOM : environmentThreadShells.sideChatsAtom(ref),
+  );
+  return describeSideChatsAwaitingUser(sideChats);
 }
