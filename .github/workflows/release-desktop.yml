@@ -483,7 +483,7 @@ jobs:
         shell: bash
         run: |
           brand=production
-          if [[ "${{ inputs.version }}" =~ -nightly\.[0-9]{8}\.[0-9]+$ ]]; then brand=nightly; fi
+          if [[ "${{ inputs.version }}" =~ -nightly\.[0-9]{8}\.[0-9]+(\.[0-9]+)?$ ]]; then brand=nightly; fi
           node scripts/apply-web-brand-assets.ts "$brand" apps/server/dist/client
 
       # Setup Vite+ selects the exact engines.node version from package.json.
