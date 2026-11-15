@@ -157,6 +157,7 @@ import {
   SavedBackendListRow,
 } from "./SavedEnvironmentRows";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
+import { PairDeviceDialog } from "./PairDeviceDialog";
 import {
   type ConnectDeviceRevokeRequest,
   RevokeConnectDeviceDialog,
@@ -1881,6 +1882,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               <ServerUpdatesAction targets={savedServerUpdateTargets} variant="ghost-muted" />
             ) : null}
             {/* Actions on several machines at once, such as linking several, go here. */}
+            <PairDeviceDialog savedEnvironments={savedEnvironments} />
             <AddEnvironmentDialog
               key={addPrefill?.environmentId ?? "any"}
               open={addBackendDialogOpen || addPrefill !== null}

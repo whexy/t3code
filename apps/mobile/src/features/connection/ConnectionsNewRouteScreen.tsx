@@ -26,7 +26,12 @@ import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../components/ui/AppText";
 import { FrostedCutout } from "../../components/ui/FrostedCutout";
 import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
-import { useRemoteConnections } from "../../state/use-remote-environment-registry";
+import { FleetPairing } from "@t3tools/client-runtime/connection";
+import { FleetPairingScanStatus, useFleetPairingScan } from "./useFleetPairingScan";
+import {
+  type PairingOutcome,
+  useRemoteConnections,
+} from "../../state/use-remote-environment-registry";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { CloudEnvironmentRows } from "./CloudEnvironmentRows";
@@ -127,6 +132,11 @@ function PairingForm({
   // Wait for a tap when sign-in comes first, and park the camera after a good scan.
   const [scannerPaused, setScannerPaused] = useState(signInFirst);
   const cameraActive = cameraPermission?.granted === true && screenFocused && !scannerPaused;
+  const fleetScan = useFleetPairingScan(() => {
+    setHostInput("");
+    setCodeInput("");
+    onChangeConnectionPairingUrl("");
+  }, routeFor !== undefined);
 
   const headerIconColor = useUniwindTheme()["--color-icon"];
 
@@ -175,6 +185,8 @@ function PairingForm({
       return;
     }
 
+    // A fleet code parks the camera too, so the code still in view is not redeemed again.
+    if (fleetScan.take(data, handleSubmit)) return setScannerPaused(true);
     setScannerLocked(true);
 
     try {
@@ -199,13 +211,14 @@ function PairingForm({
     }
   };
 
-  const handleSubmit = async () => {
-    const pairingUrl = buildPairingUrl(hostInput, codeInput);
+  const handleSubmit = async (redeemFleet?: () => Promise<PairingOutcome>) => {
+    if (!redeemFleet && fleetScan.take(hostInput, handleSubmit)) return;
+    const pairingUrl = buildPairingUrl(FleetPairing.unwrapSingleHostLink(hostInput), codeInput);
     setOwnAttempt(true);
     setSubmitError(null);
     setIsSubmitting(true);
-    onChangeConnectionPairingUrl(pairingUrl);
-    const outcome = await onConnectPress(pairingUrl, routeFor);
+    if (!redeemFleet) onChangeConnectionPairingUrl(pairingUrl);
+    const outcome = redeemFleet ? await redeemFleet() : await onConnectPress(pairingUrl, routeFor);
     if (!mountedRef.current) return;
     setIsSubmitting(false);
     setSubmitError(outcome.error);
@@ -280,6 +293,7 @@ function PairingForm({
             onScan={handleQrScan}
             onScanPress={() => void handleScanPress()}
           />
+          <FleetPairingScanStatus status={fleetScan.status} />
 
           <View collapsable={false} className="gap-2">
             <Text className="px-4 text-sm font-t3-medium text-foreground-muted">
