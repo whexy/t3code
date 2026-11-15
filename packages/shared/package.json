@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./devUpdates": {
+      "types": "./src/devUpdates.ts",
+      "import": "./src/devUpdates.ts"
+    },
     "./formatBytes": {
       "types": "./src/formatBytes.ts",
       "import": "./src/formatBytes.ts"
