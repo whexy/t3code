@@ -164,6 +164,8 @@ describe("attachment preview classification", () => {
     ["report.xls", "application/vnd.ms-excel", "unsupported"],
     ["image.bmp", "application/octet-stream", "image"],
     ["recording.mp3", "", "audio"],
+    ["thread.jsonl", "application/x-ndjson", "text"],
+    ["events", "application/jsonl", "text"],
     ["archive.zip", "application/zip", "archive"],
     ["misleading.json", "application/pdf", "pdf"],
   ])("classifies %s (%s) as %s", (name, mimeType, expected) => {
