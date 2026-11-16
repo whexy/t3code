@@ -1734,20 +1734,49 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
-    case "super-thread-board": {
+    case "super-thread-map": {
       const count = selected.length;
       label = done
         ? resolve(
-            msg(
-              "{count, plural, one {Updated the goal board {count} time} other {Updated the goal board {count} times}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Updated the task map ${{ count }} time`,
+                other: part`Updated the task map ${{ count }} times`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to update the goal board {count} time} other {Tried to update the goal board {count} times}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to update the task map ${{ count }} time`,
+                other: part`Tried to update the task map ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "super-thread-map-read": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Read the task map ${{ count }} time`,
+                other: part`Read the task map ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to read the task map ${{ count }} time`,
+                other: part`Tried to read the task map ${{ count }} times`,
+              },
+            )}`,
           );
       break;
     }
