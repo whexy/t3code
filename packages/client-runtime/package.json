@@ -204,6 +204,7 @@
     "./icon-search": "./src/iconSearch.ts",
     "./thread-group-editor": "./src/threadGroupEditor.ts",
     "./state/thread-groups": "./src/state/threadGroups.ts",
+    "./state/super-threads": "./src/state/superThreads.ts",
     "./state/thread-list": "./src/state/threadList.ts",
     "./state/thread-selection": "./src/state/threadSelection.ts",
     "./state/thread-status": "./src/state/threadStatus.ts",
