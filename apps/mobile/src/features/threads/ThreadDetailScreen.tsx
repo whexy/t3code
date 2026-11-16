@@ -458,7 +458,7 @@ const wakeAwareVisitShell = Atom.family((key: string) => {
   }).pipe(Atom.withLabel(`mobile-thread-visit-shell:${key}`));
 });
 
-const threadVisitTracker = createThreadVisitTracker({
+export const threadVisitTracker = createThreadVisitTracker({
   threadOpens,
   threadShellAtom: (ref) => wakeAwareVisitShell(threadKey(ref)),
   sessionGenerationAtom: environmentCatalog.sessionGenerationAtom,
