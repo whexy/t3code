@@ -293,7 +293,7 @@ import {
   useSidebarDrafts,
 } from "./sidebar/SidebarDraftBlock";
 import { SuperThreadSections } from "./superThread/SuperThreadSections";
-import { deriveSuperThreadSidebar } from "./superThread/superThread.logic";
+import { deriveSuperThreadSidebar, findSuperThreadMember } from "./superThread/superThread.logic";
 import {
   SidebarProjectFolderHeader,
   sidebarFolderRowId,
@@ -3143,9 +3143,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           await handleMultiSelectContextMenu(position, source);
           return;
         }
+        const member = findSuperThreadMember(superThreadSidebar.sections, threadKey);
         // Search results also reach threads in collapsed shelves, which are not rendered rows.
         const thread =
           threadByKeyRef.current.get(threadKey) ??
+          member ??
           searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey);
         if (!thread) return;
         const threadWorkspacePath =
@@ -3200,8 +3202,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 : {}),
               supports: {
                 settlement: configLoaded,
-                snooze: configLoaded,
-                pinning: configLoaded,
+                snooze: configLoaded && member === undefined,
+                pinning: configLoaded && member === undefined,
                 titleRegeneration: configLoaded,
               },
               snoozePresets,
@@ -3885,6 +3887,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         environmentLabelById={environmentLabelById}
                         routeThreadKey={routeRowThreadKey}
                         onSettle={attemptSettle}
+                        onContextMenu={handleThreadContextMenu}
+                        renamingThreadKey={renamingThreadKey}
+                        renamingTitle={renamingTitle}
+                        onStartRename={startThreadRename}
+                        onRenameTitleChange={setRenamingTitle}
+                        onCommitRename={commitThreadRename}
+                        onCancelRename={cancelThreadRename}
                       />,
                     ];
                     for (const item of sidebarListItems) {
