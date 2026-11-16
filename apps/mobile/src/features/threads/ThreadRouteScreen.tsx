@@ -170,6 +170,7 @@ import {
   forgetWorkspaceThread,
   workspaceThreadReopening,
 } from "../layout/workspace/workspace-selection-store";
+import { useSuperThreadPanelItems } from "../super-threads/useSuperThreadPanelItems";
 
 function firstRouteParam(value: string | string[] | undefined): string | null {
   const first = Array.isArray(value) ? value[0] : value;
@@ -740,6 +741,7 @@ function ThreadRouteContent(
     selectedEnvironmentConnection,
   } = useThreadSelection();
   useRememberThreadProject(selectedThreadProject);
+  const superThreadPanelItems = useSuperThreadPanelItems(selectedThread);
   const canOperateThread = useEnvironmentScope(
     selectedThread?.environmentId ?? null,
     AuthOrchestrationOperateScope,
@@ -1699,6 +1701,7 @@ function ThreadRouteContent(
                     },
                   })}
               onReturnToThread={props.onReturnToThread}
+              extraPanelItems={superThreadPanelItems}
             />
           )
         }
