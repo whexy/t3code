@@ -118,6 +118,7 @@ export const THREAD_SHELL_WIRE_POLICY = {
   activeOrderAt: "keep",
   tags: "keep",
   toolOverrides: "keep",
+  superThread: "keep",
   lastVisitedAt: "null",
   opens: "null",
   titleRegeneration: "null",
