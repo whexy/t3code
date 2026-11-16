@@ -146,6 +146,7 @@ import {
   type BulkThreadListHandlers,
 } from "../threads/ThreadListSelectionBar";
 import { SuperThreadListSections } from "../super-threads/SuperThreadListSections";
+import { superThreadLevelItems } from "../super-threads/superThreadLevel";
 import { useSuperThreadList } from "../super-threads/useSuperThreadList";
 
 interface HomeScreenProps {
@@ -1089,11 +1090,10 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       ) : null}
       <SuperThreadListSections
-        sections={superThreadList.sections}
+        list={superThreadList}
         pane={sidebarSurface ? "sidebar" : "screen"}
         selectedThreadKey={selectedThreadKey}
         onSelectThread={selectThread}
-        onSettleThread={handleSettleThread}
         memberRowHost={{
           fullSwipeWidth,
           onSwipeableWillOpen: handleSwipeableWillOpen,
@@ -1190,7 +1190,7 @@ export function HomeScreen(props: HomeScreenProps) {
                 onTouchEnd={(event) => trackListTouches(event, false)}
                 onTouchCancel={(event) => trackListTouches(event, false)}
                 renderScrollComponent={Platform.OS === "ios" ? renderHomeScrollView : undefined}
-                data={homeListItems}
+                data={superThreadLevelItems(superThreadList, homeListItems)}
                 renderItem={renderItem}
                 keyExtractor={keyExtractor}
                 getItemType={(item) =>
@@ -1206,7 +1206,9 @@ export function HomeScreen(props: HomeScreenProps) {
                 // Lifted above the rows so an iOS filter menu's dismissal morph is not covered.
                 ListHeaderComponentStyle={{ zIndex: 1 }}
                 ListFooterComponent={
-                  settledShelfExpanded && threadListLayout.hiddenSettledCount > 0 ? (
+                  superThreadList.open === null &&
+                  settledShelfExpanded &&
+                  threadListLayout.hiddenSettledCount > 0 ? (
                     <ThreadListShowMoreRow
                       pane={sidebarSurface ? "sidebar" : "screen"}
                       hiddenCount={threadListLayout.hiddenSettledCount}

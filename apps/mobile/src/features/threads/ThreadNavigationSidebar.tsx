@@ -125,6 +125,7 @@ import { useRememberThreadSearch } from "../home/useThreadSearchHistory";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useThreadListSelection } from "./ThreadListSelectionBar";
 import { SuperThreadListSections } from "../super-threads/SuperThreadListSections";
+import { superThreadLevelItems } from "../super-threads/superThreadLevel";
 import { useSuperThreadList } from "../super-threads/useSuperThreadList";
 
 type SidebarListItem =
@@ -848,11 +849,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   );
   const superThreadSections = (
     <SuperThreadListSections
-      sections={superThreadList.sections}
+      list={superThreadList}
       pane="sidebar"
       selectedThreadKey={activeNewTask ? null : props.selectedThreadKey}
       onSelectThread={handleSelectThread}
-      onSettleThread={settleThread}
       memberRowHost={{
         fullSwipeWidth: props.width - 20,
         onSwipeableWillOpen: handleSwipeableWillOpen,
@@ -930,7 +930,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 onLoad={shelfAnchor.sync}
                 renderScrollComponent={NativeScrollView}
                 itemLayoutAnimation={THREAD_LIST_ROW_LAYOUT}
-                data={listItems}
+                data={superThreadLevelItems(superThreadList, listItems)}
                 drawDistance={500}
                 estimatedItemSize={64}
                 maintainVisibleContentPosition={maintainVisibleContentPosition}
@@ -1001,7 +1001,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 onLayout={shelfAnchor.sync}
                 onLoad={shelfAnchor.sync}
                 itemLayoutAnimation={THREAD_LIST_ROW_LAYOUT}
-                data={listItems}
+                data={superThreadLevelItems(superThreadList, listItems)}
                 drawDistance={500}
                 estimatedItemSize={64}
                 maintainVisibleContentPosition={maintainVisibleContentPosition}

@@ -183,7 +183,7 @@ import {
   type SidebarRowToken,
 } from "@t3tools/client-runtime/thread-row-layout";
 
-interface StatusLabel {
+export interface StatusLabel {
   // Null when the icon and timer carry the status on their own.
   readonly label: string | Msg | null;
   readonly icon: AppSymbolName;
@@ -451,7 +451,7 @@ const LEGACY_MENU_ACTIONS: UnresolvedMenuAction[] = [
   },
 ];
 
-function ThreadListSection(props: {
+export function ThreadListSection(props: {
   readonly label: string;
   readonly pane?: "screen" | "sidebar";
 }) {
@@ -1555,6 +1555,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly simultaneousSwipeGesture?: ComponentProps<typeof ThreadSwipeable>["simultaneousWith"];
   /** A sample row in the layout editor: no swipe actions, context menu, or live lookups. */
   readonly preview?: boolean;
+  readonly statusOverride?: StatusLabel | null;
 }) {
   const { width: windowWidth } = useWindowDimensions();
   const metrics = useThreadRowMetrics();
@@ -1636,11 +1637,14 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     ids.has(thread.environmentId),
   );
   const syncing = !props.preview && liveSyncing;
-  const statusEntry = threadRowStatusLabel(status, {
-    goalActive: thread.goal?.status === "active",
-    // A completion read from rows that are still checking in can be old news.
-    unread: isUnread && !syncing,
-  });
+  const statusEntry =
+    props.statusOverride !== undefined
+      ? (props.statusOverride ?? undefined)
+      : threadRowStatusLabel(status, {
+          goalActive: thread.goal?.status === "active",
+          // A completion read from rows that are still checking in can be old news.
+          unread: isUnread && !syncing,
+        });
   const statusLabel = statusEntry && {
     ...statusEntry,
     label: statusEntry.label === null ? null : m(statusEntry.label),
