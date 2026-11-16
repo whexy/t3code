@@ -180,6 +180,7 @@ import {
   forgetWorkspaceThread,
   workspaceThreadReopening,
 } from "../layout/workspace/workspace-selection-store";
+import { useSuperThreadPanelItems } from "../super-threads/useSuperThreadPanelItems";
 
 const selectHasDeferredTurnWork = (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) =>
   rows.some((row) => row.item.deferredWork?.deferredTurn === true);
@@ -759,6 +760,7 @@ function ThreadRouteContent(
     selectedEnvironmentConnection,
   } = useThreadSelection();
   useRememberThreadProject(selectedThreadProject);
+  const superThreadPanelItems = useSuperThreadPanelItems(selectedThread);
   const canOperateThread = useEnvironmentScope(
     selectedThread?.environmentId ?? null,
     AuthOrchestrationOperateScope,
@@ -1744,6 +1746,7 @@ function ThreadRouteContent(
                     },
                   })}
               onReturnToThread={props.onReturnToThread}
+              extraPanelItems={superThreadPanelItems}
             />
           )
         }
