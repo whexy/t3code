@@ -180,7 +180,7 @@ import {
   forgetWorkspaceThread,
   workspaceThreadReopening,
 } from "../layout/workspace/workspace-selection-store";
-import { useSuperThreadPanelItems } from "../super-threads/useSuperThreadPanelItems";
+import { useSuperThreadPanel } from "../super-threads/useSuperThreadPanel";
 
 const selectHasDeferredTurnWork = (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) =>
   rows.some((row) => row.item.deferredWork?.deferredTurn === true);
@@ -760,7 +760,6 @@ function ThreadRouteContent(
     selectedEnvironmentConnection,
   } = useThreadSelection();
   useRememberThreadProject(selectedThreadProject);
-  const superThreadPanelItems = useSuperThreadPanelItems(selectedThread);
   const canOperateThread = useEnvironmentScope(
     selectedThread?.environmentId ?? null,
     AuthOrchestrationOperateScope,
@@ -934,6 +933,11 @@ function ThreadRouteContent(
           : chosenInspectorMode;
     return mode === "files" && selectedThreadCwd === null ? null : mode;
   })();
+  const superThreadPanel = useSuperThreadPanel({
+    thread: selectedThread,
+    inspectorMode,
+    choose: setChosenInspectorMode,
+  });
   const revealPreview = useEffectEvent(() => showInspector());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the workspace navigator's inspector pane when route params bring a preview target
   useEffect(() => {
@@ -1175,6 +1179,7 @@ function ThreadRouteContent(
               : []),
             { key: "files", render: renderFilesInspector, prewarm: true },
             { key: "sideChats", render: renderSideChatsInspector },
+            ...superThreadPanel.panes,
             { key: "git", render: renderGitInspector, prewarm: true },
             { key: "agents", render: renderAgentsInspector },
             ...(props.renderInspector ? [{ key: "route", render: props.renderInspector }] : []),
@@ -1746,7 +1751,7 @@ function ThreadRouteContent(
                     },
                   })}
               onReturnToThread={props.onReturnToThread}
-              extraPanelItems={superThreadPanelItems}
+              extraPanelItems={superThreadPanel.items}
             />
           )
         }
