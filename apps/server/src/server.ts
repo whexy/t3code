@@ -12,6 +12,7 @@ import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchRea
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
 import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.ts";
+import * as SuperThreadMemberWatch from "./superThread/superThreadMemberWatch.ts";
 // Effect wraps this raw Node HTTP server after its startup and write-error guards attach.
 // oxlint-disable effecttsgo/node-builtin-import
 import * as NodeHttp from "node:http";
@@ -1055,6 +1056,7 @@ const layerMakeRoutes = Layer.mergeAll(
   // Shares the WebSocket's ProviderMaintenanceRunner, so its updates queue behind manual ones.
   ProviderAutoUpdate.layer,
   SuperThreadLaunches.layerReplay,
+  SuperThreadMemberWatch.layerStarted,
 ).pipe(
   Layer.provide(
     PullRequestReviewGuideService.layer.pipe(Layer.provide(PullRequestReviewGuides.layer)),
