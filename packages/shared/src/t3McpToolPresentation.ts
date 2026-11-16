@@ -495,6 +495,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "super-thread-map",
   ),
   super_thread_map_read: tool(["Read", "Reading", "Read", "the task map"], "super-thread-map-read"),
+  t3_thread_wait_any: tool(["Wait", "Waiting", "Waited", "for T3 threads"], "thread-wait"),
 } satisfies Record<string, T3McpToolDefinition>;
 
 /** Every T3 MCP tool with row and summary copy; the server type-checks its toolkits against it. */
