@@ -98,7 +98,8 @@ export type T3McpToolSummaryAction =
   | "send-to-user"
   | "feedback"
   | "tool-search"
-  | "super-thread-board";
+  | "super-thread-map"
+  | "super-thread-map-read";
 
 export interface T3McpToolDefinition {
   readonly displayName: string;
@@ -489,10 +490,11 @@ const T3_MCP_TOOL_DEFINITIONS = {
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
   t3_feedback: tool(["Write", "Writing", "Wrote", "T3 feedback"], "feedback"),
   tool_search: tool(["Search", "Searching", "Searched", "T3 tools"], "tool-search"),
-  super_thread_board_set: tool(
-    ["Update", "Updating", "Updated", "the goal board"],
-    "super-thread-board",
+  super_thread_map_update: tool(
+    ["Update", "Updating", "Updated", "the task map"],
+    "super-thread-map",
   ),
+  super_thread_map_read: tool(["Read", "Reading", "Read", "the task map"], "super-thread-map-read"),
 } satisfies Record<string, T3McpToolDefinition>;
 
 /** Every T3 MCP tool with row and summary copy; the server type-checks its toolkits against it. */
