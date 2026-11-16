@@ -6,7 +6,10 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import { CloudflareAccess } from "./cloudflareAccess.ts";
 import * as Server from "./server.ts";
@@ -128,6 +131,7 @@ describe("bridge listeners", () => {
         "control_session",
         "create_project",
         "create_session",
+        "create_super_thread",
         "get_session_status",
         "get_usage",
         "inspect_project",
