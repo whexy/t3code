@@ -70,6 +70,7 @@ import {
 import { ThreadToolkit } from "../thread/tools.ts";
 import { type ProjectListRow, ProjectToolkit } from "./tools.ts";
 import { recordForwardedLaunch, recordLocalLaunch } from "../superThread/handlers.ts";
+import { recordPendingForwardedLaunch } from "../superThread/handlers.ts";
 
 const isAboveCeilingError = Schema.is(OrchestratorRuntimeModeAboveCeilingError);
 
@@ -768,6 +769,7 @@ const launchesThread = McpToolAccess.startsThreads(
   // The launched thread carries the caller's link, if it has one.
   "stamped",
   recordForwardedLaunch,
+  recordPendingForwardedLaunch,
 );
 
 export const layer = McpToolAccess.toLayer(ProjectToolkit, {
