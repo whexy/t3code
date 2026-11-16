@@ -304,6 +304,8 @@ import {
   useDraftTerminalLabels,
   useSidebarDrafts,
 } from "./sidebar/SidebarDraftBlock";
+import { SuperThreadSections } from "./superThread/SuperThreadSections";
+import { deriveSuperThreadSidebar } from "./superThread/superThread.logic";
 import {
   SidebarProjectFolderHeader,
   sidebarFolderRowId,
@@ -1399,6 +1401,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       });
     },
   );
+  const superThreadSidebar = deriveSuperThreadSidebar({
+    threads: listedThreads,
+    scopedProjectKeys,
+    delegatedUnderParent,
+    serverConfigs,
+  });
   const { canPinProjectGroup: canPinProject, setProjectGroupPinned } = useProjectPin();
   const [draggedProjectKey, setDraggedProjectKey] = useState<string | null>(null);
   const draggedProject =
@@ -1518,7 +1526,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     serverConfigs,
     connectedEnvironmentIds,
     optimisticDrop,
-    threads: listedThreads,
+    threads: isSearchingThreads ? listedThreads : superThreadSidebar.unclaimedThreads,
     delegatedUnderParent,
     routeRowThreadKey,
     departingThreadKey,
@@ -2500,6 +2508,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     showThreadList &&
     draftIds.length === 0 &&
     !hasProjectFolders &&
+    superThreadSidebar.sections.length === 0 &&
     pinnedThreads.length + activeThreads.length + workingThreads.length + snoozedThreads.length ===
       0 &&
     (settledCount === 0 || scopedProjectGroups.length > 0);
@@ -4203,6 +4212,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onNavigateToDraft={navigateToDraft}
                         onDraftContextMenu={handleDraftContextMenu}
                         onFileDropDraft={handleFileDrop}
+                      />,
+                      <SuperThreadSections
+                        key="super-threads"
+                        sections={superThreadSidebar.sections}
+                        projectDisplayNameByKey={projectDisplayNameByKey}
+                        environmentLabelById={environmentLabelById}
+                        routeThreadKey={routeRowThreadKey}
+                        onSettle={attemptSettle}
                       />,
                     ];
                     for (const item of sidebarListItems) {
