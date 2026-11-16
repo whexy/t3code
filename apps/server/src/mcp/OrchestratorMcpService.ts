@@ -161,6 +161,7 @@ import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlTo
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
+import { recordLaunchedMember } from "../superThread/superThreadMembers.ts";
 
 const DEFAULT_SECRET_REQUEST_TIMEOUT_MS = 10 * 60 * 1_000;
 const MAX_SECRET_REQUEST_TIMEOUT_MS = 60 * 60 * 1_000;
@@ -3707,6 +3708,17 @@ const make = Effect.gen(function* () {
                       text: request.prompt,
                       attachments: [],
                     };
+              yield* recordLaunchedMember(threadManagement, parent.thread, {
+                environmentId: scope.environmentId,
+                threadId,
+              }).pipe(
+                Effect.mapError((error) =>
+                  failure(
+                    "orchestration_error",
+                    `Unable to add thread ${index + 1} to this super thread: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
+                  ),
+                ),
+              );
               const created = yield* threadManagement
                 .dispatch({
                   type: "thread.create",
