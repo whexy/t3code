@@ -109,6 +109,11 @@ import { vcsEnvironment } from "../../state/vcs";
 import { mobilePreferencesAtom } from "../../state/preferences";
 
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
+import { SuperThreadDraftHero } from "../super-threads/SuperThreadDraftHero";
+import {
+  recordSuperThreadCreation,
+  useIsSuperThreadDraft,
+} from "../super-threads/superThreadCreations";
 
 // Below this (keyboard up on iPad, phone landscape) the hero cannot fit above the composer,
 // so the project and environment pickers move into the composer controls instead.
@@ -201,6 +206,7 @@ export function NewTaskDraftScreen(props: {
   const [creationMetadata] = useState(makeTurnCommandMetadata);
   const projects = useProjects();
   const flow = useNewTaskFlow();
+  const isSuperThreadDraft = useIsSuperThreadDraft(flow.draftKey);
   const navigation = useNavigation();
   const isFocused = useIsFocused();
   const goBack = useWorkspaceBackNavigation();
@@ -757,6 +763,7 @@ export function NewTaskDraftScreen(props: {
     if (!message) {
       return null;
     }
+    await recordSuperThreadCreation(draftKey, message.threadId);
     // Persist locally before clearing or leaving the draft; server setup runs on the thread.
     flow.setSubmitting(true);
     const queued = await settlePromise(() => enqueueThreadOutboxMessage(message));
@@ -856,7 +863,9 @@ export function NewTaskDraftScreen(props: {
       sendsToGroup={selectedEnvironmentServerConfig?.settings.threadGroupsEnabled === true}
     />
   );
-  const hero = flow.isScratchDraft ? (
+  const hero = isSuperThreadDraft ? (
+    <SuperThreadDraftHero environmentControl={environmentControl} />
+  ) : flow.isScratchDraft ? (
     <View className="items-center gap-2 px-6" testID="new-task-hero">
       <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
         <T>What should we work on?</T>
