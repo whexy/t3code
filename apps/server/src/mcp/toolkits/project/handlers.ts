@@ -69,6 +69,7 @@ import {
 } from "../../threadAccess.ts";
 import { ThreadToolkit } from "../thread/tools.ts";
 import { type ProjectListRow, ProjectToolkit } from "./tools.ts";
+import { recordForwardedLaunch, recordLocalLaunch } from "../superThread/handlers.ts";
 
 const isAboveCeilingError = Schema.is(OrchestratorRuntimeModeAboveCeilingError);
 
@@ -672,6 +673,7 @@ const launchesThread = McpToolAccess.startsThreads(
           )?.supportedRuntimeModes,
         });
       }
+      yield* recordLocalLaunch(context, threadId);
       const launchedFrom = McpInvocationContext.callerThread(scope);
       const result = yield* ThreadMessageIntake.launchThread({
         commandId,
@@ -765,6 +767,7 @@ const launchesThread = McpToolAccess.startsThreads(
     }),
   // The launched thread carries the caller's link, if it has one.
   "stamped",
+  recordForwardedLaunch,
 );
 
 export const layer = McpToolAccess.toLayer(ProjectToolkit, {

@@ -154,6 +154,8 @@ export interface ThreadLaunchInput {
   readonly launchedFrom?: OrchestrationV2ThreadReference;
   /** The workflow run this thread is an agent step of. */
   readonly workflowRun?: OrchestrationV2WorkflowOrigin;
+  /** Only a person's launch sets this; MCP launches never do. */
+  readonly superThread?: true;
 }
 
 type PreparationInput = Pick<
@@ -1759,6 +1761,7 @@ const make = Effect.gen(function* () {
               ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
               ...(input.launchedFrom === undefined ? {} : { launchedFrom: input.launchedFrom }),
               ...(input.workflowRun === undefined ? {} : { workflowRun: input.workflowRun }),
+              ...(input.superThread === true ? { superThread: true } : {}),
               createdBy: input.createdBy,
               creationSource: input.creationSource,
               ...(initialMessage === undefined

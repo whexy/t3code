@@ -105,6 +105,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import { pullRequestWatchWillWake } from "./pullRequestWatch.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as ThreadViewers from "./ThreadViewers.ts";
+import { isSuperThread } from "../superThread/superThreadState.ts";
 
 const DEFAULT_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
 // A runtime that cannot restore its session comes back as a summary of the thread, so it stays longer.
@@ -935,6 +936,7 @@ export const layerWithOptions = (
               Effect.map((thread) => thread.lineage.relationshipToParent === "subagent"),
               Effect.orElseSucceed(() => false),
             );
+            const superThread = yield* isSuperThread(projectionStore, threadId);
             const existing = yield* mcpSessions.read(threadId);
             if (existing !== undefined) {
               // Reserve before async validation so release cannot revoke between validation and reservation.
@@ -960,7 +962,8 @@ export const layerWithOptions = (
                 (Option.isNone(backgroundWait) ||
                   resolved.capabilities.has("background-wait") === backgroundWait.value) &&
                 // A credential issued while the lineage read failed is replaced once it works.
-                (resolved.thread.subagent === true) === subagent
+                (resolved.thread.subagent === true) === subagent &&
+                (resolved.thread.superThread === true) === superThread
               ) {
                 // The credential stays; the user's tools are re-read on
                 // every prepare so a reopened process picks up an edit. Routing reads the
@@ -1000,6 +1003,7 @@ export const layerWithOptions = (
               browserToolsAvailable,
               capabilities,
               subagent,
+              superThread,
             });
             yield* mcpSessions.set({
               ...credential.config,
