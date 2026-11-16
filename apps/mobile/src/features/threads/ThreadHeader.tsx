@@ -46,6 +46,7 @@ export function ThreadHeader(props: {
   readonly onOpenAgentsInspector?: () => void;
   /** Absent where this thread cannot have side chats. */
   readonly sideChats?: { readonly thread: ScopedThreadRef; readonly onOpen: () => void };
+  readonly extraPanelItems?: ReadonlyArray<AppBarMenuItem>;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -119,6 +120,7 @@ export function ThreadHeader(props: {
           },
         ]
       : []),
+    ...(props.extraPanelItems ?? []),
   ];
   // Panels open beside the thread, so they share one button instead of one each.
   const panelsMenu: AppBarMenu | null =
