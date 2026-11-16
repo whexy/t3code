@@ -137,6 +137,8 @@ import {
   useThreadListSelection,
   type BulkThreadListHandlers,
 } from "../threads/ThreadListSelectionBar";
+import { SuperThreadListSections } from "../super-threads/SuperThreadListSections";
+import { useSuperThreadList } from "../super-threads/useSuperThreadList";
 
 interface HomeScreenProps {
   /** Whether this list is the one on screen; see `useHomeRouteVisible`. */
@@ -525,6 +527,13 @@ export function HomeScreen(props: HomeScreenProps) {
     useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
+  const superThreadList = useSuperThreadList({
+    threads: props.threads,
+    environmentId: props.selectedEnvironmentId,
+    projectRefs: scopedProjectGroup?.projectRefs,
+    searchQuery: props.searchQuery,
+    loadedEnvironmentIds: settlementEnvironmentIds,
+  });
   const {
     layout: threadListLayout,
     items: threadListItems,
@@ -532,7 +541,7 @@ export function HomeScreen(props: HomeScreenProps) {
     olderSettledShelf,
     olderSettledFailed,
   } = useThreadList({
-    threads: props.threads,
+    threads: superThreadList.unclaimedThreads,
     pendingTasks: props.pendingTasks,
     environmentId: props.selectedEnvironmentId,
     projectRefs: scopedProjectGroup === null ? null : scopedProjectGroup.projectRefs,
@@ -1027,6 +1036,13 @@ export function HomeScreen(props: HomeScreenProps) {
           }
         />
       ) : null}
+      <SuperThreadListSections
+        sections={superThreadList.sections}
+        pane={sidebarSurface ? "sidebar" : "screen"}
+        selectedThreadKey={selectedThreadKey}
+        onSelectThread={selectThread}
+        onSettleThread={handleSettleThread}
+      />
     </>
   );
 
@@ -1069,7 +1085,11 @@ export function HomeScreen(props: HomeScreenProps) {
       />
     );
 
-  if (Platform.OS === "android" && threadListItems.length === 0) {
+  if (
+    Platform.OS === "android" &&
+    threadListItems.length === 0 &&
+    superThreadList.sections.length === 0
+  ) {
     return (
       <View className={containerClassName}>
         <ScreenContent surface="screen">
@@ -1141,7 +1161,7 @@ export function HomeScreen(props: HomeScreenProps) {
                     />
                   ) : null
                 }
-                ListEmptyComponent={listEmpty}
+                ListEmptyComponent={superThreadList.sections.length > 0 ? null : listEmpty}
                 style={{ flex: 1 }}
                 automaticallyAdjustsScrollIndicatorInsets={Platform.OS === "ios"}
                 contentInsetAdjustmentBehavior="never"

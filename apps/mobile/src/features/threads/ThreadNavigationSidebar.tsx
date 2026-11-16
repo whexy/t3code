@@ -117,6 +117,8 @@ import { RecentSearchList } from "../home/RecentSearchList";
 import { useRememberThreadSearch } from "../home/useThreadSearchHistory";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useThreadListSelection } from "./ThreadListSelectionBar";
+import { SuperThreadListSections } from "../super-threads/SuperThreadListSections";
+import { useSuperThreadList } from "../super-threads/useSuperThreadList";
 
 type SidebarListItem =
   | ThreadListRowItem
@@ -369,6 +371,13 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
+  const superThreadList = useSuperThreadList({
+    threads: launchingThreads,
+    environmentId: options.selectedEnvironmentId,
+    projectRefs: selectedProjectScope?.projectRefs,
+    searchQuery: props.searchQuery,
+    loadedEnvironmentIds: settlementEnvironmentIds,
+  });
   const {
     layout: threadListLayout,
     items: threadListItems,
@@ -376,7 +385,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     olderSettledShelf,
     olderSettledFailed,
   } = useThreadList({
-    threads: launchingThreads,
+    threads: superThreadList.unclaimedThreads,
     pendingTasks,
     environmentId: options.selectedEnvironmentId,
     projectRefs: selectedProjectScope === null ? null : selectedProjectScope.projectRefs,
@@ -792,6 +801,15 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       }}
     />
   );
+  const superThreadSections = (
+    <SuperThreadListSections
+      sections={superThreadList.sections}
+      pane="sidebar"
+      selectedThreadKey={activeNewTask ? null : props.selectedThreadKey}
+      onSelectThread={handleSelectThread}
+      onSettleThread={settleThread}
+    />
+  );
   const showAddEnvironment =
     !catalogState.isLoadingConnections &&
     !catalogState.hasReadyEnvironment &&
@@ -887,7 +905,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
-                ListEmptyComponent={listEmpty}
+                ListHeaderComponent={superThreadSections}
+                ListEmptyComponent={superThreadList.sections.length > 0 ? null : listEmpty}
               />
             </GestureDetector>
           </SwipeableScrollGateProvider>
@@ -918,7 +937,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           overflow: "hidden",
         }}
       >
-        {listItems.length === 0 ? (
+        {listItems.length === 0 && superThreadList.sections.length === 0 ? (
           <View className="flex-1 items-center justify-center">{listEmpty}</View>
         ) : (
           <SwipeableScrollGateProvider enabled={swipeEnabled}>
@@ -951,7 +970,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
-                ListEmptyComponent={listEmpty}
+                ListHeaderComponent={superThreadSections}
+                ListEmptyComponent={superThreadList.sections.length > 0 ? null : listEmpty}
               />
             </GestureDetector>
           </SwipeableScrollGateProvider>
