@@ -10,6 +10,8 @@ type UndoNotice = {
   readonly action: "Settled" | "Snoozed" | "Unpinned";
   readonly count?: number;
   readonly sequence?: number;
+  /** Undo restores only this thread, even when its action took others with it. */
+  readonly subject?: "thread" | "super thread";
   readonly claim: ThreadUndoClaim;
   readonly undo: () => Promise<void>;
 };
