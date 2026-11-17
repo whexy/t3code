@@ -3,6 +3,7 @@ import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools
 import type { Thread } from "../types";
 import { makeThreadFixture } from "../test-fixtures";
 import {
+  buildCommandPaletteRows,
   buildProjectActionItems,
   buildThreadActionItems,
   filterCommandPaletteGroups,
@@ -370,5 +371,26 @@ describe("command palette search return", () => {
     state = reduceCommandPaletteSearchState(state, { type: "back" });
     expect(state.query).toBe(">new thread");
     expect(state.views).toHaveLength(0);
+  });
+});
+
+describe("buildCommandPaletteRows", () => {
+  it("keeps pinned groups below the list and indexes their items last", () => {
+    const item = (value: string) => ({
+      kind: "action" as const,
+      value,
+      title: value,
+      icon: null,
+      searchTerms: [],
+      run: async () => {},
+    });
+    const { rows, footerRows, itemValues, rowIndexByItemIndex } = buildCommandPaletteRows([
+      { value: "footer", label: "", pinnedToBottom: true, items: [item("no-project")] },
+      { value: "projects", label: "Projects", items: [item("a"), item("b")] },
+    ]);
+    expect(rows.map((row) => row.key)).toEqual(["group:projects", "projects:a", "projects:b"]);
+    expect(footerRows).toMatchObject([{ key: "footer:no-project", itemIndex: 2 }]);
+    expect(itemValues).toEqual(["a", "b", "no-project"]);
+    expect(rowIndexByItemIndex).toEqual([1, 2]);
   });
 });
