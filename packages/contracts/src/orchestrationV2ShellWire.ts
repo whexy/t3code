@@ -120,6 +120,7 @@ export const THREAD_SHELL_WIRE_POLICY = {
   group: "keep",
   toolOverrides: "keep",
   superThread: "keep",
+  superThreadMemberOf: "keep",
   lastVisitedAt: "null",
   opens: "null",
   titleRegeneration: "null",
