@@ -7,6 +7,7 @@ import { isDuoDevice } from "../../../lib/device-type";
 import { useDeviceType } from "../../../native/native-layout-metrics";
 import { createNativeHeaderMenu } from "../../../components/ui/nativeHeaderMenu.ios";
 import { useSettingsEnvironmentMenu } from "../../settings/components/SettingsEnvironmentFilterHeader";
+import { openSuperThread, useOpenSuperThreadKey } from "../../super-threads/superThreadLevel";
 import type { SearchBarCommands } from "react-native-screens";
 
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../native/native-glass";
@@ -49,6 +50,7 @@ export function WorkspaceToolbar(props: {
   // The folded Duo has no tab dock, so compose sits in the list's bar.
   const nativeToolbarCompose =
     deviceType === "duo-folded" && compose !== null && activeNewTask === null;
+  const openSuperThreadKey = useOpenSuperThreadKey();
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
   const focused = useIsFocused();
   const { layout, togglePrimarySidebar } = useAdaptiveWorkspaceLayout();
@@ -157,6 +159,22 @@ export function WorkspaceToolbar(props: {
       separateBackground
     />
   );
+  // The folded Duo's list has no room above it; its way out of a super thread is in the bar.
+  // A search lists matches flat, without the super thread, so it has nothing to leave.
+  const superThreadBack =
+    foldedSearch &&
+    !workspace.settingsOpen &&
+    workspace.state.selectedTab === "threads" &&
+    openSuperThreadKey !== null &&
+    tab.query.trim().length === 0 ? (
+      <Toolbar.Button
+        identifier="workspace-super-thread-back"
+        accessibilityLabel={gt`Back to super threads`}
+        icon="chevron.left"
+        onPress={() => openSuperThread(null)}
+        separateBackground
+      />
+    ) : null;
   const headerComposeButton =
     compose !== null &&
     !isDuoDevice(deviceType) &&
@@ -248,6 +266,8 @@ export function WorkspaceToolbar(props: {
             ? createNativeHeaderMenu(searchHistory.menu)
             : null}
           {nativeToolbarCompose ? composeButton : null}
+          {superThreadBack ? <Toolbar.Spacer width={8} /> : null}
+          {superThreadBack}
           {headerComposeButton}
           {NATIVE_LIQUID_GLASS_SUPPORTED ? null : (
             <Toolbar.Button
