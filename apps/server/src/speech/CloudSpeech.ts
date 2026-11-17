@@ -372,8 +372,9 @@ export const layer = Layer.effect(
         xai: Boolean(xai),
         openrouter: Boolean(openrouter),
         elevenlabs: Boolean(elevenlabs),
-        whisper: Boolean(whisper) && Boolean(endpoint.url),
-        whisperStreaming: Boolean(whisper) && Boolean(endpoint.url) && Boolean(endpoint.streamingUrl),
+        whisper: Boolean(endpoint.url),
+        whisperKey: Boolean(whisper),
+        whisperStreaming: Boolean(endpoint.url) && Boolean(endpoint.streamingUrl),
       };
       // Warm the public ZDR catalog while the user records so stopping does not wait on a cold fetch.
       if (warm === "openrouter" && keys.openrouter) {
@@ -806,9 +807,9 @@ export const layer = Layer.effect(
         encoding: SpeechAudioEncoding = "float32",
       ) {
         const source = (yield* credentials)[provider];
-        if (!source) return yield* new CloudSpeechError({ provider, reason: "missing-key" });
         const whisper = provider === "whisper" ? yield* whisperEndpoint : undefined;
-        if (whisper && !whisper.url)
+        // A Whisper endpoint may be open (a tailnet service, say), so only its URL is required.
+        if (whisper ? !whisper.url : !source)
           return yield* new CloudSpeechError({ provider, reason: "missing-key" });
         if (provider === "openrouter" && (!model || !isModelId(model)))
           return yield* new CloudSpeechError({ provider, reason: "model-unavailable" });
@@ -831,10 +832,12 @@ export const layer = Layer.effect(
         const language = effectiveSpeechLanguage(cloudSpeechLanguages, options.speechLanguage);
         if (provider === "openrouter" && !(yield* models).some((entry) => entry.id === model))
           return yield* new CloudSpeechError({ provider, reason: "model-unavailable" });
-        const key = yield* resolveKey(
-          source,
-          (reason, cause) => new CloudSpeechError({ provider, reason, cause }),
-        );
+        const key = source
+          ? yield* resolveKey(
+              source,
+              (reason, cause) => new CloudSpeechError({ provider, reason, cause }),
+            )
+          : undefined;
         const audio = encodeSpeechWav(wavInput).buffer;
         const request = (
           provider === "whisper"
@@ -846,16 +849,16 @@ export const layer = Layer.effect(
                     ? elevenLabsAudioBody(audio, language, options)
                     : audioBody(provider, audio, language, options),
               )
-        ).pipe(authorize(provider, key));
+        ).pipe((request) => (key === undefined ? request : authorize(provider, key)(request)));
         const unavailable = (cause: unknown) =>
           new CloudSpeechError({ provider, reason: "unavailable", cause });
         // A catalog fetch or vault lookup may have outlived the credential or endpoint it started with.
         const current = (yield* credentials)[provider];
         const moved = whisper !== undefined && (yield* whisperEndpoint).url !== whisper.url;
-        if (!source || !current || !sameCredential(source, current) || moved)
+        if ((source ? !current || !sameCredential(source, current) : Boolean(current)) || moved)
           return yield* new CloudSpeechError({
             provider,
-            reason: current ? "key-changed" : "missing-key",
+            reason: current || whisper ? "key-changed" : "missing-key",
           });
         const response = yield* execute(request).pipe(Effect.mapError(unavailable));
         // The error body is read after the deadline below, so it cannot cost the reason.
