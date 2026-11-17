@@ -225,6 +225,9 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
         <WhisperVoiceEditor
           environment={environment}
           ready={AsyncResult.isSuccess(keys) && keys.value?.whisper === true}
+          hasKey={
+            AsyncResult.isSuccess(keys) && (keys.value?.whisperKey ?? keys.value?.whisper) === true
+          }
           enable={editing.enable}
           canManage={canManage}
           onSaved={() => {
@@ -275,7 +278,10 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
                         type="monochrome"
                       />
                     ) : (
-                      <ProviderIcon provider={provider === "openai" ? "codex" : provider} size={20} />
+                      <ProviderIcon
+                        provider={provider === "openai" ? "codex" : provider}
+                        size={20}
+                      />
                     )
                   }
                   selected={isActive}
@@ -285,14 +291,20 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
                     key === undefined
                       ? gt`Update the environment to use this provider`
                       : isActive && key && canManage
-                        ? gt`Tap to manage key`
+                        ? provider === "whisper"
+                          ? gt`Tap to manage endpoint`
+                          : gt`Tap to manage key`
                         : key
-                          ? gt`API key saved`
+                          ? provider === "whisper"
+                            ? gt`Endpoint set up`
+                            : gt`API key saved`
                           : canManage
                             ? provider === "whisper"
                               ? gt`Set up an endpoint to use this provider`
                               : gt`Add an API key to use this provider`
-                            : gt`Ask an environment administrator to add an API key`
+                            : provider === "whisper"
+                              ? gt`Ask an environment administrator to set up an endpoint`
+                              : gt`Ask an environment administrator to add an API key`
                   }
                   onPress={() => {
                     if (!key) return edit(provider, true);

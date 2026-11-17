@@ -59,3 +59,9 @@ export {
   removeSpeechSynthesisModel,
   startSpeechSynthesis,
 } from "./environment.ts";
+
+export {
+  unlockedWhisperEndpointPatch,
+  whisperEndpointLocks,
+  type WhisperEndpointLocks,
+} from "./whisperEndpoint.ts";
