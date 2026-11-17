@@ -17,6 +17,10 @@ import * as Schema from "effect/Schema";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as PullRequestService from "./PullRequestService.ts";
 import {
+  type PullRequestWatchStart,
+  pullRequestWatchStartResult,
+} from "./pullRequestWatchStart.ts";
+import {
   resolveTarget,
   type PullRequestTarget,
   type PullRequestTargetError,
@@ -74,7 +78,7 @@ export class PullRequestWatchService extends Context.Service<
         readonly checksState?: PullRequestChecksState;
         /** Set when a stop leaves the thread snoozed, so it does not return to the inbox yet. */
         readonly snoozedUntil?: string;
-      },
+      } & PullRequestWatchStart,
       | PullRequestWatchFailedError
       | PullRequestWatchFromSubagentError
       | PullRequestWatchThreadNotFoundError
@@ -169,6 +173,7 @@ const make = Effect.gen(function* () {
     // A pending rollup has no failure yet, so any failure the first read finds is news.
     let checksPendingAtStart: boolean | undefined;
     let checksStateAtStart: PullRequestChecksState | undefined;
+    let started: PullRequestWatchStart = {};
     if (watching && !wasWatching) {
       const read = yield* pullRequests
         .summary(
@@ -191,6 +196,7 @@ const make = Effect.gen(function* () {
       if (read?.state === "merged" || read?.state === "closed") return alreadyEnded(read.state);
       checksPendingAtStart = read === undefined ? undefined : read.checksState === "pending";
       checksStateAtStart = read?.checksState ?? undefined;
+      started = pullRequestWatchStartResult(read ?? null);
     }
     if (watching && (stoppedBy.get(callKey) ?? 0) > call) {
       const current = yield* requireThread(thread.id);
@@ -246,6 +252,7 @@ const make = Effect.gen(function* () {
       wasWatching,
       ...(checksStateAtStart !== undefined && { checksState: checksStateAtStart }),
       ...(snoozedUntil !== undefined && { snoozedUntil }),
+      ...started,
     };
   }, Effect.scoped);
 
