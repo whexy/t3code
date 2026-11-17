@@ -120,6 +120,7 @@ import { toastManager } from "../ui/toast";
 import { MicrophoneOrderList } from "./MicrophoneOrderList";
 import { MicrophoneTest } from "./MicrophoneTest";
 import { CloudVoiceConfiguration, OpenRouterDictationModel } from "./CloudVoiceConfiguration";
+import { WhisperVoiceConfiguration } from "./WhisperVoiceConfiguration";
 import { ModelBenchmarks, orderSpeechLanguages } from "./SpeechModelComparison";
 import { languageLabel, SpeechLanguageSelect } from "./SpeechLanguageSelect";
 import { filterSpeechModels, type SpeechModelSort } from "./speechModelBrowser";
@@ -1477,7 +1478,8 @@ export function VoiceSettingsPanel() {
   const cloudEnvironment = environments.find(
     (env) => env.environmentId === pendingCloud?.environmentId,
   );
-  const manageLabel = gt`Manage key`;
+  const manageLabel =
+    destination.cloudProvider === "whisper" ? gt`Manage endpoint` : gt`Manage key`;
   const chosenEnvironment = environments.find(
     (environment) => environment.environmentId === destination.environmentId,
   );
@@ -1692,7 +1694,18 @@ export function VoiceSettingsPanel() {
             </div>
           }
         />
-        {pendingCloud && cloudEnvironment && (
+        {pendingCloud?.provider === "whisper" && cloudEnvironment ? (
+          <WhisperVoiceConfiguration
+            key={JSON.stringify(pendingCloud)}
+            environment={cloudEnvironment}
+            active={
+              destination.environmentId === pendingCloud.environmentId &&
+              destination.cloudProvider === "whisper"
+            }
+            close={() => setPendingCloud(null)}
+          />
+        ) : null}
+        {pendingCloud && pendingCloud.provider !== "whisper" && cloudEnvironment && (
           <CloudVoiceConfiguration
             key={JSON.stringify(pendingCloud)}
             provider={pendingCloud.provider}
@@ -1883,12 +1896,18 @@ export function VoiceSettingsPanel() {
                   ? gt`Apple Speech handles silence itself.`
                   : destination.cloudProvider === "openai"
                     ? gt`OpenAI handles silence itself.`
-                    : gt`Skip silence and background noise before transcribing.`
+                    : destination.cloudProvider === "whisper"
+                      ? gt`The endpoint handles silence itself.`
+                      : gt`Skip silence and background noise before transcribing.`
               }
               control={
                 <Switch
                   aria-label={gt`Silence filtering`}
-                  disabled={destination.device || destination.cloudProvider === "openai"}
+                  disabled={
+                    destination.device ||
+                    destination.cloudProvider === "openai" ||
+                    destination.cloudProvider === "whisper"
+                  }
                   checked={settings.speechSilenceFiltering}
                   onCheckedChange={(checked) =>
                     void updateClientSettings({ speechSilenceFiltering: checked })
