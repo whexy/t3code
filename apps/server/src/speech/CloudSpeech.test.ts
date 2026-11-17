@@ -68,6 +68,7 @@ it.effect.each(["openai", "xai", "elevenlabs"] as const)(
         openrouter: false,
         elevenlabs: provider === "elevenlabs",
         whisper: false,
+        whisperStreaming: false,
       });
       yield* Effect.flip(transcribe(new Uint8Array(3)));
       expect(upstream).not.toHaveBeenCalled();
