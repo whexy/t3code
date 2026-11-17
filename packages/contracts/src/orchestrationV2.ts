@@ -54,6 +54,7 @@ import { ThreadGuestShare } from "./guestShare.ts";
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
 import {
   SuperThreadInternalCommand,
+  SuperThreadMemberOf,
   SuperThreadShellState,
   SuperThreadState,
 } from "./superThread.ts";
@@ -626,6 +627,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
   superThread: Schema.optional(SuperThreadState),
+  superThreadMemberOf: Schema.optional(SuperThreadMemberOf),
   lastVisitedAt: Schema.NullOr(Schema.DateTimeUtc).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -2659,6 +2661,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
   superThread: Schema.optional(SuperThreadShellState),
+  superThreadMemberOf: Schema.optional(SuperThreadMemberOf),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   opens: Schema.optional(LenientThreadOpens),
   titleRegeneration: Schema.optional(
@@ -2747,6 +2750,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   tags: OrchestrationV2ThreadShell.fields.tags,
   toolOverrides: OrchestrationV2ThreadShell.fields.toolOverrides,
   superThread: OrchestrationV2ThreadShell.fields.superThread,
+  superThreadMemberOf: OrchestrationV2ThreadShell.fields.superThreadMemberOf,
   lastVisitedAt: OrchestrationV2ThreadShell.fields.lastVisitedAt,
   opens: OrchestrationV2ThreadShell.fields.opens,
   titleRegeneration: OrchestrationV2ThreadShell.fields.titleRegeneration,
@@ -3666,6 +3670,8 @@ export const OrchestrationV2Command = Schema.Union([
     /** Only the server sets this, for a thread that is a workflow run's agent step. */
     workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
     superThread: Schema.optional(Schema.Literal(true)),
+    /** Only the server sets this, for a thread a super thread launches. */
+    superThreadMemberOf: Schema.optional(SuperThreadMemberOf),
     importedNativeThread: Schema.optional(
       Schema.Struct({
         ref: Schema.Struct({
