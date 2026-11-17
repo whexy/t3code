@@ -355,6 +355,10 @@ export const layer = Layer.effect(
           openrouter: Boolean(openrouter),
           elevenlabs: Boolean(elevenlabs),
           whisper: Boolean(whisper) && Boolean(value.cloudSpeechWhisper.url),
+          whisperStreaming:
+            Boolean(whisper) &&
+            Boolean(value.cloudSpeechWhisper.url) &&
+            Boolean(value.cloudSpeechWhisper.streamingUrl),
         }),
       ),
     );
