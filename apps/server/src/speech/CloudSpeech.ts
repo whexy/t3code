@@ -366,12 +366,14 @@ export const layer = Layer.effect(
     );
     const configured = Effect.fn("CloudSpeech.configured")(function* (warm?: CloudSpeechProvider) {
       const { openai, xai, openrouter, elevenlabs, whisper } = yield* credentials;
+      const endpoint = yield* whisperEndpoint;
       const keys: CloudSpeechKeys = {
         openai: Boolean(openai),
         xai: Boolean(xai),
         openrouter: Boolean(openrouter),
         elevenlabs: Boolean(elevenlabs),
-        whisper: Boolean(whisper) && Boolean((yield* whisperEndpoint).url),
+        whisper: Boolean(whisper) && Boolean(endpoint.url),
+        whisperStreaming: Boolean(whisper) && Boolean(endpoint.url) && Boolean(endpoint.streamingUrl),
       };
       // Warm the public ZDR catalog while the user records so stopping does not wait on a cold fetch.
       if (warm === "openrouter" && keys.openrouter) {
