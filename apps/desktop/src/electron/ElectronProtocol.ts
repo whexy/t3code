@@ -59,7 +59,13 @@ export type DesktopProtocolRegistrationInput = {
   readonly scheme: string;
   readonly clerkFrontendApiHostname: string | undefined;
   readonly custom: () => CustomFrontendSource | undefined;
-} & ({ readonly assetDirectory: string } | { readonly targetOrigin: URL });
+} & (
+  | {
+      // A function is read per request, so the dev OTA lane can switch bundles without a relaunch.
+      readonly assetDirectory: string | (() => string);
+    }
+  | { readonly targetOrigin: URL }
+);
 
 export class ElectronProtocol extends Context.Service<
   ElectronProtocol,
@@ -220,7 +226,13 @@ export const make = Effect.gen(function* () {
               const source = custom ?? input;
               const response = await runPromise(
                 "assetDirectory" in source
-                  ? serveDesktopAsset(request, source.assetDirectory, !!custom)
+                  ? serveDesktopAsset(
+                      request,
+                      typeof source.assetDirectory === "string"
+                        ? source.assetDirectory
+                        : source.assetDirectory(),
+                      !!custom,
+                    )
                   : proxyRequest(request, source, DESKTOP_HOST).pipe(
                       Effect.catchTags({
                         ElectronProtocolFetchError: (error) =>
