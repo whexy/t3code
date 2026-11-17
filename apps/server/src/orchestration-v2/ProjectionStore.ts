@@ -1640,6 +1640,8 @@ export type AgentAwarenessThread = ProjectThreadAwarenessV2Input["thread"] &
     | "activeRunId"
     | "latestRunId"
     | "hasActionableProposedPlan"
+    | "superThread"
+    | "superThreadMemberOf"
   >;
 
 type ShellThreadRow = {
@@ -13125,6 +13127,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               latestRunQuiet: state.latestRunQuiet,
               pendingRuntimeRequest: state.pendingRuntimeRequest,
               pendingBackgroundTasks: state.pendingBackgroundTasks,
+              ...superThreadShellFields(state.thread),
             })),
           ),
         );

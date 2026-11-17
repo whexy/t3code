@@ -69,6 +69,7 @@ import { ThreadToolkit } from "../thread/tools.ts";
 import { ProjectToolkit } from "./tools.ts";
 import { recordForwardedLaunch, recordLocalLaunch } from "../superThread/handlers.ts";
 import { recordPendingForwardedLaunch } from "../superThread/handlers.ts";
+import { launchingSuperThread } from "../../../superThread/superThreadMembers.ts";
 
 const isAboveCeilingError = Schema.is(OrchestratorRuntimeModeAboveCeilingError);
 
@@ -637,6 +638,11 @@ const launchesThread = McpToolAccess.startsThreads(
         });
       }
       yield* recordLocalLaunch(context, threadId);
+      const superThreadMemberOf = launchingSuperThread(
+        scope,
+        caller,
+        input.delegatedFrom !== undefined,
+      );
       const result = yield* ThreadMessageIntake.launchThread({
         commandId,
         threadId,
@@ -676,6 +682,7 @@ const launchesThread = McpToolAccess.startsThreads(
         ...(linkOrigin === undefined || input.workflowRun === undefined
           ? {}
           : { workflowRun: input.workflowRun }),
+        ...(superThreadMemberOf === undefined ? {} : { superThreadMemberOf }),
       }).pipe(
         Effect.mapError((error) => {
           if (error._tag === "AttachmentClaimError") {
