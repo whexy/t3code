@@ -11,9 +11,15 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import { SpeechStreamEvent, DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS } from "@t3tools/contracts/speech";
-import type { SpeechService, SpeechStream } from "./SpeechService.ts";
-import { runSpeechSocket } from "./stream.ts";
+import {
+  CloudSpeechError,
+  SpeechStreamEvent,
+  DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+  type SpeechTranscriptionOptions,
+} from "@t3tools/contracts/speech";
+import type * as Scope from "effect/Scope";
+import type { SpeechStream, SpeechStreamWire } from "./SpeechService.ts";
+import { runSpeechSocket, type SocketSpeechStream } from "./stream.ts";
 import type * as NetAddress from "effect/net/NetAddress";
 
 const decodeEvent = Schema.decodeUnknownSync(Schema.fromJsonString(SpeechStreamEvent));
@@ -47,8 +53,11 @@ function client(url: string, wire: { audioEncoding?: "pcm16"; partialText?: bool
   };
 }
 
-const withServer = Effect.fn("test.speech.withServer")(function* (
-  startStream: SpeechService["Service"]["startStream"],
+const withServer = Effect.fn("test.speech.withServer")(function* <E>(
+  startStream: (
+    options: SpeechTranscriptionOptions,
+    wire: SpeechStreamWire,
+  ) => Effect.Effect<SocketSpeechStream<E>, E, Scope.Scope>,
   run: (url: string) => Promise<void>,
 ) {
   const routes = HttpRouter.add(
@@ -263,3 +272,18 @@ it.effect("releases the stream when the engine never answers a frame", () =>
     expect(yield* Deferred.isDone(released)).toBe(true);
   }),
 );
+
+it.live("tells the client why a cloud stream could not start", () => {
+  const error = new CloudSpeechError({ provider: "whisper", reason: "rejected-key" });
+  return withServer(
+    () => Effect.fail(error),
+    async (url) => {
+      const connection = client(url);
+      try {
+        expect(await connection.next()).toEqual({ type: "error", message: error.message });
+      } finally {
+        connection.socket.close();
+      }
+    },
+  ).pipe(Effect.scoped, Effect.provide(NodeHttpServer.layerTest));
+});
