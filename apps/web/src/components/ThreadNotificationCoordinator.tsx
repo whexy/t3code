@@ -12,6 +12,10 @@ import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entitie
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import {
+  isSuperThreadMember,
+  superThreadMembersHoldCompletion,
+} from "@t3tools/shared/superThreadAwareness";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -83,6 +87,8 @@ const isAtRest = (thread: OrchestrationV2ThreadShell) =>
 
 interface WatchedEnvironment {
   unsubscribe: () => void;
+  /** The live shells by id, built on first lookup after each update. */
+  shellById: () => ReadonlyMap<ThreadId, OrchestrationV2ThreadShell>;
   previous: Map<ThreadId, NotificationState>;
   reconnecting: boolean;
   readonly gate: ReturnType<typeof createThreadNotificationGate<ThreadId>>;
@@ -374,6 +380,16 @@ export function startThreadNotifications(
     }
   };
 
+  // Members can live in any watched environment; one not watched yet counts as idle.
+  const superThreadMembersHold = (thread: OrchestrationV2ThreadShell) =>
+    thread.superThread !== undefined &&
+    superThreadMembersHoldCompletion(
+      thread.superThread.members.flatMap((member) => {
+        const shell = watched.get(member.environmentId)?.shellById().get(member.threadId);
+        return shell === undefined ? [] : [shell];
+      }),
+    );
+
   const observeThreads = (
     environmentId: EnvironmentId,
     entry: WatchedEnvironment,
@@ -390,12 +406,13 @@ export function startThreadNotifications(
     for (const rawThread of threads) {
       const sideChat = rawThread.lineage.sideChat === true;
       if (
-        !sideChat &&
-        isShownUnderParent(
-          { environmentId, threadId: rawThread.id },
-          rawThread.lineage,
-          delegatedUnderParent,
-        )
+        isSuperThreadMember(rawThread) ||
+        (!sideChat &&
+          isShownUnderParent(
+            { environmentId, threadId: rawThread.id },
+            rawThread.lineage,
+            delegatedUnderParent,
+          ))
       ) {
         continue;
       }
@@ -403,10 +420,12 @@ export function startThreadNotifications(
       // A side chat first seen at rest has nothing to announce, so it is tracked from its next run.
       if (sideChat && prior === undefined && isAtRest(rawThread)) continue;
       const subagentRequest = subagentRequests.get(rawThread.id) ?? null;
+      // A super thread's hold reads its members, so it is checked again on every update.
       if (
         !entry.reconnecting &&
         prior?.raw === rawThread &&
-        prior.subagentRequest === subagentRequest
+        prior.subagentRequest === subagentRequest &&
+        rawThread.superThread === undefined
       ) {
         next.set(rawThread.id, prior);
         continue;
@@ -432,7 +451,8 @@ export function startThreadNotifications(
           ? `${status}:${requestId}`
           : `${thread.latestRun?.runId ?? ""}:${status}`;
       const completed = status === "ready" && thread.latestRun?.status === "completed";
-      const settled = completed && !monitorHoldsWakeCompletion(rawThread);
+      const settled =
+        completed && !monitorHoldsWakeCompletion(rawThread) && !superThreadMembersHold(rawThread);
       const parsedCompletedAt = Date.parse(thread.latestRun?.completedAt ?? "");
       const completedAt = Number.isFinite(parsedCompletedAt) ? parsedCompletedAt : null;
       const state = {
@@ -444,7 +464,9 @@ export function startThreadNotifications(
         requestId,
         settled,
         completedAt: settled ? completedAt : null,
-        backgroundWake: rawThread.latestRunBackgroundWake === true,
+        // A member's outcome that releases the hold also wakes the super thread, which takes a moment to start.
+        backgroundWake:
+          rawThread.latestRunBackgroundWake === true || rawThread.superThread !== undefined,
       };
       next.set(thread.id, state);
       changed.push([prior, state]);
@@ -467,7 +489,13 @@ export function startThreadNotifications(
   };
 
   const watchEnvironment = (environmentId: EnvironmentId): WatchedEnvironment => {
+    let threads: ReadonlyArray<OrchestrationV2ThreadShell> | null = null;
+    let byId: Map<ThreadId, OrchestrationV2ThreadShell> | null = null;
     const entry: WatchedEnvironment = {
+      shellById: () => {
+        byId ??= new Map((threads ?? []).map((thread) => [thread.id, thread]));
+        return byId;
+      },
       previous: new Map(),
       reconnecting: false,
       unsubscribe: () => {},
@@ -483,7 +511,6 @@ export function startThreadNotifications(
         });
       }),
     };
-    let threads: ReadonlyArray<OrchestrationV2ThreadShell> | null = null;
     const unsubscribeShell = registry.subscribe(
       environmentShell.stateValueAtom(environmentId),
       (shell) => {
@@ -496,11 +523,13 @@ export function startThreadNotifications(
           // visibility are subscribed separately, so changes there still get observed.
           if (threads === nextThreads) return;
           threads = nextThreads;
+          byId = null;
           observeThreads(environmentId, entry, threads);
           return;
         }
         // Clear the comparison on disconnect so a reconnect observes even the same rows.
         threads = null;
+        byId = null;
         entry.reconnecting = true;
         entry.gate.pause();
       },

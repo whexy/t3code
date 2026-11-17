@@ -5114,6 +5114,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           : { launchedFrom: command.launchedFrom }),
       ...(command.workflowRun === undefined ? {} : { workflowRun: command.workflowRun }),
       ...(command.superThread === true ? { superThread: { members: [] } } : {}),
+      ...(command.superThreadMemberOf === undefined
+        ? {}
+        : { superThreadMemberOf: command.superThreadMemberOf }),
       lineage: {
         parentThreadId: null,
         relationshipToParent: null,

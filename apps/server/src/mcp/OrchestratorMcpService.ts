@@ -4106,6 +4106,14 @@ const make = Effect.gen(function* () {
                     ? {}
                     : { linkOrigin: parent.thread.linkOrigin }),
                   launchedFrom: { threadId: scope.thread.threadId },
+                  ...(parent.thread.superThread === undefined
+                    ? {}
+                    : {
+                        superThreadMemberOf: {
+                          environmentId: scope.environmentId,
+                          threadId: parent.thread.id,
+                        },
+                      }),
                   ...(initialMessage === undefined ? {} : { initialMessage }),
                 })
                 .pipe(
