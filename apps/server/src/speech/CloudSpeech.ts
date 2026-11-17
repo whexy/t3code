@@ -46,6 +46,7 @@ import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
 import { applySpeechAliases, speechRecognitionWords } from "./customWords.ts";
 import { removeSpeechFillerWords } from "./fillerWords.ts";
 import { decodeSpeechPcm, SpeechInvalidAudioError } from "./SpeechService.ts";
+import { whisperSpeechRequest } from "./whisperSpeech.ts";
 import { alignedWords, mp3Duration, type CharacterAlignment } from "./synthesisTimings.ts";
 
 const isSynthesisError = Schema.is(SpeechSynthesisError);
@@ -319,6 +320,9 @@ export const layer = Layer.effect(
     const credentials = settings.getSettings.pipe(
       Effect.map((value) => value.cloudSpeechCredentials),
     );
+    const whisperEndpoint = settings.getSettings.pipe(
+      Effect.map((value) => value.cloudSpeechWhisper),
+    );
     const resolveKey = Effect.fn("CloudSpeech.resolveKey")(function* <E>(
       source: SettingsSecretValue | undefined,
       failure: (reason: "missing-key" | "unreadable-key", cause?: unknown) => E,
@@ -364,12 +368,13 @@ export const layer = Layer.effect(
       (exit) => (Exit.isSuccess(exit) ? "10 minutes" : 0),
     );
     const configured = Effect.fn("CloudSpeech.configured")(function* (warm?: CloudSpeechProvider) {
-      const { openai, xai, openrouter, elevenlabs } = yield* credentials;
+      const { openai, xai, openrouter, elevenlabs, whisper } = yield* credentials;
       const keys: CloudSpeechKeys = {
         openai: Boolean(openai),
         xai: Boolean(xai),
         openrouter: Boolean(openrouter),
         elevenlabs: Boolean(elevenlabs),
+        whisper: Boolean(whisper) && Boolean((yield* whisperEndpoint).url),
       };
       // Warm the public ZDR catalog while the user records so stopping does not wait on a cold fetch.
       if (warm === "openrouter" && keys.openrouter) {
@@ -803,6 +808,9 @@ export const layer = Layer.effect(
       ) {
         const source = (yield* credentials)[provider];
         if (!source) return yield* new CloudSpeechError({ provider, reason: "missing-key" });
+        const whisper = provider === "whisper" ? yield* whisperEndpoint : undefined;
+        if (whisper && !whisper.url)
+          return yield* new CloudSpeechError({ provider, reason: "missing-key" });
         if (provider === "openrouter" && (!model || !isModelId(model)))
           return yield* new CloudSpeechError({ provider, reason: "model-unavailable" });
         // PCM16 goes straight into the WAV container without a Float32 widening round-trip.
@@ -842,19 +850,23 @@ export const layer = Layer.effect(
             `dictation.${format}`,
             { type: format === "m4a" ? "audio/mp4" : "audio/wav" },
           );
-        const request = HttpClientRequest.post(endpoints[provider].url).pipe(
-          authorize(provider, key),
-          provider === "openrouter"
-            ? openRouterBody(model!, audio, language, format)
-            : provider === "elevenlabs"
-              ? elevenLabsAudioBody(file(), language, options)
-              : audioBody(provider, file(), language, options),
-        );
+        const request = (
+          provider === "whisper"
+            ? whisperSpeechRequest(whisper!, file(), language, options)
+            : HttpClientRequest.post(endpoints[provider].url).pipe(
+                provider === "openrouter"
+                  ? openRouterBody(model!, audio, language, format)
+                  : provider === "elevenlabs"
+                    ? elevenLabsAudioBody(file(), language, options)
+                    : audioBody(provider, file(), language, options),
+              )
+        ).pipe(authorize(provider, key));
         const unavailable = (cause: unknown) =>
           new CloudSpeechError({ provider, reason: "unavailable", cause });
-        // A catalog fetch or vault lookup may have outlived the credential it started with.
+        // A catalog fetch or vault lookup may have outlived the credential or endpoint it started with.
         const current = (yield* credentials)[provider];
-        if (!source || !current || !sameCredential(source, current))
+        const moved = whisper !== undefined && (yield* whisperEndpoint).url !== whisper.url;
+        if (!source || !current || !sameCredential(source, current) || moved)
           return yield* new CloudSpeechError({
             provider,
             reason: current ? "key-changed" : "missing-key",
