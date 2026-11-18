@@ -29,9 +29,12 @@ export function resolveVoiceComposerPresentation(
         statusLabel: resolve(msg({ context: "voice input status" })`Recording`),
       };
     case "transcribing":
-    case "post-processing":
       return {
         statusLabel: resolve(msg({ context: "voice input status" })`Transcribing`),
+      };
+    case "post-processing":
+      return {
+        statusLabel: resolve(msg({ context: "voice input status" })`Cleaning up`),
       };
   }
 }

@@ -292,8 +292,10 @@ export function ComposerDictationButton(props: {
 
   const phase = props.state.phase;
   const openSettings = phase === "error" && props.state.errorAction === "settings";
-  const busy = phase === "preparing" || phase === "transcribing" || phase === "post-processing";
+  const busy = phase === "preparing" || phase === "transcribing";
   const recording = phase === "recording";
+  // Stopping during cleanup keeps the raw transcript, like web's Skip.
+  const cleaningUp = phase === "post-processing";
 
   return (
     <VoiceActionButton
@@ -301,18 +303,20 @@ export function ComposerDictationButton(props: {
       accessibilityLabel={
         busy
           ? (props.statusLabel ?? gt`Preparing voice input`)
-          : recording
-            ? gt`Stop voice input`
-            : openSettings
-              ? gt`Open microphone settings`
-              : gt`Start dictation`
+          : cleaningUp
+            ? gt`Skip cleanup`
+            : recording
+              ? gt`Stop voice input`
+              : openSettings
+                ? gt`Open microphone settings`
+                : gt`Start dictation`
       }
-      disabled={busy || (!recording && props.disabled)}
-      icon={recording ? "stop.fill" : "mic"}
+      disabled={busy || (!recording && !cleaningUp && props.disabled)}
+      icon={recording || cleaningUp ? "stop.fill" : "mic"}
       loading={busy}
-      onCancel={busy || recording ? props.onCancel : undefined}
+      onCancel={busy || recording || cleaningUp ? props.onCancel : undefined}
       onPress={
-        recording
+        recording || cleaningUp
           ? props.onStop
           : openSettings
             ? () => {
