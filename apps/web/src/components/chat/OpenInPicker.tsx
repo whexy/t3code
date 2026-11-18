@@ -18,7 +18,9 @@ import {
   useRemoteOpenState,
 } from "../../remoteOpen";
 import { environmentCatalog } from "../../connection/catalog";
-import { RexOpenInItem } from "../../rex/RexOpenInItem";
+import { REX_PRIMARY, RexOpenInItem } from "../../rex/RexOpenInItem";
+import { rexLeads } from "../../rex/rexEntry.logic";
+import { useRexOpenIn } from "../../rex/useRexOpenIn";
 import { ChevronDownIcon, SquareArrowOutUpRightIcon } from "lucide-react";
 
 import { Group, GroupSeparator } from "../ui/group";
@@ -102,6 +104,8 @@ export const OpenInPicker = memo(function OpenInPicker({
   const [preferredEditor, setPreferredEditor] = usePreferredEditor(effectiveEditors);
   const isEditorUnavailable = (editor: EditorId | null) =>
     editor === "file-manager" && fileManagerAction === "unavailable";
+  const rex = useRexOpenIn(environmentId, openInCwdIsFile ? null : openInCwd);
+  const rexIsPrimary = rexLeads(rex);
 
   const openInEditor = async (editorId: EditorId | null): Promise<boolean> => {
     if (!openInCwd) return false;
@@ -140,7 +144,9 @@ export const OpenInPicker = memo(function OpenInPicker({
 
   const backgroundThread = use(BackgroundThreadContext);
   const options = resolveOpenInOptions(navigator.platform, effectiveEditors, messages);
-  const primaryOption = options.find(({ value }) => value === preferredEditor) ?? null;
+  const primaryOption = rexIsPrimary
+    ? REX_PRIMARY
+    : (options.find(({ value }) => value === preferredEditor) ?? null);
   const primaryLabel = isPanel
     ? primaryOption
       ? gt`Open in ${{ editor: primaryOption.label }}`
@@ -173,11 +179,14 @@ export const OpenInPicker = memo(function OpenInPicker({
             <MenuItem
               disabled={!openInCwd || !canOpenEditor}
               key={value}
-              onClick={() => setPreferredEditor(value)}
+              onClick={() => {
+                rex.setPreferred(false);
+                setPreferredEditor(value);
+              }}
             >
               <Icon aria-hidden="true" className={getOpenInIconClass(kind)} />
               <MenuItemLabel>{label}</MenuItemLabel>
-              {value === preferredEditor && openFavoriteEditorShortcutLabel && (
+              {value === preferredEditor && !rexIsPrimary && openFavoriteEditorShortcutLabel && (
                 <MenuShortcut>{openFavoriteEditorShortcutLabel}</MenuShortcut>
               )}
             </MenuItem>
@@ -192,9 +201,8 @@ export const OpenInPicker = memo(function OpenInPicker({
         </>
       )}
       <RexOpenInItem
-        environmentId={environmentId}
-        cwd={openInCwdIsFile ? null : openInCwd}
-        density={presentation === "menu" ? "touch" : "default"}
+        rex={rex}
+        shortcutLabel={rexIsPrimary ? openFavoriteEditorShortcutLabel : null}
       />
     </>
   );
@@ -210,10 +218,18 @@ export const OpenInPicker = memo(function OpenInPicker({
       part="primary"
       panel={isPanel}
       disabled={
-        !preferredEditor || !openInCwd || !canOpenEditor || isEditorUnavailable(preferredEditor)
+        rexIsPrimary
+          ? !openInCwd
+          : !preferredEditor || !openInCwd || !canOpenEditor || isEditorUnavailable(preferredEditor)
       }
       {...(enableShortcut && !backgroundThread ? { [OPEN_FAVORITE_EDITOR_ATTRIBUTE]: "" } : {})}
       onClick={() => {
+        if (rexIsPrimary) {
+          void rex.open().then((opened) => {
+            if (opened) announce(gt`Opened in ${{ editor: "Rex" }}`);
+          });
+          return;
+        }
         if (!preferredEditor) return;
         const label = editorLabelForPlatform(preferredEditor, navigator.platform, messages);
         void openInEditor(preferredEditor).then((opened) => {
