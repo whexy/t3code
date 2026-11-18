@@ -4,13 +4,16 @@ import { m } from "../../i18n/messages";
 import {
   VoiceTranscriptionError,
   throwIfVoiceTranscriptionAborted,
+  type VoiceStreamingSession,
   type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
 import type { SpeechPcm } from "@t3tools/shared/speech";
 
 export function createEnvironmentTranscriber(input: {
   readonly canSend: () => boolean;
-  readonly prepare: (signal: AbortSignal) => Promise<string>;
+  readonly prepare: (
+    signal: AbortSignal,
+  ) => Promise<{ readonly locale: string; readonly streaming?: VoiceStreamingSession }>;
   readonly decode: (uri: string) => Promise<Uint8Array>;
   readonly upload: (pcm: SpeechPcm, signal: AbortSignal) => Promise<string>;
 }): VoiceTranscriber {
@@ -26,23 +29,12 @@ export function createEnvironmentTranscriber(input: {
   return {
     async prepare({ signal }) {
       check(signal);
-      let locale = "auto";
-      const ready = input.prepare(signal).then((resolved) => {
-        check(signal);
-        locale = resolved;
-      });
-      void ready.catch(() => {});
+      const { locale, streaming } = await input.prepare(signal);
+      check(signal);
       return {
-        get locale() {
-          return locale;
-        },
-        async start(_uri, { signal }) {
-          await ready;
-          check(signal);
-          return null;
-        },
+        locale,
+        ...(streaming ? { streaming } : {}),
         async transcribe(uri, { signal }) {
-          await ready;
           check(signal);
           const decoded = await input.decode(uri);
           check(signal);

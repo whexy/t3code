@@ -33,6 +33,7 @@ import {
   cloudVoiceConnectionAtom,
   voiceConnectionAtom,
   voiceGrantAtom,
+  voiceSpeechStatusAtom,
   hasEnvironmentVoiceCapture,
 } from "../voice-input/voiceDestination";
 import { EnvironmentVoiceStatus, LocalModelChoice, VoiceStatusRow } from "./VoiceModelSection";
@@ -181,6 +182,29 @@ function EnvironmentChoice({
   );
 }
 
+function StreamingTranscriptionRow({ environmentId }: { environmentId: EnvironmentId }) {
+  const status = AsyncResult.getOrElse(
+    useAtomValue(voiceSpeechStatusAtom(environmentId)),
+    () => null,
+  );
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const supported = status?.supported === true && status.supportsStreaming;
+  return (
+    <SettingsSwitchRow
+      label="Streaming transcription"
+      subtitle={
+        supported
+          ? "Transcribe while recording. Turn off to transcribe after stopping, which may help when live transcription falls behind."
+          : "This model doesn’t support native streaming."
+      }
+      disabled={!supported || !AsyncResult.isSuccess(preferences)}
+      value={AsyncResult.isSuccess(preferences) && preferences.value.speechStreaming !== false}
+      onValueChange={(speechStreaming) => void savePreferences({ speechStreaming })}
+    />
+  );
+}
+
 /** Where the chosen environment's models and cloud provider are managed. */
 function EnvironmentMethodSections({
   environment,
@@ -206,6 +230,9 @@ function EnvironmentMethodSections({
           // The user already agreed to send audio to this environment.
           onSelect={() => saveDestination(id)}
         />
+        {destination?.kind === "environment" ? (
+          <StreamingTranscriptionRow environmentId={id} />
+        ) : null}
       </SettingsSection>
       {cloudCapable ? (
         <SettingsSection title={gt`Cloud provider`}>
