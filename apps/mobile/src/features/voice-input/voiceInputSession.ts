@@ -7,7 +7,7 @@ import {
   type VoiceInputPhase,
   type VoiceInputState,
 } from "@t3tools/client-runtime/voice-input";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, SpeechStreamText } from "@t3tools/contracts";
 
 import { normalizeVoiceInputDecibels, VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { resolvePendingDictationSend } from "./voiceInputPresentation";
@@ -43,6 +43,8 @@ export type VoiceInputSnapshot = {
   /** The draft already held text when this recording began, so its meter must not cover it. */
   readonly draftHadText: boolean;
   readonly rawAudio: boolean;
+  /** Live text from a streaming transcription, until the transcript is inserted. */
+  readonly preview: SpeechStreamText | null;
 };
 
 export type VoiceRecordingSample = {
@@ -131,6 +133,7 @@ export class VoiceInputSession {
     pendingSendOwnerKey: null,
     draftHadText: false,
     rawAudio: false,
+    preview: null,
   };
   private readonly listeners = new Set<() => void>();
   private audioLevels = SILENT_LEVELS;
@@ -249,6 +252,10 @@ export class VoiceInputSession {
     return Promise.resolve();
   }
 
+  showPreview(preview: SpeechStreamText): void {
+    if (showsPreview(this.snapshot.state.phase)) this.publish({ ...this.snapshot, preview });
+  }
+
   cancel(ownerKey: string | null): void {
     if (ownerKey !== null && this.ownerKey === ownerKey) this.controller.cancel();
   }
@@ -344,6 +351,7 @@ export class VoiceInputSession {
       label: this.label,
       elapsedSeconds,
       pendingSendOwnerKey: this.pendingSend?.ownerKey ?? null,
+      preview: showsPreview(state.phase) ? this.snapshot.preview : null,
     });
     if (sendStep === "send") pendingSend?.send();
     if (state.phase === "recording" && previousPhase !== "recording") {
@@ -389,6 +397,10 @@ export class VoiceInputSession {
     this.snapshot = snapshot;
     for (const listener of this.listeners) listener();
   }
+}
+
+function showsPreview(phase: VoiceInputPhase): boolean {
+  return phase === "recording" || phase === "transcribing";
 }
 
 function capturesAudio(phase: VoiceInputPhase): boolean {

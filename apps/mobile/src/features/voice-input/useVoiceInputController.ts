@@ -155,6 +155,7 @@ export function useVoiceInputController(input: {
     elapsedSeconds: global.elapsedSeconds,
     draftHadText: owns && global.draftHadText,
     rawAudio: owns && global.rawAudio,
+    preview: global.ownerKey === input.ownerKey ? global.preview : null,
     isBusy,
     freezesEditor: isBusy && (!input.readResetGeneration || sendPending),
     canApplySuggestion: () =>
