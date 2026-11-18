@@ -30,6 +30,7 @@ import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { VoiceInputSession } from "./voiceInputSession";
 import { createVoiceRecordingPermission } from "./voiceRecordingPermission";
 import {
+  cleanUpVoiceTranscript,
   cloudVoiceKeysAtom,
   voiceGrantAtom,
   voiceRouteAtom,
@@ -209,6 +210,15 @@ export const voiceInputAtom = Atom.make((get) => {
       audioToken = null;
     },
     deleteRecording: (uri) => new File(uri).delete(),
+    cleanUpTranscript: (transcript, { signal, draft, environmentId }) => {
+      const cleanupEnabled = () => {
+        const preferences = registry.get(mobilePreferencesAtom);
+        return AsyncResult.isSuccess(preferences) && preferences.value.transcriptCleanup === true;
+      };
+      return cleanupEnabled()
+        ? cleanUpVoiceTranscript(environmentId, transcript, draft, signal, cleanupEnabled)
+        : null;
+    },
     sampleRecording: () => {
       const status = recorder.getStatus();
       return status?.isRecording
@@ -258,7 +268,7 @@ export function useGlobalVoiceInput() {
     audioLevels,
     isBusy: voiceInputBlocksSubmission(snapshot.state),
     session,
-    stop: () => session.controller.stop(),
+    stop: () => session.finish(),
     cancel: useCallback(() => {
       if (snapshot.state.phase === "error" && session.getSnapshot().state !== snapshot.state)
         return;
