@@ -501,6 +501,18 @@ export function SettingsVoiceAdvancedRouteScreen() {
             );
           })}
         </SettingsSection>
+        <SettingsSection
+          title="Cleanup"
+          footer="Sends the transcript and nearby draft text, never audio, to the cleanup model of the draft’s environment. Choose that model in the environment’s Voice settings."
+        >
+          <SettingsSwitchRow
+            icon="text.alignleft"
+            label="Clean up transcripts"
+            disabled={!ready}
+            value={ready && preferencesResult.value.transcriptCleanup === true}
+            onValueChange={(transcriptCleanup) => savePreferences({ transcriptCleanup })}
+          />
+        </SettingsSection>
         <ReadAloudSection />
       </ScrollView>
     </SettingsScreen>

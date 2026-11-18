@@ -49,6 +49,7 @@ export {
   VOICE_AUDIO_GRANT_STORAGE_KEY,
   voiceAudioGrantSavedKey,
 } from "./destination.ts";
+export { transcriptCleanupContext } from "./cleanup.ts";
 export { openSpeechStream } from "./stream.ts";
 export {
   VoiceTranscriptionError,
