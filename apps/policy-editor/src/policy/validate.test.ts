@@ -1,9 +1,12 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { ServerSettings } from "@t3tools/contracts";
+import { ServerSettings } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
 import * as ManagedPolicy from "../../../server/src/policy/ManagedPolicy.ts";
@@ -137,6 +140,19 @@ const FIXTURES: ReadonlyArray<readonly [name: string, document: unknown, expect:
   [
     "a lock on a whole provider instance",
     lock("providerInstances.codex", { driver: "codex", enabled: false }),
+    valid,
+  ],
+  [
+    "a Whisper endpoint locked field by field, as the Settings page locks it",
+    policy({
+      settings: {
+        "cloudSpeechWhisper.url": {
+          value: "https://asr.example.com/v1/audio/transcriptions",
+          locked: true,
+        },
+        "cloudSpeechWhisper.model": { value: "whisper-1", locked: true },
+      },
+    }),
     valid,
   ],
   [
@@ -286,7 +302,9 @@ const FIXTURES: ReadonlyArray<readonly [name: string, document: unknown, expect:
 const sameTarget = (left: ProblemTarget, right: ProblemTarget) =>
   JSON.stringify(left) === JSON.stringify(right);
 
-it.layer(NodeServices.layer)("policy editor validation", (it) => {
+const layerPolicy = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, FetchHttpClient.layer);
+
+it.layer(layerPolicy)("policy editor validation", (it) => {
   /** What `t3 policy check` says about `document`: undefined when it accepts it, else its reason. */
   const policyCheck = (document: unknown) =>
     Effect.gen(function* () {
