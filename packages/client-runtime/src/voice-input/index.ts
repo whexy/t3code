@@ -51,6 +51,7 @@ export {
 } from "./destination.ts";
 export { transcriptCleanupContext } from "./cleanup.ts";
 export { openSpeechStream } from "./stream.ts";
+export { streamsCloudSpeech, streamsEnvironmentSpeech } from "./streaming.ts";
 export {
   VoiceTranscriptionError,
   throwIfVoiceTranscriptionAborted,

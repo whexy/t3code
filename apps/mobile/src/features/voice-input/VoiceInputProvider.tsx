@@ -20,6 +20,7 @@ import {
 } from "../../lib/microphonePriority";
 import { getLocalVoiceTranscriber } from "../../native/voiceTranscription";
 import { createVoiceRecorder } from "../../native/voiceRecorder";
+import type { Preferences as MobilePreferences } from "../../persistence/mobile-preferences";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { getNativeShowcaseScene } from "../showcase/nativeShowcaseScene";
 import {
@@ -34,11 +35,13 @@ import { createVoiceRecordingPermission } from "./voiceRecordingPermission";
 import {
   cleanUpVoiceTranscript,
   cloudVoiceKeysAtom,
+  listenToVoiceStreams,
   voiceGrantAtom,
   voiceRouteAtom,
   voiceSpeechStatusAtom,
 } from "./voiceDestination";
 import { subscribeAppActive } from "../../lib/appState";
+import { createPcmStreamCapture } from "./pcmStreamCapture";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import { whenLaunchSettled } from "../../lib/launchSettled";
 import {
@@ -169,16 +172,31 @@ export const voiceInputAtom = Atom.make((get) => {
       return preferredMicrophoneInput(inputs, order);
     },
   });
+  const capture = createPcmStreamCapture({
+    fileRecorder: recorder,
+    createStream: () =>
+      new AudioModule.AudioStream({ sampleRate: 16_000, channels: 1, encoding: "float32" }),
+    onError: (message) => void session.controller.interruptRecording({ message }),
+  });
+  const readPreference = <A,>(read: (preferences: MobilePreferences) => A, fallback: A) => {
+    const preferences = registry.get(mobilePreferencesAtom);
+    return AsyncResult.isSuccess(preferences) ? read(preferences.value) : fallback;
+  };
+  listenToVoiceStreams({
+    streamingEnabled: () =>
+      readPreference((preferences) => preferences.speechStreaming, true) !== false,
+    onText: (text) => session.showPreview(text),
+    onError: (message) => void session.controller.interruptRecording({ message }),
+  });
   const session: VoiceInputSession = new VoiceInputSession({
-    recorder,
-    recordingDurationMillis: () => recorder.getStatus()?.durationMillis,
+    recorder: capture.recorder,
+    recordingDurationMillis: () => capture.recorder.getStatus()?.durationMillis,
     canStart: (rawAudio) =>
       rawAudio ? registry.get(rawAudioChoiceAtom) === true : registry.get(voiceInputAvailableAtom),
     getTranscriber: () => {
       const route = registry.get(voiceRouteAtom);
-      if (route) return route.transcriber;
-      const transcriber = registry.get(localVoiceTranscriberAtom);
-      return transcriber === "checking" ? null : transcriber;
+      const transcriber = route ? route.transcriber : registry.get(localVoiceTranscriberAtom);
+      return transcriber && transcriber !== "checking" ? capture.transcriber(transcriber) : null;
     },
     requestPermission: permission.requestPermission,
     configureRecording: async () => {
@@ -214,16 +232,14 @@ export const voiceInputAtom = Atom.make((get) => {
     },
     deleteRecording: (uri) => new File(uri).delete(),
     cleanUpTranscript: (transcript, { signal, draft, environmentId }) => {
-      const cleanupEnabled = () => {
-        const preferences = registry.get(mobilePreferencesAtom);
-        return AsyncResult.isSuccess(preferences) && preferences.value.transcriptCleanup === true;
-      };
+      const cleanupEnabled = () =>
+        readPreference((preferences) => preferences.transcriptCleanup, false) === true;
       return cleanupEnabled()
         ? cleanUpVoiceTranscript(environmentId, transcript, draft, signal, cleanupEnabled)
         : null;
     },
     sampleRecording: () => {
-      const status = recorder.getStatus();
+      const status = capture.recorder.getStatus();
       return status?.isRecording
         ? { durationMillis: status.durationMillis, metering: status.metering }
         : null;
@@ -252,7 +268,7 @@ export const voiceInputAtom = Atom.make((get) => {
   get.addFinalizer(() => {
     permission.dispose();
     session.dispose();
-    recorder.release();
+    capture.recorder.release();
   });
   return { session, audioLevels };
 }).pipe(Atom.keepAlive, Atom.withLabel("mobile:voice-input"));

@@ -6,7 +6,7 @@ import {
   type VoiceInputState,
 } from "@t3tools/client-runtime/voice-input";
 
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import { rootNavigationRef } from "../../lib/rootNavigation";
@@ -155,6 +155,7 @@ export function useVoiceInputController(input: {
     elapsedSeconds: global.elapsedSeconds,
     draftHadText: owns && global.draftHadText,
     rawAudio: owns && global.rawAudio,
+    preview: global.ownerKey === input.ownerKey ? global.preview : null,
     isBusy,
     freezesEditor: isBusy && (!input.readResetGeneration || sendPending),
     canApplySuggestion: () =>

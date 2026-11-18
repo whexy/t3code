@@ -9,6 +9,7 @@ import {
   type CloudSpeechProvider,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
   type SpeechPostProcessingOptions,
+  type SpeechStreamText,
 } from "@t3tools/contracts/speech";
 import {
   getEnvironmentSpeechModels,
@@ -16,13 +17,19 @@ import {
   getCloudSpeechModels,
   requireCloudSpeechKey,
   transcribeCloudPcm,
+  getCloudWhisperSpeechStreamUrl,
   getEnvironmentSpeechStatus,
   prewarmEnvironmentSpeech,
+  getEnvironmentSpeechStreamUrl,
+  openSpeechStream,
   postProcessEnvironmentTranscript,
+  streamsCloudSpeech,
+  streamsEnvironmentSpeech,
   transcribeEnvironmentPcm,
   transcriptCleanupContext,
   VoiceTranscriptionError,
   type VoiceDraftSnapshot,
+  type VoiceStreamingSession,
 } from "@t3tools/client-runtime/voice-input";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import type * as HttpClient from "effect/http/HttpClient";
@@ -220,6 +227,23 @@ export function prewarmVoiceDestination(prepared: PreparedConnection, canStart: 
   );
 }
 
+type VoiceStreamListeners = {
+  readonly streamingEnabled: () => boolean;
+  readonly onText: (text: SpeechStreamText) => void;
+  readonly onError: (message: string) => void;
+};
+
+let streamListeners: VoiceStreamListeners = {
+  streamingEnabled: () => true,
+  onText: () => {},
+  onError: () => {},
+};
+
+/** The app has one dictation at a time; its session receives every live stream's text and failure. */
+export function listenToVoiceStreams(listeners: VoiceStreamListeners) {
+  streamListeners = listeners;
+}
+
 function environmentTranscriber(
   prepared: PreparedConnection,
   canSend: () => boolean,
@@ -229,12 +253,31 @@ function environmentTranscriber(
   const model = cloud?.provider === "openrouter" ? cloud.model : undefined;
   const mode = voiceM4aMode(prepared.descriptor?.capabilities);
   const useM4a = mode === "decode" || (mode === "passthrough" && provider !== undefined);
+  // A failed stream reports its error; it never falls back to batch or another provider.
+  const openStream = async <E>(
+    url: Effect.Effect<string, E, HttpClient.HttpClient>,
+    signal: AbortSignal,
+  ): Promise<VoiceStreamingSession> => {
+    const listeners = streamListeners;
+    return openSpeechStream({
+      url: await runSpeech(url, signal, canSend),
+      options: DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+      signal,
+      canSend,
+      onText: listeners.onText,
+      onError: (error) => listeners.onError(error.message),
+    });
+  };
   return createEnvironmentTranscriber({
     canSend,
     prepare: async (signal) => {
       if (provider) {
-        await runSpeech(requireCloudSpeechKey(prepared, provider), signal, canSend);
-        return "auto";
+        const keys = await runSpeech(requireCloudSpeechKey(prepared, provider), signal, canSend);
+        if (!streamsCloudSpeech(provider, keys)) return { locale: "auto" };
+        return {
+          locale: "auto",
+          streaming: await openStream(getCloudWhisperSpeechStreamUrl(prepared), signal),
+        };
       }
       const status = await runSpeech(getEnvironmentSpeechStatus(prepared), signal, canSend);
       if (!status.supported)
@@ -248,7 +291,7 @@ function environmentTranscriber(
             ),
           ),
         });
-      return status.languages
+      const locale = status.languages
         ? effectiveSpeechLanguage(
             {
               languages: status.languages,
@@ -257,6 +300,11 @@ function environmentTranscriber(
             "auto",
           )
         : "auto";
+      if (!streamsEnvironmentSpeech(status, streamListeners.streamingEnabled())) return { locale };
+      return {
+        locale,
+        streaming: await openStream(getEnvironmentSpeechStreamUrl(prepared), signal),
+      };
     },
     readM4a: useM4a ? (uri) => new File(uri).bytes() : undefined,
     decode: decodeRecording,
