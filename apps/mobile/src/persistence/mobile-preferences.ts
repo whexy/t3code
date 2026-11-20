@@ -20,6 +20,7 @@ import {
 import {
   EnvironmentId,
   IssueInvolvement,
+  IssueListInput,
   IssueListSort,
   IssueListState,
   ProjectId,
@@ -59,6 +60,7 @@ export const IssueSavedView = Schema.Struct({
   ),
   projectId: Schema.optional(ProjectId),
   projectEnvironmentId: Schema.optional(EnvironmentId),
+  upstream: IssueListInput.fields.upstream,
 });
 export type IssueSavedView = typeof IssueSavedView.Type;
 const isIssueSavedView = Schema.is(IssueSavedView);
