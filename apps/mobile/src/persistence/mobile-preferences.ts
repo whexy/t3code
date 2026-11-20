@@ -1,6 +1,11 @@
 import { ThreadSwipePreferences } from "@t3tools/client-runtime/state/thread-list";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { IssueInvolvement, IssueListSort, IssueListState } from "@t3tools/contracts/issue";
+import {
+  IssueInvolvement,
+  IssueListInput,
+  IssueListSort,
+  IssueListState,
+} from "@t3tools/contracts/issue";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
 import { ReadAloudSettings } from "@t3tools/contracts/readAloud";
@@ -54,6 +59,7 @@ export const IssueSavedView = Schema.Struct({
   ),
   projectId: Schema.optional(ProjectId),
   projectEnvironmentId: Schema.optional(EnvironmentId),
+  upstream: IssueListInput.fields.upstream,
 });
 export type IssueSavedView = typeof IssueSavedView.Type;
 const isIssueSavedView = Schema.is(IssueSavedView);
