@@ -112,7 +112,7 @@ export const replayPendingLaunches = Effect.fn("SuperThread.replayPendingLaunche
         onSuccess: (launched) =>
           recordLaunchedMember(
             threads,
-            { id: superThread.id, superThread: true },
+            superThread.id,
             { environmentId: launch.environmentId, threadId: launched.threadId },
             launch,
           ).pipe(

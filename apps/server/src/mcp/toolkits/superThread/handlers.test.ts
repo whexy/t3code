@@ -86,13 +86,21 @@ type Step =
       readonly clientRequestId?: string | undefined;
     };
 
-const toolHarness = (caller: ThreadId, linkedFails = false, scope = scopeOf(caller)) => {
+const toolHarness = (
+  caller: ThreadId,
+  linkedFails = false,
+  scope = scopeOf(caller),
+  shells: ReadonlyArray<OrchestrationV2ThreadShell> = [],
+) => {
   const steps: Array<Step> = [];
   const dependencies = Layer.mergeAll(
     Layer.succeed(McpInvocationContext.McpInvocationContext, scope),
     Layer.mock(ThreadManagement.ThreadManagementService)({
       getThreadShell: (threadId) =>
-        Effect.succeed(threadId === caller ? callerShell(caller) : null),
+        Effect.succeed(
+          shells.find((shell) => shell.id === threadId) ??
+            (threadId === caller ? callerShell(caller) : null),
+        ),
       dispatch: (command) =>
         Effect.sync(() => {
           steps.push({ kind: "dispatch", command });
@@ -167,6 +175,11 @@ const toolHarness = (caller: ThreadId, linkedFails = false, scope = scopeOf(call
     readonly clientRequestId?: string;
     readonly environmentId?: EnvironmentId;
     readonly modelSelection?: { readonly instanceId: ProviderInstanceId; readonly model: string };
+    readonly delegatedFrom?: {
+      readonly environmentId: EnvironmentId;
+      readonly threadId: ThreadId;
+      readonly title: string;
+    };
   }) =>
     Effect.flatMap(ProjectToolkit, (toolkit) =>
       toolkit
@@ -291,7 +304,7 @@ it.effect(
     Effect.gen(function* () {
       const sender = { environmentId: box, threadId: superThreadId, title: "Coordinator" };
       const linkedScope = (
-        senderSuperThread: boolean,
+        senderSuperThread: ThreadId | undefined,
       ): McpInvocationContext.McpInvocationScope => ({
         ...scopeOf(ordinaryThreadId),
         thread: undefined,
@@ -301,11 +314,11 @@ it.effect(
           access: "full-access",
           linked: true,
           senderThread: sender,
-          ...(senderSuperThread ? { senderSuperThread: true } : {}),
+          ...(senderSuperThread === undefined ? {} : { senderSuperThread }),
         },
       });
       const modelSelection = { instanceId: codex, model: "gpt-5" };
-      const fromSuper = toolHarness(ordinaryThreadId, false, linkedScope(true));
+      const fromSuper = toolHarness(ordinaryThreadId, false, linkedScope(superThreadId));
       yield* fromSuper.launch({ modelSelection });
       expect(fromSuper.steps).toEqual([
         {
@@ -314,9 +327,92 @@ it.effect(
           superThreadMemberOf: { environmentId: box, threadId: superThreadId },
         },
       ]);
-      const fromOrdinary = toolHarness(ordinaryThreadId, false, linkedScope(false));
+      const fromOrdinary = toolHarness(ordinaryThreadId, false, linkedScope(undefined));
       yield* fromOrdinary.launch({ modelSelection });
       expect(fromOrdinary.steps).toEqual([{ kind: "launch", threadId: expect.any(String) }]);
+      // A linked environment's delegate_task launches its caller's subagent here, never a member.
+      const delegated = toolHarness(ordinaryThreadId, false, linkedScope(superThreadId));
+      yield* delegated.launch({
+        modelSelection,
+        delegatedFrom: { ...sender, threadId: ordinaryThreadId },
+      });
+      expect(delegated.steps).toEqual([{ kind: "launch", threadId: expect.any(String) }]);
+    }),
+);
+
+it.effect(
+  "a member's launches and its subthreads' join the super thread's group, not the member's",
+  () =>
+    Effect.gen(function* () {
+      const memberId = ThreadId.make("thread:member");
+      const subthreadId = ThreadId.make("thread:member-subthread");
+      const nestedId = ThreadId.make("thread:member-subthread-nested");
+      const superSubthreadId = ThreadId.make("thread:super-subthread");
+      const subagentOf = (id: ThreadId, parent: ThreadId): OrchestrationV2ThreadShell => ({
+        ...callerShell(id),
+        lineage: {
+          rootThreadId: superThreadId,
+          parentThreadId: parent,
+          relationshipToParent: "subagent",
+        },
+      });
+      const shells = [
+        callerShell(superThreadId),
+        {
+          ...callerShell(memberId),
+          superThreadMemberOf: { environmentId: here, threadId: superThreadId },
+        },
+        subagentOf(subthreadId, memberId),
+        subagentOf(nestedId, subthreadId),
+        subagentOf(superSubthreadId, superThreadId),
+      ];
+      for (const caller of [memberId, nestedId, superSubthreadId]) {
+        const { steps, launch } = toolHarness(caller, false, scopeOf(caller), shells);
+        yield* launch({});
+        const childId = steps.flatMap((step) =>
+          step.kind === "launch" ? [step.threadId!] : [],
+        )[0]!;
+        expect(steps).toEqual([
+          recorded(superThreadId, here, childId),
+          {
+            kind: "launch",
+            threadId: childId,
+            superThreadMemberOf: { environmentId: here, threadId: superThreadId },
+          },
+        ]);
+      }
+
+      const linked = toolHarness(nestedId, false, scopeOf(nestedId), shells);
+      yield* linked.launch({ environmentId: box, clientRequestId: "child-1" });
+      expect(linked.steps).toEqual([
+        {
+          kind: "dispatch",
+          command: expect.objectContaining({
+            type: "super_thread.launch.pending",
+            threadId: superThreadId,
+          }),
+        },
+        expect.objectContaining({ kind: "forward" }),
+        recorded(superThreadId, box, remoteThreadId),
+      ]);
+
+      // Only the super thread's own linked launch must carry a key; a member's still joins.
+      const keyless = toolHarness(nestedId, false, scopeOf(nestedId), shells);
+      yield* keyless.launch({ environmentId: box });
+      expect(keyless.steps).toEqual([
+        expect.objectContaining({ kind: "forward" }),
+        recorded(superThreadId, box, remoteThreadId),
+      ]);
+
+      // That group is written on the super thread's own server, so a member of one elsewhere joins none.
+      const remoteMember = toolHarness(memberId, false, scopeOf(memberId), [
+        {
+          ...callerShell(memberId),
+          superThreadMemberOf: { environmentId: box, threadId: superThreadId },
+        },
+      ]);
+      yield* remoteMember.launch({});
+      expect(remoteMember.steps).toEqual([{ kind: "launch", threadId: expect.any(String) }]);
     }),
 );
 
@@ -356,6 +452,7 @@ const superProjection = {
     interactionMode: "default",
     branch: null,
     worktreePath: null,
+    deletedAt: null,
     superThread: { members: [] },
   },
   runs: [

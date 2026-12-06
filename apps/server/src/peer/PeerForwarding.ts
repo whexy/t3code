@@ -26,6 +26,7 @@ import { assertNotLinked } from "../mcp/linkOrigin.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { readCaller, unavailable } from "../mcp/threadAccess.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import { callerSuperThread } from "../superThread/superThreadMembers.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
 
@@ -187,6 +188,9 @@ const make = Effect.gen(function* () {
     if (typeof args.clientRequestId === "string") {
       args.clientRequestId = yield* scopedRequestId(scope.requestNamespace, args.clientRequestId);
     }
+    const superThread = yield* callerSuperThread(threads, scope.environmentId, caller).pipe(
+      Effect.mapError(unavailable),
+    );
     // So a message sent there names the thread that sent it, even to a client that cannot reach here.
     const sender =
       caller === undefined
@@ -195,7 +199,7 @@ const make = Effect.gen(function* () {
             environmentId: scope.environmentId,
             threadId: caller.id,
             title: caller.title,
-            ...(caller.superThread === undefined ? {} : { superThread: true }),
+            ...(superThread === undefined ? {} : { superThread }),
           };
     return yield* peers.call({
       environmentId,
