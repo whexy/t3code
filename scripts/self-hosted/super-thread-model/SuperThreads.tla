@@ -1,9 +1,13 @@
 ----------------------------- MODULE SuperThreads -----------------------------
 (***************************************************************************)
 (* Super threads (docs/internals/super-threads.md). A super thread S on    *)
-(* environment E1 launches threads; each launch it makes through           *)
+(* environment E1 launches threads; each launch made in its group through  *)
 (* t3_thread_launch or create_threads appends the child to S's member      *)
-(* list. A client derives one sidebar section per super thread from that   *)
+(* list. The group launches as S: a launch by a member here, or by a       *)
+(* subagent below S or a member, takes the same steps (record on S before  *)
+(* dispatch, pending on S for E2, keys from the launcher's provider        *)
+(* session), so the model plays every launch as S's own.                   *)
+(* A client derives one sidebar section per super thread from that         *)
 (* list and the threads' settled state, and settling the header settles    *)
 (* the group after a confirmation.                                         *)
 (*                                                                         *)
@@ -13,8 +17,8 @@
 (* R, a child S launches in the linked environment E2, and R2, the thread  *)
 (* the agent's retry starts there after an E1 crash (E1 scopes the         *)
 (* forwarded clientRequestId by that same provider session). D, a          *)
-(* delegate_task child of S. O, an outside thread on E1 the super agent    *)
-(* only messages.                                                          *)
+(* subagent (delegate_task or native) in the group. O, an outside thread   *)
+(* on E1 the super agent only messages.                                    *)
 (* S2, a second super thread on E2 that launches nothing; it exists to     *)
 (* give "a thread belongs to at most one group" something to break against.*)
 (*                                                                         *)
@@ -33,8 +37,8 @@ CONSTANTS
     MaxCascades,    \* times the person settles the header
     MaxWakes,       \* member outcomes that report a wake to S
     WriteAheadLocal,         \* a local launch records the member before it dispatches thread.create
-    LaunchOnlyMembership,    \* nothing but the super thread's own launch adds a member
-    ExcludeDelegates,        \* delegate_task children never join
+    LaunchOnlyMembership,    \* nothing but a launch in the group adds a member
+    ExcludeDelegates,        \* subagents never join
     SectionFromAnyUnsettled, \* a section shows while the header or any held member is unsettled
     SettledMembersLeaveSection, \* a settled member sits on the Settled shelf, not in the section
     HeaderLeavesShelf,       \* a settled super thread whose section shows is the header, not on the shelf
@@ -46,7 +50,7 @@ CONSTANTS
 Threads  == {"S", "L", "L2", "R", "R2", "D", "O", "S2"}
 Locals   == {"L", "L2"}               \* launched here: t3_thread_launch or create_threads
 Remotes  == {"R", "R2"}               \* launched in E2 through a forwarded t3_thread_launch
-Children == Locals \cup Remotes       \* what S launches through t3_thread_launch
+Children == Locals \cup Remotes       \* what the group launches through t3_thread_launch
 Active   == {"S", "L", "L2", "R", "R2", "D"} \* threads whose runs the model plays out
 Env(t)   == IF t \in {"R", "R2", "S2"} THEN "E2" ELSE "E1"
 \* The thread an agent's retry starts after an E1 crash replaced its provider session.
@@ -447,7 +451,8 @@ Quiescent ==
     /\ pending = {}
     /\ cstate = "idle"
 
-\* Every member of a super thread is a thread it launched with t3_thread_launch or create_threads.
+\* Every member of a super thread is a thread its group launched with t3_thread_launch or
+\* create_threads.
 MembersOnlyOwnLaunches == members \subseteq Children /\ members2 = {}
 
 \* No thread is a member of two super threads.
