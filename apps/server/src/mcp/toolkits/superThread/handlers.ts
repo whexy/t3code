@@ -8,22 +8,42 @@ import * as Effect from "effect/Effect";
 
 import { recordPendingLaunch } from "../../../superThread/superThreadLaunches.ts";
 import {
+  callerSuperThread,
+  linkedSenderSuperThread,
   recordFollowedRun,
   recordLaunchedMember,
 } from "../../../superThread/superThreadMembers.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
-import { type Caller, dispatchFailure, newCommandId, readCaller } from "../../threadAccess.ts";
+import {
+  type Caller,
+  dispatchFailure,
+  newCommandId,
+  readCaller,
+  unavailable,
+} from "../../threadAccess.ts";
 import { SuperThreadToolkit } from "./tools.ts";
 
-/** Records a thread `t3_thread_launch` is about to start here, before the launch dispatches. */
+/** The super thread here whose group the caller's launches join; see `callerSuperThread`. */
+const launchingSuperThread = ({ scope, threads, caller }: Caller) =>
+  callerSuperThread(threads, scope.environmentId, caller).pipe(Effect.mapError(unavailable));
+
+/**
+ * Records a thread `t3_thread_launch` is about to start here, before the launch dispatches, and
+ * returns the super thread to stamp on it. `delegated` marks a linked environment's subagent.
+ */
 export const recordLocalLaunch = Effect.fn("SuperThreadMcp.recordLocalLaunch")(function* (
-  { scope, threads, caller }: Caller,
+  context: Caller,
   threadId: ThreadId,
+  delegated: boolean,
 ) {
-  yield* recordLaunchedMember(threads, caller, {
-    environmentId: scope.environmentId,
-    threadId,
-  }).pipe(Effect.mapError(dispatchFailure));
+  if (context.caller === undefined) return linkedSenderSuperThread(context.scope.client, delegated);
+  const superThreadId = yield* launchingSuperThread(context);
+  if (superThreadId === undefined) return undefined;
+  const { environmentId } = context.scope;
+  yield* recordLaunchedMember(context.threads, superThreadId, { environmentId, threadId }).pipe(
+    Effect.mapError(dispatchFailure),
+  );
+  return { environmentId, threadId: superThreadId };
 });
 
 /** Runs as a launch leaves for a linked environment; see `recordPendingLaunch`. */
@@ -35,18 +55,22 @@ export const recordPendingForwardedLaunch = Effect.fn(
     readonly clientRequestId?: string | undefined;
   },
 >({ environmentId, ...input }: P) {
-  const { scope, threads, caller } = yield* readCaller();
-  if (caller?.superThread === undefined || environmentId === undefined) return;
+  if (environmentId === undefined) return;
+  const context = yield* readCaller();
+  const superThreadId = yield* launchingSuperThread(context);
+  if (superThreadId === undefined) return;
   if (input.clientRequestId === undefined) {
+    // Another thread in the group still joins once the result returns, only without a replay.
+    if (superThreadId !== context.caller?.id) return;
     return yield* new OrchestratorMcpFailure({
       code: "invalid_request",
       message:
         "A super thread's launch in a linked environment needs a clientRequestId, so a restart can find the thread it started.",
     });
   }
-  yield* recordPendingLaunch(threads.dispatch, caller.id, {
+  yield* recordPendingLaunch(context.threads.dispatch, superThreadId, {
     environmentId,
-    requestNamespace: scope.requestNamespace,
+    requestNamespace: context.scope.requestNamespace,
     clientRequestId: input.clientRequestId,
     input: input as Record<string, unknown>,
   }).pipe(Effect.mapError(dispatchFailure));
@@ -60,7 +84,9 @@ export const recordForwardedLaunch = Effect.fn("SuperThreadMcp.recordForwardedLa
   environmentId: EnvironmentId,
   launched: A,
 ) {
-  const { scope, threads, caller } = yield* readCaller();
+  const context = yield* readCaller();
+  const { scope, threads } = context;
+  const superThreadId = yield* launchingSuperThread(context);
   const launch =
     input.clientRequestId === undefined
       ? undefined
@@ -71,12 +97,12 @@ export const recordForwardedLaunch = Effect.fn("SuperThreadMcp.recordForwardedLa
         };
   yield* recordLaunchedMember(
     threads,
-    caller,
+    superThreadId,
     { environmentId, threadId: launched.threadId },
     launch,
   ).pipe(Effect.mapError(dispatchFailure));
-  if (caller?.superThread !== undefined && launched.runId !== null) {
-    yield* recordFollowedRun(threads, caller.id, {
+  if (superThreadId !== undefined && launched.runId !== null) {
+    yield* recordFollowedRun(threads, superThreadId, {
       environmentId,
       threadId: launched.threadId,
       runId: launched.runId,

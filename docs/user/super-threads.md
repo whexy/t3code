@@ -77,8 +77,11 @@ Threads the agent started but did not put on the map are listed under **Not on t
 
 ## Which threads belong
 
-A thread belongs to a super thread only when that super thread started it. You can't add or remove
-threads, and a thread belongs to at most one super thread. If you start a thread yourself and ask the
+A thread belongs to a super thread when that super thread started it, or when one of its threads or
+their subagents did, so every thread of the task is listed together under the super thread. A thread
+on a linked machine joins only threads it starts on the super thread's machine. Subagents stay inside
+the thread that started them. You can't add or remove threads, and a thread belongs to at most one
+super thread. If you start a thread yourself and ask the
 super thread to watch it, the agent can read and message that thread, but it stays outside the
 section.
 

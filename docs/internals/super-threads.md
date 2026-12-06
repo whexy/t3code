@@ -26,21 +26,27 @@ files only through short seams, so the nightly rebase rarely conflicts.
   `(environmentId, threadId)` pairs stored on the super thread. A child never
   records its parent. A child can therefore live on an older or remote host, and
   removing or adding never needs a write on the child's machine.
-- **Members come only from the super thread's own launches.** `t3_thread_launch`
-  (local, or forwarded with `environmentId`) and `create_threads` add the thread
-  they create. `delegate_task` children do not join; they stay inside the
-  parent's view as today. There is no add, remove or move, by design. A thread
-  the super agent only watches or messages never joins. That one rule also makes
-  "a thread belongs to at most one super thread" true without a cross-machine
-  check, and it rules out nesting: a member is an ordinary thread, so what it
-  launches belongs to no group.
+- **Members come only from launches in the group.** `t3_thread_launch` (local,
+  or forwarded with `environmentId`) and `create_threads` add the thread they
+  create when the caller is the super thread, a member, or a subagent below
+  either (`callerSuperThread`, which walks subagent parents). The group stays
+  flat: a member's launch joins the super thread, never the member. Subagents
+  (`delegate_task` children, native ones) do not join; they stay inside the
+  parent's view. There is no add, remove or move, by design. A thread the super
+  agent only watches or messages never joins. Each thread resolves to at most
+  one super thread, so "a thread belongs to at most one super thread" needs no
+  cross-machine check. The list is written only on the super thread's server, so
+  a member in a linked environment joins nothing to its own launches there; one
+  it forwards back is recorded like the super thread's own.
 - **The list is append-only.** A local launch records the member before it
   dispatches the launch, because the thread id is known first. The remote host
   picks the id of a launch in a linked environment, so the super thread writes
   the launch down as pending before it goes and records the thread when the
   result returns. A failed call stays pending, since the thread may exist there
   anyway. After a restart the server sends each launch still pending again with
-  its original `clientRequestId`, which such a launch must carry. The remote host
+  its original `clientRequestId`, which the super thread's own such launch must
+  carry; another thread's launch without one is recorded only when its result
+  returns, so creation is never refused for membership. The remote host
   scopes that key by this environment's link session, which a restart keeps, so
   it answers with the thread it already made instead of making a second one. A
   member whose thread never came to exist is simply not shown.
@@ -82,8 +88,9 @@ files only through short seams, so the nightly rebase rarely conflicts.
   the super thread, so a member alerting too repeats news the person has no
   context for. A member carries `superThreadMemberOf` from creation, so its own
   server can silence it with no lookup, including a member in a linked
-  environment: the forwarding peer sends `T3-Sender-Super-Thread` beside
-  `T3-Sender-Thread`, a separate header so older peers ignore it. The super
+  environment: the forwarding peer sends `T3-Sender-Super-Thread`, naming the
+  sender's super thread, beside `T3-Sender-Thread`. It is `1` when the sender is
+  the super thread, the only value older peers send or read. The super
   thread ends its turn while members work, so the relay and the web notifier
   treat that completion as still running until no member is working or one waits
   for the person (`superThreadMembersHoldCompletion`). A linked member counts as
