@@ -270,6 +270,24 @@ const withModeLimit = (
 
 const decodeSenderThread = Schema.decodeUnknownOption(OrchestrationV2LinkedSender);
 
+const decodeThreadId = Schema.decodeUnknownOption(ThreadId);
+
+const senderSuperThread = (
+  header: string | undefined,
+  sender: OrchestrationV2LinkedSender,
+): { readonly senderSuperThread?: ThreadId } => {
+  if (header === undefined) return {};
+  if (header === "1") return { senderSuperThread: sender.threadId };
+  try {
+    return Option.match(decodeThreadId(decodeURIComponent(header)), {
+      onNone: () => ({}),
+      onSome: (threadId) => ({ senderSuperThread: threadId }),
+    });
+  } catch {
+    return {};
+  }
+};
+
 /** Records the thread a linked environment calls for; a malformed header only loses the name. */
 const withSenderThread = (
   invocation: McpInvocationContext.McpInvocationScope,
@@ -298,9 +316,10 @@ const withSenderThread = (
         client: {
           ...invocation.client,
           senderThread: decoded.value,
-          ...(request.headers[McpInvocationContext.SENDER_SUPER_THREAD_HEADER] === "1"
-            ? { senderSuperThread: true }
-            : {}),
+          ...senderSuperThread(
+            request.headers[McpInvocationContext.SENDER_SUPER_THREAD_HEADER],
+            decoded.value,
+          ),
         },
       };
 };
