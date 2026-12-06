@@ -68,7 +68,6 @@ import { ThreadToolkit } from "../thread/tools.ts";
 import { ProjectToolkit } from "./tools.ts";
 import { recordForwardedLaunch, recordLocalLaunch } from "../superThread/handlers.ts";
 import { recordPendingForwardedLaunch } from "../superThread/handlers.ts";
-import { launchingSuperThread } from "../../../superThread/superThreadMembers.ts";
 
 const isAboveCeilingError = Schema.is(OrchestratorRuntimeModeAboveCeilingError);
 
@@ -588,10 +587,9 @@ const launchesThread = McpToolAccess.startsThreads(
           )?.supportedRuntimeModes,
         });
       }
-      yield* recordLocalLaunch(context, threadId);
-      const superThreadMemberOf = launchingSuperThread(
-        scope,
-        caller,
+      const superThreadMemberOf = yield* recordLocalLaunch(
+        context,
+        threadId,
         input.delegatedFrom !== undefined,
       );
       const result = yield* ThreadMessageIntake.launchThread({

@@ -428,6 +428,7 @@ it.effect("a worker launched by a thread starts with that thread's tool override
         activeRunId: "run:bot",
         archivedAt: null,
         deletedAt: null,
+        lineage: { rootThreadId: "thread:bot", parentThreadId: null, relationshipToParent: null },
       } as unknown as OrchestrationV2ThreadShell,
     });
     const toolkit = yield* ProjectToolkit.pipe(
