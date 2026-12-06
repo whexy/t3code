@@ -151,7 +151,7 @@ import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlTo
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
-import { recordLaunchedMember } from "../superThread/superThreadMembers.ts";
+import { callerSuperThread, recordLaunchedMember } from "../superThread/superThreadMembers.ts";
 
 // Return recoverable handles before common MCP client timeouts expire.
 const DEFAULT_WAIT_TIMEOUT_MS = 30_000;
@@ -3530,6 +3530,11 @@ const make = Effect.gen(function* () {
         const providers = yield* loadProviders;
         const cwd = yield* parentWorkspaceCwd(parent);
         const key = yield* requestKey(input.clientRequestId);
+        const superThreadId = yield* callerSuperThread(
+          threadManagement,
+          scope.environmentId,
+          parent.thread,
+        ).pipe(Effect.mapError(threadManagementFailure));
         const created = yield* Effect.forEach(
           input.threads,
           (request, index) =>
@@ -3594,14 +3599,14 @@ const make = Effect.gen(function* () {
                       text: request.prompt,
                       attachments: [],
                     };
-              yield* recordLaunchedMember(threadManagement, parent.thread, {
+              yield* recordLaunchedMember(threadManagement, superThreadId, {
                 environmentId: scope.environmentId,
                 threadId,
               }).pipe(
                 Effect.mapError((error) =>
                   failure(
                     "orchestration_error",
-                    `Unable to add thread ${index + 1} to this super thread: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
+                    `Unable to add thread ${index + 1} to its super thread: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
                   ),
                 ),
               );
@@ -3626,12 +3631,12 @@ const make = Effect.gen(function* () {
                   ...(parent.thread.linkOrigin === undefined
                     ? {}
                     : { linkOrigin: parent.thread.linkOrigin }),
-                  ...(parent.thread.superThread === undefined
+                  ...(superThreadId === undefined
                     ? {}
                     : {
                         superThreadMemberOf: {
                           environmentId: scope.environmentId,
-                          threadId: parent.thread.id,
+                          threadId: superThreadId,
                         },
                       }),
                   ...(initialMessage === undefined ? {} : { initialMessage }),
