@@ -239,7 +239,11 @@ import {
 } from "./ThreadForkService.ts";
 import { planThreadDeletion } from "./ThreadDeletion.ts";
 import * as SuperThreadState from "../superThread/superThreadState.ts";
-import { isMemberWakeMessage, planMemberWake } from "../superThread/superThreadWake.ts";
+import {
+  isMemberWakeMessage,
+  planAlarmRing,
+  planMemberWake,
+} from "../superThread/superThreadWake.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
 
@@ -707,6 +711,8 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "super_thread.member.follow":
     case "super_thread.member.wake":
     case "super_thread.map.update":
+    case "super_thread.alarm.set":
+    case "super_thread.alarm.ring":
     case "thread.create":
     case "thread.archive":
     case "thread.unarchive":
@@ -17297,11 +17303,28 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         if (plan.dispatch !== undefined) yield* dispatchMessage(plan.dispatch, events, effects);
         break;
       }
+      case "super_thread.alarm.ring": {
+        const { thread, runs } = yield* projectionStore
+          .getThreadRecords(command.threadId, ["runs"])
+          .pipe(mapDispatchError(command));
+        const plan = planAlarmRing({ thread, runs }, command, yield* DateTime.now);
+        if ("refused" in plan) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: plan.refused,
+          });
+        }
+        for (const event of plan.events) yield* emit(events, command)(event);
+        if (plan.dispatch !== undefined) yield* dispatchMessage(plan.dispatch, events, effects);
+        break;
+      }
       case "super_thread.member.record":
       case "super_thread.launch.pending":
       case "super_thread.launch.end":
       case "super_thread.member.follow":
-      case "super_thread.map.update": {
+      case "super_thread.map.update":
+      case "super_thread.alarm.set": {
         const thread = yield* projectionStore
           .getThread(command.threadId)
           .pipe(mapDispatchError(command));

@@ -13753,5 +13753,25 @@
   "ee904ce2d9eb12e8": "Det gick inte att läsa in den här bilden.",
   "3b4425712658dc07": "Tillåt T3 Code att lägga till bilder i Inställningar.",
   "9cbfb8fc9be6b579": ["Bevakar pull requests ", ["references"]],
-  "8aa9ad39cfb09049": "Reläet begränsar uppdateringar av agentaktivitet från den här miljön."
+  "8aa9ad39cfb09049": "Reläet begränsar uppdateringar av agentaktivitet från den här miljön.",
+  "72dbdff79102a1d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ändrade alarmet ", ["count"], " gång"],
+        "other": ["Ändrade alarmet ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "ea2135563a29b1eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte ändra alarmet ", ["count"], " gång"],
+        "other": ["Försökte ändra alarmet ", ["count"], " gånger"]
+      }
+    ]
+  ]
 }

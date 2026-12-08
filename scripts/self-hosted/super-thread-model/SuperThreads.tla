@@ -26,6 +26,8 @@
 (* the report waits in owed until E1 hears it (a remote one only while E2  *)
 (* is reachable), then starts a run on an idle S, queues one behind a busy *)
 (* S, or joins the wake still queued. Any settle of S cancels a queued wake.*)
+(* S's agent can also set an alarm on S, which rings at any time while set *)
+(* (the server times it; the model lets it ring whenever).                *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets
 
@@ -36,6 +38,7 @@ CONSTANTS
     MaxOutages,     \* times E2 becomes unreachable from E1 and the client
     MaxCascades,    \* times the person settles the header
     MaxWakes,       \* member outcomes that report a wake to S
+    MaxRings,       \* times S's alarm comes due
     WriteAheadLocal,         \* a local launch records the member before it dispatches thread.create
     LaunchOnlyMembership,    \* nothing but a launch in the group adds a member
     ExcludeDelegates,        \* subagents never join
@@ -45,7 +48,9 @@ CONSTANTS
     UnsettleHeaderOnly,      \* unsettling the super thread leaves its members as they are
     ReplayRemoteLaunch,      \* a remote launch is written down before it goes; E1 replays it after a crash
     WakeSkipsSettled,        \* the wake command checks S's settled state under S's command lock
-    FoldWakes                \* an outcome while a wake is queued joins it instead of queuing another
+    FoldWakes,               \* an outcome while a wake is queued joins it instead of queuing another
+    AlarmSkipsSettled,       \* the alarm's ring checks S's settled state under S's command lock
+    AlarmWaitsForIdle        \* the alarm rings only while S has no unfinished run, queued ones included
 
 Threads  == {"S", "L", "L2", "R", "R2", "D", "O", "S2"}
 Locals   == {"L", "L2"}               \* launched here: t3_thread_launch or create_threads
@@ -74,11 +79,13 @@ VARIABLES
     owed,       \* members whose outcome E1 has yet to turn into a wake of S
     queuedWake, \* wake runs queued on S behind its current run
     wakes,      \* member outcomes reported so far
-    badWake     \* ghost: a member's outcome reopened a settled S or started work on it
+    badWake,    \* ghost: a member's outcome or the alarm reopened a settled S or started work on it
+    alarm,      \* S's alarm is set
+    rings       \* times the alarm came due so far
 
 vars == <<exists, settled, phase, members, members2, lpc, pending, rpc, retries, crashes, msgs,
           outages, adopts, cascades, reach2, cstate, targets,
-          headerTouched, owed, queuedWake, wakes, badWake>>
+          headerTouched, owed, queuedWake, wakes, badWake, alarm, rings>>
 
 TypeOK ==
     /\ exists \in [Threads -> BOOLEAN]
@@ -91,6 +98,7 @@ TypeOK ==
     /\ cstate \in {"idle", "confirming", "sending"}
     /\ targets \subseteq Threads
     /\ owed \subseteq Threads /\ queuedWake \in Nat /\ wakes \in Nat
+    /\ alarm \in BOOLEAN /\ rings \in Nat
 
 Init ==
     /\ exists = [t \in Threads |-> t \in {"S", "O", "S2"}]
@@ -105,6 +113,7 @@ Init ==
     /\ cstate = "idle" /\ targets = {}
     /\ headerTouched = FALSE
     /\ owed = {} /\ queuedWake = 0 /\ wakes = 0 /\ badWake = FALSE
+    /\ alarm = FALSE /\ rings = 0
 
 \* ---------------------------------------------------------------------------
 \* What the client can see, and where it puts each thread.
@@ -145,7 +154,7 @@ Create(c) ==
               \/ UNCHANGED phase
 
 \* Everything the cascade and the client track, and the member wakes, for actions that leave it alone.
-wvars == <<owed, queuedWake, wakes, badWake>>
+wvars == <<owed, queuedWake, wakes, badWake, alarm, rings>>
 cvars == <<cascades, cstate, targets, headerTouched, wvars>>
 \* E1's record of remote launches, for actions that leave it alone.
 rvars == <<pending, rpc>>
@@ -297,7 +306,7 @@ Progress(t) ==
     /\ phase' = [phase EXCEPT ![t] = IF @ = "input" THEN "working" ELSE "input"]
     /\ IF phase[t] = "working" THEN Report(t) ELSE UNCHANGED <<owed, wakes>>
     /\ UNCHANGED <<exists, settled, members, members2, lpc, retries, crashes, msgs,
-                   outages, adopts, reach2, queuedWake, badWake>>
+                   outages, adopts, reach2, queuedWake, badWake, alarm, rings>>
     /\ UNCHANGED <<cascades, cstate, targets, headerTouched>>
     /\ UNCHANGED rvars
 
@@ -306,7 +315,7 @@ Finish(t) ==
     /\ phase' = [phase EXCEPT ![t] = "idle"]
     /\ Report(t)
     /\ UNCHANGED <<exists, settled, members, members2, lpc, retries, crashes, msgs,
-                   outages, adopts, reach2, queuedWake, badWake>>
+                   outages, adopts, reach2, queuedWake, badWake, alarm, rings>>
     /\ UNCHANGED <<cascades, cstate, targets, headerTouched>>
     /\ UNCHANGED rvars
 
@@ -316,7 +325,7 @@ AutoSettle(t) ==
     /\ settled' = [settled EXCEPT ![t] = TRUE]
     /\ queuedWake' = IF t = "S" THEN 0 ELSE queuedWake
     /\ UNCHANGED <<exists, phase, members, members2, lpc, retries, crashes, msgs,
-                   outages, adopts, reach2, owed, wakes, badWake>>
+                   outages, adopts, reach2, owed, wakes, badWake, alarm, rings>>
     /\ UNCHANGED <<cascades, cstate, targets, headerTouched>>
     /\ UNCHANGED rvars
 
@@ -336,7 +345,34 @@ Deliver(m) ==
                  THEN /\ phase' = [phase EXCEPT !["S"] = "working"] /\ UNCHANGED queuedWake
                  ELSE /\ queuedWake' = queuedWake + 1 /\ UNCHANGED phase
     /\ UNCHANGED <<exists, members, members2, lpc, retries, crashes, msgs, outages, adopts,
-                   reach2, wakes>>
+                   reach2, wakes, alarm, rings>>
+    /\ UNCHANGED <<cascades, cstate, targets, headerTouched>>
+    /\ UNCHANGED rvars
+
+\* S's agent sets or clears its alarm during one of its turns (super_thread_alarm).
+ToggleAlarm ==
+    /\ phase["S"] = "working"
+    /\ alarm' = ~alarm
+    /\ UNCHANGED <<exists, settled, phase, members, members2, lpc, retries, crashes, msgs,
+                   outages, adopts, reach2, owed, queuedWake, wakes, badWake, rings>>
+    /\ UNCHANGED <<cascades, cstate, targets, headerTouched>>
+    /\ UNCHANGED rvars
+
+\* The alarm comes due and E1 sends super_thread.alarm.ring, which planAlarmRing decides under S's
+\* lock: nothing on a settled S or one with an unfinished run, otherwise a wake started on S.
+Ring ==
+    /\ alarm /\ rings < MaxRings
+    /\ rings' = rings + 1
+    /\ IF \/ settled["S"] /\ AlarmSkipsSettled
+          \/ (phase["S"] # "idle" \/ queuedWake > 0) /\ AlarmWaitsForIdle
+         THEN UNCHANGED <<settled, phase, queuedWake, badWake>>
+       ELSE /\ settled' = [settled EXCEPT !["S"] = FALSE]
+            /\ badWake' = (badWake \/ settled["S"])
+            /\ IF phase["S"] = "idle" /\ queuedWake = 0
+                 THEN /\ phase' = [phase EXCEPT !["S"] = "working"] /\ UNCHANGED queuedWake
+                 ELSE /\ queuedWake' = queuedWake + 1 /\ UNCHANGED phase
+    /\ UNCHANGED <<exists, members, members2, lpc, retries, crashes, msgs, outages, adopts,
+                   reach2, owed, wakes, alarm>>
     /\ UNCHANGED <<cascades, cstate, targets, headerTouched>>
     /\ UNCHANGED rvars
 
@@ -347,7 +383,7 @@ StartQueued ==
     /\ phase' = [phase EXCEPT !["S"] = "working"]
     /\ badWake' = (badWake \/ settled["S"])
     /\ UNCHANGED <<exists, settled, members, members2, lpc, retries, crashes, msgs,
-                   outages, adopts, reach2, owed, wakes>>
+                   outages, adopts, reach2, owed, wakes, alarm, rings>>
     /\ UNCHANGED <<cascades, cstate, targets, headerTouched>>
     /\ UNCHANGED rvars
 
@@ -425,7 +461,7 @@ SendSettle(t) ==
               /\ queuedWake' = IF t = "S" THEN 0 ELSE queuedWake
     /\ UNCHANGED <<exists, phase, members, members2, lpc, retries, crashes, msgs,
                    outages, adopts, cascades, reach2, headerTouched,
-                   owed, wakes, badWake>>
+                   owed, wakes, badWake, alarm, rings>>
     /\ UNCHANGED rvars
 
 Next ==
@@ -440,6 +476,7 @@ Next ==
     \/ UnsettleHeader \/ Outage \/ PlanSettle \/ Confirm \/ StopCascade
     \/ \E m \in Threads : Deliver(m)
     \/ StartQueued
+    \/ ToggleAlarm \/ Ring
 
 Spec == Init /\ [][Next]_vars
 
@@ -471,11 +508,12 @@ EachThreadPlacedOnce == \A t \in Threads : Held(t) => Cardinality(Places(t)) = 1
 \* Unsettling the super thread never changes a member.
 HeaderUnsettleKeepsMembers == ~headerTouched
 
-\* A member's outcome never reopens a settled super thread or starts work on it; it shows in the
-\* sidebar instead.
+\* Neither a member's outcome nor the alarm reopens a settled super thread or starts work on it; an
+\* outcome shows in the sidebar instead.
 WakeNeverReopens == ~badWake
 
-\* Outcomes that arrive while S is busy reach it together: at most one wake waits in its queue.
+\* Outcomes that arrive while S is busy reach it together, and the alarm adds none to a busy S: at
+\* most one wake waits in its queue.
 OneQueuedWake == queuedWake <= 1
 
 \* Once nothing is in flight, every thread S launched is a member, including a launch in the linked
