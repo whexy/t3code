@@ -1,13 +1,13 @@
 {
-  "version": "0.1.7-nightly.20261102.4093",
+  "version": "0.1.15-nightly.20261208.5887",
   "x86_64-linux": {
-    "nodeHash": "sha256-YXCy1HThxib0PP863BGN+f47VzJYpPw9hQyNvGsHm70=",
-    "pnpmHash": "sha512-F6K8e/jWxiuEYJaQtRRUG9ynBSTEHa+t7Lf86MKuOO5UA7WVVMbi+oB8nY6iKW++ncWS2yG6T9faXZGxqNsfoQ==",
-    "pnpmDepsHash": "sha256-ecH6iObb37GXD4BL2ILSwRtzp+RVmeeHHQilKMtA6Pw="
+    "nodeHash": "sha256-nXHcF44V61kkfnrPyGOxrVAdDI/v++yB/3ddQ8+w6PE=",
+    "pnpmHash": "sha512-MZiMSTkC8buH3EGfkDootc2WvE/5tUzXhrM6hVcCgDWS7WbU7AefjLAp7hEjBw74E88JXglp7d+A0BSbRt91yA==",
+    "pnpmDepsHash": "sha256-UhB+DftfWRDMJ8eOKYMa06tIVSjf0u/4Hm0Fe3Ijse4="
   },
   "aarch64-darwin": {
-    "nodeHash": "sha256-GIML9Ej+GHxlDcKMmKqMlo7R1Att0DLAgecKOEob9mA=",
-    "pnpmHash": "sha512-tnrdUB8ecJoehuKKqi1YHCBVl61xtJ9XVGcx5EviC6fWO4DeGI8GtXrjvJxDBM3nuVjJeWistgsUp/N142x4sw==",
-    "pnpmDepsHash": "sha256-ASadqnonZ9svVyguKytgbDyO0Zq7xz+W8E7qfYxMhco="
+    "nodeHash": "sha256-V7aBUORpFUtVCzx8w3MRxT2u64UXZB1gHkDFPkyM4mo=",
+    "pnpmHash": "sha512-pk0zRMEYZUf63PSn9sc9IQ8tLixHRpAGem34qyKAYtTKELcbufQ2X271MlS6EJbGiciFC21Wea3h3wWBra1vHQ==",
+    "pnpmDepsHash": "sha256-iFzvwn6mlrFdS3RhjpiB0bcnSSwYxW0ClcB1LCq9cvk="
   }
 }
