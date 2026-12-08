@@ -7,7 +7,10 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -19,7 +22,7 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import { FollowRetrySchedule } from "../peer/RemoteDelegation.ts";
 import { forkParked } from "../serverActivation.ts";
-import { memberWakeCommandId } from "./superThreadWake.ts";
+import { alarmDueAt, alarmRingCommandId, memberWakeCommandId } from "./superThreadWake.ts";
 
 /** How long one wait on a member's run in a linked environment lasts before it waits again. */
 const FOLLOW_WAIT_MS = 10 * 60 * 1_000;
@@ -34,6 +37,9 @@ const WAITS_FOR_PERSON = new Set([
   "permission",
 ]);
 
+/** How long the alarm waits to look again after a ring, which the command lock may have turned down. */
+const ALARM_RECHECK = Duration.minutes(1);
+
 /** Refusals no later wait can change: the link, the thread or the run is gone. */
 const isFinal = (error: OrchestratorMcpFailure) =>
   error.code === "capability_denied" ||
@@ -43,8 +49,9 @@ const isFinal = (error: OrchestratorMcpFailure) =>
 
 /**
  * Wakes a super thread when one of its members finishes a run, fails, or starts waiting for the
- * person. Members here are read from this server's events; a run the super thread started on a
- * member in a linked environment is followed there, as RemoteDelegation follows a remote task.
+ * person, and when its alarm comes due. Members here are read from this server's events; a run
+ * the super thread started on a member in a linked environment is followed there, as
+ * RemoteDelegation follows a remote task.
  */
 export class SuperThreadMemberWatch extends Context.Service<
   SuperThreadMemberWatch,
@@ -69,6 +76,8 @@ const make = Effect.gen(function* () {
   const groupsOf = new Map<ThreadId, Set<ThreadId>>();
   const membersOf = new Map<ThreadId, ReadonlyArray<ThreadId>>();
   const following = new Set<string>();
+  /** Each super thread's alarm timer, by the `setAt` of the alarm it serves. */
+  const alarms = new Map<ThreadId, { readonly setAt: string; readonly fiber: Fiber.Fiber<void> }>();
 
   const index = (thread: OrchestrationV2AppThread) => {
     for (const member of membersOf.get(thread.id) ?? []) groupsOf.get(member)?.delete(thread.id);
@@ -196,6 +205,58 @@ const make = Effect.gen(function* () {
       discard: true,
     });
 
+  /** How long until the alarm set at `setAt` should be looked at again; `undefined` once it is gone. */
+  const alarmStep = Effect.fnUntraced(function* (superThreadId: ThreadId, setAt: string) {
+    const { thread, runs } = yield* projections.getThreadRecords(superThreadId, ["runs"]);
+    const alarm = thread.superThread?.alarm;
+    if (thread.deletedAt !== null || alarm?.setAt !== setAt) return undefined;
+    const dueAt = alarmDueAt(alarm, runs);
+    // A busy thread's next turn ends no sooner than now, so its count cannot end within one interval.
+    if (dueAt === "busy") return Duration.minutes(alarm.everyMinutes);
+    const wait = DateTime.toEpochMillis(dueAt) - DateTime.toEpochMillis(yield* DateTime.now);
+    if (wait > 0) return Duration.millis(wait);
+    // The command decides under the thread's lock; this read only times it.
+    yield* engine.dispatch({
+      type: "super_thread.alarm.ring",
+      commandId: alarmRingCommandId(superThreadId, dueAt),
+      threadId: superThreadId,
+      setAt,
+    });
+    return ALARM_RECHECK;
+  });
+
+  const alarmLoop = Effect.fnUntraced(function* (superThreadId: ThreadId, setAt: string) {
+    while (true) {
+      const wait = yield* alarmStep(superThreadId, setAt).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("a super thread's alarm failed to ring", { superThreadId, cause }).pipe(
+            Effect.as(ALARM_RECHECK),
+          ),
+        ),
+      );
+      if (wait === undefined) return;
+      yield* Effect.sleep(wait);
+    }
+  });
+
+  /** Runs one timer per alarm that can ring: settled, archived or deleted ones stop until reopened. */
+  const syncAlarm = Effect.fnUntraced(function* (thread: OrchestrationV2AppThread) {
+    const setAt =
+      thread.deletedAt === null &&
+      thread.archivedAt === null &&
+      thread.settledOverride !== "settled" &&
+      thread.settledAt === null
+        ? thread.superThread?.alarm?.setAt
+        : undefined;
+    const current = alarms.get(thread.id);
+    if (current?.setAt === setAt) return;
+    alarms.delete(thread.id);
+    if (current !== undefined) yield* Fiber.interrupt(current.fiber);
+    if (setAt === undefined) return;
+    const fiber = yield* alarmLoop(thread.id, setAt).pipe(Effect.forkIn(followers));
+    alarms.set(thread.id, { setAt, fiber });
+  });
+
   const superThreadOf = (event: OrchestrationV2DomainEvent) => {
     if (!event.type.startsWith("thread.") || !("payload" in event)) return undefined;
     const thread = event.payload as Partial<OrchestrationV2AppThread>;
@@ -210,6 +271,7 @@ const make = Effect.gen(function* () {
       const superThread = superThreadOf(event);
       if (superThread !== undefined) {
         index(superThread);
+        yield* syncAlarm(superThread);
         if (superThread.deletedAt === null) yield* followAll(superThread);
         return;
       }
@@ -253,6 +315,7 @@ const make = Effect.gen(function* () {
           if (shell.superThread === undefined) continue;
           const thread = yield* projections.getThread(shell.id);
           index(thread);
+          yield* syncAlarm(thread);
           yield* followAll(thread);
         }
       }).pipe(Effect.ignoreCause({ log: true })),

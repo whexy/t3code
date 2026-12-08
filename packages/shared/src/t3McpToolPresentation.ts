@@ -99,7 +99,8 @@ export type T3McpToolSummaryAction =
   | "feedback"
   | "tool-search"
   | "super-thread-map"
-  | "super-thread-map-read";
+  | "super-thread-map-read"
+  | "super-thread-alarm";
 
 export interface T3McpToolDefinition {
   readonly displayName: string;
@@ -495,6 +496,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "super-thread-map",
   ),
   super_thread_map_read: tool(["Read", "Reading", "Read", "the task map"], "super-thread-map-read"),
+  super_thread_alarm: tool(["Change", "Changing", "Changed", "the alarm"], "super-thread-alarm"),
   t3_thread_wait_any: tool(["Wait", "Waiting", "Waited", "for T3 threads"], "thread-wait"),
 } satisfies Record<string, T3McpToolDefinition>;
 

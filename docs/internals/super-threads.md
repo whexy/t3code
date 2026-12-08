@@ -84,6 +84,18 @@ files only through short seams, so the nightly rebase rarely conflicts.
   `t3_thread_send`) is recorded on the super thread and followed with the same
   wait `RemoteDelegation` uses, so a restart resumes it. That wait returns only
   when the run ends, so a linked member waiting for the person does not wake it.
+- **An alarm covers work that can stall without an outcome.** A member can end
+  its run while it still waits on background work it started; if that work
+  hangs, no outcome ever comes and the task sits forever. The super agent can
+  set one alarm on its own thread (`super_thread_alarm`), stored on the super
+  thread state so it survives restarts. It rings once the super thread has been
+  idle for its interval, counted from the later of when it was set and when the
+  last run ended, so every turn restarts the count and a busy thread is never
+  woken. `super_thread.alarm.ring` decides under the command lock like a
+  member's wake: nothing for a settled or archived super thread or a replaced
+  alarm. Its notice shares the wake message, so member outcomes join a queued
+  ring. Only the agent sets or clears it; settling silences it, and an
+  unsettled super thread keeps it until the agent clears it.
 - **Only the super thread alerts the person.** A member's outcomes already wake
   the super thread, so a member alerting too repeats news the person has no
   context for. A member carries `superThreadMemberOf` from creation, so its own

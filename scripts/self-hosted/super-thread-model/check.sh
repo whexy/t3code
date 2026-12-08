@@ -91,6 +91,8 @@ UnsettleHeaderOnly settle HeaderUnsettleKeepsMembers
 ReplayRemoteLaunch launch EveryLaunchJoins
 WakeSkipsSettled wake WakeNeverReopens
 FoldWakes wake OneQueuedWake
+AlarmSkipsSettled wake WakeNeverReopens
+AlarmWaitsForIdle wake OneQueuedWake
 EOF
 fi
 

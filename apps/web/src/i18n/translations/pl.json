@@ -13953,5 +13953,29 @@
   "bb1270b2126e33f3": ["W środowiskach: ", ["count"]],
   "7411bdeb7cecff5d": ["Wylogować wszystkich pozostałych klientów na ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Wylogować wszystkich pozostałych klientów w środowiskach (", ["count"], ")?"],
-  "5effc6199cade99e": ["Połączenia z innych komputerów przestaną działać: ", ["machines"], "."]
+  "5effc6199cade99e": ["Połączenia z innych komputerów przestaną działać: ", ["machines"], "."],
+  "72dbdff79102a1d7": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Zmieniono alarm ", ["count"], " razy"],
+        "many": ["Zmieniono alarm ", ["count"], " razy"],
+        "one": ["Zmieniono alarm ", ["count"], " raz"],
+        "other": ["Zmieniono alarm ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "ea2135563a29b1eb": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano zmienić alarm ", ["count"], " razy"],
+        "many": ["Próbowano zmienić alarm ", ["count"], " razy"],
+        "one": ["Próbowano zmienić alarm ", ["count"], " raz"],
+        "other": ["Próbowano zmienić alarm ", ["count"], " razy"]
+      }
+    ]
+  ]
 }

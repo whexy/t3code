@@ -44,6 +44,12 @@ it up on its own. Several that change while the agent is busy reach it together.
 linked machine, the agent hears when a run it started there ends, but not when that thread waits
 for you; the sidebar shows that.
 
+A thread can finish its turn while it still waits on something it started, such as a background
+build or CI run. If that work hangs, nothing would ever reach the super thread's agent, so the agent
+can set an alarm for itself: it wakes once nothing else has woken it for that long, checks on the
+work, and clears the alarm when nothing left can stall. Ask the agent if you want an alarm set or
+cleared. Settling the super thread silences it.
+
 ## Notifications
 
 Threads a super thread starts never notify you on the web, desktop or phone; what they do goes to
