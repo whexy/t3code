@@ -94,7 +94,8 @@ export type T3McpToolSummaryAction =
   | "html-render"
   | "send-to-user"
   | "super-thread-map"
-  | "super-thread-map-read";
+  | "super-thread-map-read"
+  | "super-thread-alarm";
 
 export interface T3McpToolDefinition {
   readonly displayName: string;
@@ -477,6 +478,7 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     "super-thread-map",
   ),
   super_thread_map_read: tool(["Read", "Reading", "Read", "the task map"], "super-thread-map-read"),
+  super_thread_alarm: tool(["Change", "Changing", "Changed", "the alarm"], "super-thread-alarm"),
   t3_thread_wait_any: tool(["Wait", "Waiting", "Waited", "for T3 threads"], "thread-wait"),
 };
 

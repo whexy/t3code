@@ -21838,5 +21838,23 @@
   "020d18c320e5dd3f": "下移",
   "f706aecb14cff5d5": ["输入：", ["tokens"], ", ", ["cached"], " 已缓存"],
   "4dfea773d58f15a8": ["输入：", ["tokens"]],
-  "a9de1f058a7e1f55": ["输出：", ["tokens"]]
+  "a9de1f058a7e1f55": ["输出：", ["tokens"]],
+  "72dbdff79102a1d7": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["更改闹钟 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "ea2135563a29b1eb": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试更改闹钟 ", ["count"], " 次"]
+      }
+    ]
+  ]
 }

@@ -173,4 +173,29 @@ export const layer = McpToolAccess.toLayer(SuperThreadToolkit, {
       return { map: thread.superThread?.map ?? null };
     }),
   ),
+  super_thread_alarm: McpToolAccess.actsAsCaller((alarm) =>
+    Effect.gen(function* () {
+      const { caller, threads } = yield* readCaller();
+      if (caller?.superThread === undefined) {
+        return yield* new OrchestratorMcpFailure({
+          code: "capability_denied",
+          message: "Only a super thread has an alarm.",
+        });
+      }
+      const result = yield* threads
+        .dispatch({
+          type: "super_thread.alarm.set",
+          commandId: yield* newCommandId(),
+          threadId: caller.id,
+          alarm,
+        })
+        .pipe(Effect.mapError(dispatchFailure));
+      const set = result.storedEvents.flatMap(({ event }) =>
+        event.type === "thread.tags-updated" && event.payload.superThread?.alarm
+          ? [event.payload.superThread.alarm]
+          : [],
+      )[0];
+      return { alarm: set ?? null };
+    }),
+  ),
 });

@@ -23121,5 +23121,25 @@
   "020d18c320e5dd3f": "Move down",
   "f706aecb14cff5d5": ["Input: ", ["tokens"], ", ", ["cached"], " cached"],
   "4dfea773d58f15a8": ["Input: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Output: ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Output: ", ["tokens"]],
+  "72dbdff79102a1d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Changed the alarm ", ["count"], " time"],
+        "other": ["Changed the alarm ", ["count"], " times"]
+      }
+    ]
+  ],
+  "ea2135563a29b1eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to change the alarm ", ["count"], " time"],
+        "other": ["Tried to change the alarm ", ["count"], " times"]
+      }
+    ]
+  ]
 }

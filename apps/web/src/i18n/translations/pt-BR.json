@@ -23429,5 +23429,25 @@
   "020d18c320e5dd3f": "Mover para baixo",
   "f706aecb14cff5d5": ["Entrada: ", ["tokens"], ", ", ["cached"], " em cache"],
   "4dfea773d58f15a8": ["Entrada: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Saída: ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Saída: ", ["tokens"]],
+  "72dbdff79102a1d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Alterou o alarme ", ["count"], " vez"],
+        "other": ["Alterou o alarme ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "ea2135563a29b1eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou alterar o alarme ", ["count"], " vez"],
+        "other": ["Tentou alterar o alarme ", ["count"], " vezes"]
+      }
+    ]
+  ]
 }
