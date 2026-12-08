@@ -22802,5 +22802,25 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Navigationseinträge: ", ["enabled"], " von ", ["total"], " an"]
+  "4ffc7bec32e0b867": ["Navigationseinträge: ", ["enabled"], " von ", ["total"], " an"],
+  "72dbdff79102a1d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Wecker ", ["count"], "-mal geändert"],
+        "other": ["Wecker ", ["count"], "-mal geändert"]
+      }
+    ]
+  ],
+  "ea2135563a29b1eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, den Wecker ", ["count"], "-mal zu ändern"],
+        "other": ["Versucht, den Wecker ", ["count"], "-mal zu ändern"]
+      }
+    ]
+  ]
 }

@@ -22750,5 +22750,25 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Itens de navegação: ", ["enabled"], " de ", ["total"], " ativados"]
+  "4ffc7bec32e0b867": ["Itens de navegação: ", ["enabled"], " de ", ["total"], " ativados"],
+  "72dbdff79102a1d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Alterou o alarme ", ["count"], " vez"],
+        "other": ["Alterou o alarme ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "ea2135563a29b1eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou alterar o alarme ", ["count"], " vez"],
+        "other": ["Tentou alterar o alarme ", ["count"], " vezes"]
+      }
+    ]
+  ]
 }

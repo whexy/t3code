@@ -24371,5 +24371,29 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Elementy nawigacji: włączone ", ["enabled"], " z ", ["total"]]
+  "4ffc7bec32e0b867": ["Elementy nawigacji: włączone ", ["enabled"], " z ", ["total"]],
+  "72dbdff79102a1d7": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Zmieniono alarm ", ["count"], " razy"],
+        "many": ["Zmieniono alarm ", ["count"], " razy"],
+        "one": ["Zmieniono alarm ", ["count"], " raz"],
+        "other": ["Zmieniono alarm ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "ea2135563a29b1eb": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano zmienić alarm ", ["count"], " razy"],
+        "many": ["Próbowano zmienić alarm ", ["count"], " razy"],
+        "one": ["Próbowano zmienić alarm ", ["count"], " raz"],
+        "other": ["Próbowano zmienić alarm ", ["count"], " razy"]
+      }
+    ]
+  ]
 }

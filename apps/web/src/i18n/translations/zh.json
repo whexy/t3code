@@ -21200,5 +21200,23 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["导航项：已启用 ", ["enabled"], "/", ["total"], " 项"]
+  "4ffc7bec32e0b867": ["导航项：已启用 ", ["enabled"], "/", ["total"], " 项"],
+  "72dbdff79102a1d7": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["更改闹钟 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "ea2135563a29b1eb": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试更改闹钟 ", ["count"], " 次"]
+      }
+    ]
+  ]
 }

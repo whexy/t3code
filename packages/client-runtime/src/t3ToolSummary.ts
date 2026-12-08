@@ -1780,6 +1780,29 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "super-thread-alarm": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Changed the alarm ${{ count }} time`,
+                other: part`Changed the alarm ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to change the alarm ${{ count }} time`,
+                other: part`Tried to change the alarm ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "thread-read": {
       if (threadIds.every((value) => value !== undefined)) {
         const count = new Set(threadIds).size;

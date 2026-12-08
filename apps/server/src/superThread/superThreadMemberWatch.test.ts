@@ -16,12 +16,14 @@ import {
 } from "@t3tools/contracts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
@@ -129,13 +131,14 @@ const setup = Effect.gen(function* () {
     run: OrchestrationV2Run,
     status: "completed" | "failed",
   ) {
+    const now = yield* DateTime.now;
     const event = {
       id: EventId.make(`event:${run.id}:${status}`),
       type: "run.updated",
       threadId: run.threadId,
       runId: run.id,
-      occurredAt: yield* DateTime.now,
-      payload: { ...run, status },
+      occurredAt: now,
+      payload: { ...run, status, completedAt: now },
     } satisfies OrchestrationV2DomainEvent;
     yield* eventSink.write({ events: [event] });
     yield* watch.handle(event);
@@ -182,7 +185,19 @@ const setup = Effect.gen(function* () {
           })),
       ),
     );
-  return { orchestrator, projections, watch, create, send, record, finish, ask, runOf, wakesOf };
+  return {
+    orchestrator,
+    projections,
+    watch,
+    create,
+    send,
+    observe,
+    record,
+    finish,
+    ask,
+    runOf,
+    wakesOf,
+  };
 });
 
 it.effect(
@@ -319,5 +334,73 @@ it.effect(
         summary: `${remote} completed`,
       });
       assert.deepEqual(yield* followedOf, []);
+    }).pipe(Effect.provide(layerWatch), Effect.scoped),
+);
+
+it.effect(
+  "an alarm wakes its idle super thread once per idle interval, until cleared or settled",
+  () =>
+    Effect.gen(function* () {
+      const t = yield* setup;
+      const superThreadId = ThreadId.make("thread:alarm-super");
+      yield* t.create(superThreadId, true);
+      const setAlarm = (key: string, everyMinutes: number | null) =>
+        t.orchestrator
+          .dispatch({
+            type: "super_thread.alarm.set",
+            commandId: CommandId.make(`alarm:${key}`),
+            threadId: superThreadId,
+            alarm: { everyMinutes, reason: "the API member's background deploy" },
+          })
+          .pipe(Effect.flatMap(t.observe));
+      /** Advances the clock and returns the wake run the alarm started, once it is committed. */
+      const ringAfter = Effect.fn("test.ringAfter")(function* (minutes: number) {
+        const rung = yield* t.orchestrator.streamDomainEvents.pipe(
+          Stream.filter(
+            (event) =>
+              event.type === "run.created" &&
+              event.threadId === superThreadId &&
+              event.payload.userMessageId.startsWith("message:super-thread-wake:"),
+          ),
+          Stream.runHead,
+          Effect.forkScoped({ startImmediately: true }),
+        );
+        yield* TestClock.adjust(Duration.minutes(minutes));
+        return Option.getOrThrow(yield* Fiber.join(rung));
+      });
+
+      yield* setAlarm("set", 30);
+      yield* TestClock.adjust(Duration.minutes(29));
+      assert.deepEqual(yield* t.wakesOf(superThreadId), []);
+      yield* ringAfter(1);
+      const [first] = yield* t.wakesOf(superThreadId);
+      assert.equal(
+        first!.message.text.split("\n")[0],
+        "- Your alarm rang: nothing woke you for 30 minutes. You set it to watch: the API member's background deploy",
+      );
+
+      // The turn it started restarts the count.
+      yield* TestClock.adjust(Duration.minutes(10));
+      yield* t.finish(first!.run, "completed");
+      yield* TestClock.adjust(Duration.minutes(29));
+      assert.equal((yield* t.wakesOf(superThreadId)).length, 1);
+      yield* ringAfter(1);
+      const [, second] = yield* t.wakesOf(superThreadId);
+      yield* t.finish(second!.run, "completed");
+
+      yield* setAlarm("clear", null);
+      yield* TestClock.adjust(Duration.hours(3));
+      assert.equal((yield* t.wakesOf(superThreadId)).length, 2);
+
+      yield* setAlarm("again", 30);
+      yield* t.orchestrator
+        .dispatch({
+          type: "thread.settle",
+          commandId: CommandId.make("settle:alarm-super"),
+          threadId: superThreadId,
+        })
+        .pipe(Effect.flatMap(t.observe));
+      yield* TestClock.adjust(Duration.hours(3));
+      assert.equal((yield* t.wakesOf(superThreadId)).length, 2);
     }).pipe(Effect.provide(layerWatch), Effect.scoped),
 );

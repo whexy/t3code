@@ -22587,5 +22587,25 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Navigeringsposter: ", ["enabled"], " av ", ["total"], " på"]
+  "4ffc7bec32e0b867": ["Navigeringsposter: ", ["enabled"], " av ", ["total"], " på"],
+  "72dbdff79102a1d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ändrade alarmet ", ["count"], " gång"],
+        "other": ["Ändrade alarmet ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "ea2135563a29b1eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte ändra alarmet ", ["count"], " gång"],
+        "other": ["Försökte ändra alarmet ", ["count"], " gånger"]
+      }
+    ]
+  ]
 }

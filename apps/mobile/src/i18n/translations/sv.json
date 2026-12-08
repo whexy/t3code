@@ -13396,5 +13396,25 @@
         "other": ["Försökte kontrollera MCP-servrar ", ["count"], " gånger"]
       }
     ]
+  ],
+  "72dbdff79102a1d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ändrade alarmet ", ["count"], " gång"],
+        "other": ["Ändrade alarmet ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "ea2135563a29b1eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte ändra alarmet ", ["count"], " gång"],
+        "other": ["Försökte ändra alarmet ", ["count"], " gånger"]
+      }
+    ]
   ]
 }

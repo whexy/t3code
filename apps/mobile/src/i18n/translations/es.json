@@ -13538,5 +13538,25 @@
         "other": ["Intentó revisar los servidores MCP ", ["count"], " veces"]
       }
     ]
+  ],
+  "72dbdff79102a1d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Cambió la alarma ", ["count"], " vez"],
+        "other": ["Cambió la alarma ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "ea2135563a29b1eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó cambiar la alarma ", ["count"], " vez"],
+        "other": ["Intentó cambiar la alarma ", ["count"], " veces"]
+      }
+    ]
   ]
 }

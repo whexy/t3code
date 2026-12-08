@@ -22845,5 +22845,25 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Éléments de navigation : ", ["enabled"], " sur ", ["total"], " activés"]
+  "4ffc7bec32e0b867": ["Éléments de navigation : ", ["enabled"], " sur ", ["total"], " activés"],
+  "72dbdff79102a1d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Alarme modifiée ", ["count"], " fois"],
+        "other": ["Alarme modifiée ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "ea2135563a29b1eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de modifier l’alarme ", ["count"], " fois"],
+        "other": ["Tentative de modifier l’alarme ", ["count"], " fois"]
+      }
+    ]
+  ]
 }
