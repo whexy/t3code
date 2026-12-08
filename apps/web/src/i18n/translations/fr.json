@@ -23879,5 +23879,25 @@
   "db7510b9fd01d062": "Remplacements",
   "4b0d04596075e4c8": "Chaque dépôt utilise le compte par défaut. Ajoutez un remplacement pour utiliser un autre identifiant pour un propriétaire ou un dépôt.",
   "1c62629150f90c20": "Tous les dépôts de ce propriétaire",
-  "d474542c17ada902": "Ajouter un remplacement"
+  "d474542c17ada902": "Ajouter un remplacement",
+  "72dbdff79102a1d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Alarme modifiée ", ["count"], " fois"],
+        "other": ["Alarme modifiée ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "ea2135563a29b1eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de modifier l’alarme ", ["count"], " fois"],
+        "other": ["Tentative de modifier l’alarme ", ["count"], " fois"]
+      }
+    ]
+  ]
 }

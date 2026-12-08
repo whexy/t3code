@@ -14546,5 +14546,25 @@
   "1200e62a6d540c14": [["hop"], " · Sin comprobar"],
   "35191466396e93e0": ["+", ["percent"], " % ahora"],
   "eb1790e015a8b351": ["+", ["percent"], " % Se restablece en un momento"],
-  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]],
+  "72dbdff79102a1d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Cambió la alarma ", ["count"], " vez"],
+        "other": ["Cambió la alarma ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "ea2135563a29b1eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó cambiar la alarma ", ["count"], " vez"],
+        "other": ["Intentó cambiar la alarma ", ["count"], " veces"]
+      }
+    ]
+  ]
 }

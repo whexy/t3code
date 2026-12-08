@@ -140,6 +140,35 @@ export const SuperThreadPendingLaunch = Schema.Struct({
 });
 export type SuperThreadPendingLaunch = typeof SuperThreadPendingLaunch.Type;
 
+export const SUPER_THREAD_ALARM_MIN_MINUTES = 5;
+export const SUPER_THREAD_ALARM_MAX_MINUTES = 24 * 60;
+
+const AlarmMinutes = Schema.Int.check(
+  Schema.isBetween({
+    minimum: SUPER_THREAD_ALARM_MIN_MINUTES,
+    maximum: SUPER_THREAD_ALARM_MAX_MINUTES,
+  }),
+);
+const AlarmReason = TrimmedNonEmptyString.check(Schema.isMaxLength(300));
+
+/** The super agent's request: set or replace its alarm, or clear it with `everyMinutes: null`. */
+export const SuperThreadAlarmUpdate = Schema.Struct({
+  everyMinutes: Schema.NullOr(AlarmMinutes),
+  reason: AlarmReason,
+});
+export type SuperThreadAlarmUpdate = typeof SuperThreadAlarmUpdate.Type;
+
+/**
+ * Wakes the super thread once it has been idle for `everyMinutes`, for work that can stall without
+ * any member's outcome ever waking it. `setAt` names this alarm, so a replaced one never rings.
+ */
+export const SuperThreadAlarm = Schema.Struct({
+  everyMinutes: AlarmMinutes,
+  reason: AlarmReason,
+  setAt: IsoDateTime,
+});
+export type SuperThreadAlarm = typeof SuperThreadAlarm.Type;
+
 /**
  * Present only on a super thread, fixed at creation. `members` is append-only and holds only
  * threads this thread launched itself, which is what keeps every thread in at most one group.
@@ -155,6 +184,8 @@ export const SuperThreadState = Schema.Struct({
    * here still wakes it for them.
    */
   following: Schema.optionalKey(Schema.Array(SuperThreadMemberRun)),
+  /** Absent while no alarm is set. */
+  alarm: Schema.optionalKey(SuperThreadAlarm),
 });
 export type SuperThreadState = typeof SuperThreadState.Type;
 
@@ -213,6 +244,22 @@ export const SuperThreadInternalCommand = Schema.Union([
     run: SuperThreadMemberRun,
     outcome: SuperThreadMemberOutcome,
     title: Schema.optional(Schema.String),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("super_thread.alarm.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    alarm: SuperThreadAlarmUpdate,
+  }),
+  /**
+   * The alarm set at `setAt` came due. It wakes the super thread only if that alarm is still set
+   * and the thread is unsettled, unarchived and has been idle for the alarm's interval.
+   */
+  Schema.Struct({
+    type: Schema.Literal("super_thread.alarm.ring"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    setAt: IsoDateTime,
   }),
 ]);
 export type SuperThreadInternalCommand = typeof SuperThreadInternalCommand.Type;

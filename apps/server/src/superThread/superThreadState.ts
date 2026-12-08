@@ -24,7 +24,10 @@ export const isSameMember = (left: SuperThreadMember, right: SuperThreadMember) 
 /** The thread a super thread command leaves, or why it refuses. */
 export function applySuperThreadCommand(
   thread: OrchestrationV2AppThread,
-  command: Exclude<SuperThreadInternalCommand, { readonly type: "super_thread.member.wake" }>,
+  command: Exclude<
+    SuperThreadInternalCommand,
+    { readonly type: "super_thread.member.wake" | "super_thread.alarm.ring" }
+  >,
   now: DateTime.Utc,
 ): OrchestrationV2AppThread | { readonly refused: string } {
   const state = thread.superThread;
@@ -80,6 +83,17 @@ export function applySuperThreadCommand(
         DateTime.formatIso(now),
       );
       return "refused" in map ? map : { ...thread, superThread: { ...state, map } };
+    }
+    case "super_thread.alarm.set": {
+      const { alarm: _cleared, ...rest } = state;
+      const { everyMinutes, reason } = command.alarm;
+      return {
+        ...thread,
+        superThread:
+          everyMinutes === null
+            ? rest
+            : { ...rest, alarm: { everyMinutes, reason, setAt: DateTime.formatIso(now) } },
+      };
     }
   }
 }

@@ -1,4 +1,12 @@
-import { OrchestratorMcpFailure, SuperThreadMap, SuperThreadMapUpdate } from "@t3tools/contracts";
+import {
+  OrchestratorMcpFailure,
+  SUPER_THREAD_ALARM_MAX_MINUTES,
+  SUPER_THREAD_ALARM_MIN_MINUTES,
+  SuperThreadAlarm,
+  SuperThreadAlarmUpdate,
+  SuperThreadMap,
+  SuperThreadMapUpdate,
+} from "@t3tools/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
@@ -6,6 +14,7 @@ import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import {
   onlySuperThreads,
+  SUPER_THREAD_ALARM_TOOL_NAME,
   SUPER_THREAD_MAP_READ_TOOL_NAME,
   SUPER_THREAD_MAP_UPDATE_TOOL_NAME,
 } from "../../../superThread/superThreadRole.ts";
@@ -53,4 +62,27 @@ const SuperThreadMapReadTool = Tool.make(SUPER_THREAD_MAP_READ_TOOL_NAME, {
   .annotate(Tool.OpenWorld, false)
   .annotate(McpSchema.EnabledWhen, onlySuperThreads);
 
-export const SuperThreadToolkit = Toolkit.make(SuperThreadMapUpdateTool, SuperThreadMapReadTool);
+const SuperThreadAlarmTool = Tool.make(SUPER_THREAD_ALARM_TOOL_NAME, {
+  description: `Set, replace or clear this super thread's alarm. A member's outcome is the only other thing that wakes you, so a member idling on work that hangs (a stuck background job, build or CI run) would leave the task stuck. The alarm wakes you once you have been idle for everyMinutes (${SUPER_THREAD_ALARM_MIN_MINUTES} to ${SUPER_THREAD_ALARM_MAX_MINUTES}); any turn restarts the count, and it rings again after each idle interval until you clear it. Pick an interval longer than the work should take. reason says what you are watching; the alarm repeats it to you. Pass everyMinutes null to clear it once nothing left can stall without waking you. Settling the super thread silences it.`,
+  parameters: SuperThreadAlarmUpdate,
+  success: Schema.Struct({ alarm: Schema.NullOr(SuperThreadAlarm) }),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    SecureRandom.SecureRandom,
+  ],
+})
+  .annotate(Tool.Title, "Set the alarm")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, onlySuperThreads);
+
+export const SuperThreadToolkit = Toolkit.make(
+  SuperThreadMapUpdateTool,
+  SuperThreadMapReadTool,
+  SuperThreadAlarmTool,
+);

@@ -25474,5 +25474,29 @@
   "db7510b9fd01d062": "Nadpisania",
   "4b0d04596075e4c8": "Każde repozytorium używa konta domyślnego. Dodaj nadpisanie, aby użyć innego loginu dla właściciela lub repozytorium.",
   "1c62629150f90c20": "Wszystkie repozytoria tego właściciela",
-  "d474542c17ada902": "Dodaj nadpisanie"
+  "d474542c17ada902": "Dodaj nadpisanie",
+  "72dbdff79102a1d7": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Zmieniono alarm ", ["count"], " razy"],
+        "many": ["Zmieniono alarm ", ["count"], " razy"],
+        "one": ["Zmieniono alarm ", ["count"], " raz"],
+        "other": ["Zmieniono alarm ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "ea2135563a29b1eb": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano zmienić alarm ", ["count"], " razy"],
+        "many": ["Próbowano zmienić alarm ", ["count"], " razy"],
+        "one": ["Próbowano zmienić alarm ", ["count"], " raz"],
+        "other": ["Próbowano zmienić alarm ", ["count"], " razy"]
+      }
+    ]
+  ]
 }
