@@ -1,4 +1,5 @@
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
 import { scopedThreadKey, scopeThreadRef } from "../environment/scoped.ts";
@@ -171,4 +172,43 @@ export function planSuperThreadSettle(
     settle(shell);
   }
   return { warnings, settles };
+}
+
+export interface SuperThreadAlarmState {
+  readonly everyMinutes: number;
+  readonly reason: string;
+  /** Null while a turn runs: the count restarts when it ends. */
+  readonly nextRingAt: string | null;
+}
+
+/**
+ * A super thread's alarm as the server times it: it rings its interval after it was set or the
+ * last turn ended, whichever is later. Null when none is set or settling or archiving silenced it.
+ */
+export function superThreadAlarmState(
+  shell: Pick<
+    EnvironmentThreadShell,
+    "source" | "latestRun" | "archivedAt" | "settledOverride" | "settledAt"
+  >,
+): SuperThreadAlarmState | null {
+  const alarm = shell.source.superThread?.alarm;
+  if (alarm === undefined) return null;
+  if (
+    shell.archivedAt !== null ||
+    shell.settledOverride === "settled" ||
+    shell.settledAt !== null
+  ) {
+    return null;
+  }
+  const { everyMinutes, reason } = alarm;
+  const run = shell.latestRun;
+  if (run !== null && run.completedAt === null) return { everyMinutes, reason, nextRingAt: null };
+  const setAt = DateTime.makeUnsafe(alarm.setAt);
+  const endedAt = run?.completedAt ? DateTime.makeUnsafe(run.completedAt) : setAt;
+  const from = DateTime.max(setAt, endedAt);
+  return {
+    everyMinutes,
+    reason,
+    nextRingAt: DateTime.formatIso(DateTime.add(from, { minutes: everyMinutes })),
+  };
 }

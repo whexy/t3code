@@ -12,7 +12,11 @@ import { describe, expect, it } from "vite-plus/test";
 import { scopedThreadKey, scopeThreadRef } from "../environment/scoped.ts";
 import { presentThreadShell } from "./models.ts";
 import { v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
-import { deriveSuperThreadSections, planSuperThreadSettle } from "./superThreads.ts";
+import {
+  deriveSuperThreadSections,
+  planSuperThreadSettle,
+  superThreadAlarmState,
+} from "./superThreads.ts";
 
 const local = EnvironmentId.make("env-local");
 const remote = EnvironmentId.make("env-remote");
@@ -213,5 +217,22 @@ describe("planSuperThreadSettle", () => {
     expect(plan.warnings).toEqual([
       { ref: scopeThreadRef(remote, ThreadId.make("a")), reason: "unreachable" },
     ]);
+  });
+});
+
+describe("superThreadAlarmState", () => {
+  const alarm = { everyMinutes: 30, reason: "CI on #12", setAt: "2026-06-20T00:10:00.000Z" };
+  const withAlarm = (overrides = {}) =>
+    superShell("super", [], { superThread: { members: [], alarm }, ...overrides });
+
+  it("counts from the later of setting it and the last turn ending, and waits out a running turn", () => {
+    expect(superThreadAlarmState(withAlarm(done(5)))?.nextRingAt).toBe("2026-06-20T00:40:00.000Z");
+    expect(superThreadAlarmState(withAlarm(done(20)))?.nextRingAt).toBe("2026-06-20T00:50:00.000Z");
+    expect(superThreadAlarmState(withAlarm(working))?.nextRingAt).toBeNull();
+  });
+
+  it("is silent without an alarm or once settled", () => {
+    expect(superThreadAlarmState(superShell("super", []))).toBeNull();
+    expect(superThreadAlarmState(withAlarm(settled))).toBeNull();
   });
 });

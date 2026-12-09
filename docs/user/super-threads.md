@@ -47,8 +47,9 @@ for you; the sidebar shows that.
 A thread can finish its turn while it still waits on something it started, such as a background
 build or CI run. If that work hangs, nothing would ever reach the super thread's agent, so the agent
 can set an alarm for itself: it wakes once nothing else has woken it for that long, checks on the
-work, and clears the alarm when nothing left can stall. Ask the agent if you want an alarm set or
-cleared. Settling the super thread silences it.
+work, and clears the alarm when nothing left can stall. While an alarm is set, the super thread's row in the
+thread list marks it, and the super thread's details say what the alarm watches and when it next
+checks. Ask the agent if you want an alarm set or cleared. Settling the super thread silences it.
 
 ## Notifications
 
