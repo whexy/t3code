@@ -14143,5 +14143,8 @@
         "other": ["Tentou alterar o alarme ", ["count"], " vezes"]
       }
     ]
-  ]
+  ],
+  "6db1a671fe0d556c": "Carga da máquina",
+  "5137e1a5b0b546eb": "Avisos de carga da máquina",
+  "bd99ddae719015ef": "Avisar quando uma máquina estiver com pouca memória ou pouco espaço em disco, ou sobrecarregada."
 }

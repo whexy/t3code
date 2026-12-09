@@ -23141,5 +23141,8 @@
         "other": ["Tried to change the alarm ", ["count"], " times"]
       }
     ]
-  ]
+  ],
+  "5137e1a5b0b546eb": "Machine load warnings",
+  "3119c6593ef09009": "Warn in the sidebar when a machine is low on memory or disk space, or overloaded.",
+  "430e769f44baf04f": "host pressure overloaded memory disk space cpu io sidebar notice"
 }

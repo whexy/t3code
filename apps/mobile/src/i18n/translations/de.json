@@ -14197,5 +14197,8 @@
         "other": ["Versucht, den Wecker ", ["count"], "-mal zu ändern"]
       }
     ]
-  ]
+  ],
+  "6db1a671fe0d556c": "Rechnerauslastung",
+  "5137e1a5b0b546eb": "Warnungen zur Rechnerauslastung",
+  "bd99ddae719015ef": "Warnen, wenn ein Rechner wenig Arbeitsspeicher oder Speicherplatz hat oder überlastet ist."
 }

@@ -23282,5 +23282,8 @@
         "other": ["Försökte ändra alarmet ", ["count"], " gånger"]
       }
     ]
-  ]
+  ],
+  "5137e1a5b0b546eb": "Varningar om datorbelastning",
+  "3119c6593ef09009": "Varna i sidofältet när en dator har ont om minne eller diskutrymme, eller är överbelastad.",
+  "430e769f44baf04f": "dator belastning överbelastad minne diskutrymme cpu i/o sidofält varning"
 }

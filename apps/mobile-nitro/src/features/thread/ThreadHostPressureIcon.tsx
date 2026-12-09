@@ -9,6 +9,7 @@ import { msg } from "gt-i18n";
 
 import { useMessages } from "../../i18n/messages.ts";
 import { environmentPresentations } from "../../state/environments.ts";
+import { preferencesAtom } from "../../state/preferences.ts";
 import { environmentServerConfigsAtom } from "../../state/threadList.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
@@ -27,6 +28,7 @@ export function useThreadHostPressureNote(
   threadId: ThreadId,
 ): ThreadHostPressureNote | null {
   const m = useMessages();
+  const enabled = useAtomValue(preferencesAtom, (prefs) => prefs.hostPressureWarningsEnabled);
   const agent = useAtomValue(environmentServerConfigsAtom, (configs) =>
     hostPressureCulprit(configs.get(environmentId)?.hostPressure, threadId),
   );
@@ -38,7 +40,7 @@ export function useThreadHostPressureNote(
     environmentPresentations.presentationsAtom,
     (presentations) => presentations.get(environmentId)?.connection.phase === "connected",
   );
-  if (agent === null || !connected) return null;
+  if (!enabled || agent === null || !connected) return null;
   const usage = hostPressureAgentUsage(m, agent, rankedBy);
   return rankedBy === "memory"
     ? {

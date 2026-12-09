@@ -13936,5 +13936,8 @@
         "other": ["Tried to change the alarm ", ["count"], " times"]
       }
     ]
-  ]
+  ],
+  "6db1a671fe0d556c": "Machine load",
+  "5137e1a5b0b546eb": "Machine load warnings",
+  "bd99ddae719015ef": "Warn when a machine is low on memory or disk space, or overloaded."
 }

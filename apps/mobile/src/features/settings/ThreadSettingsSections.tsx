@@ -261,6 +261,28 @@ export function WorkingSectionSettings() {
   );
 }
 
+export function MachineLoadWarningSettings() {
+  const gt = useGT();
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const enabled =
+    AsyncResult.isSuccess(preferences) && preferences.value.hostPressureWarningsEnabled !== false;
+
+  return (
+    <SettingsSection title={gt`Machine load`}>
+      <SettingsSwitchRow
+        icon="exclamationmark.triangle"
+        label={gt`Machine load warnings`}
+        subtitle={gt`Warn when a machine is low on memory or disk space, or overloaded.`}
+        value={enabled}
+        onValueChange={(value) => {
+          void savePreferences({ hostPressureWarningsEnabled: value });
+        }}
+      />
+    </SettingsSection>
+  );
+}
+
 export function NewThreadSettingsSection() {
   const gt = useGT();
   const savePreferences = useAtomCommand(saveMobilePreferences);
