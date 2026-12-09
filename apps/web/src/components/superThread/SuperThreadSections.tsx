@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
@@ -26,6 +27,7 @@ import { Button } from "../ui/button";
 import { RelativeTimeLabel, ThreadRenameInput } from "../sidebar/SidebarThreadRow";
 import { useSidebar } from "../ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { SuperThreadAlarmMark, SuperThreadAlarmTooltipLines } from "./SuperThreadAlarm";
 import { toggleSuperThreadFold, useFoldedSuperThreadKeys } from "./superThreadFolds";
 import { SuperThreadStatusLabel, useSuperThreadRowState } from "./SuperThreadStatus";
 
@@ -134,6 +136,7 @@ const SuperThreadHeaderRow = memo(function SuperThreadHeaderRow(props: {
           >
             {header.title}
           </span>
+          {settled ? null : <SuperThreadAlarmMark shell={header} />}
           {dot ? (
             <span className={cn("size-1.5 shrink-0 rounded-full", FOLDER_DOT_CLASS_NAME[dot])}>
               <span className="sr-only">{m(FOLDER_DOT_LABEL[dot])}</span>
@@ -150,7 +153,10 @@ const SuperThreadHeaderRow = memo(function SuperThreadHeaderRow(props: {
           {/* Room for the fold chevron, which sits over this spot. */}
           <span aria-hidden className="size-3 shrink-0" />
         </TooltipTrigger>
-        <TooltipPopup side="right">{header.title}</TooltipPopup>
+        <TooltipPopup side="right">
+          {header.title}
+          <SuperThreadAlarmTooltipLines shell={header} />
+        </TooltipPopup>
       </Tooltip>
       {settled ? null : (
         // Over the count, which hides on hover or focus, and left of the chevron, like a
