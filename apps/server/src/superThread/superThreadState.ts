@@ -214,7 +214,12 @@ export const superThreadShellFields = (
 ): Pick<OrchestrationV2ThreadShell, "superThread" | "superThreadMemberOf"> => ({
   ...(thread.superThread === undefined
     ? {}
-    : { superThread: { members: thread.superThread.members } }),
+    : {
+        superThread: {
+          members: thread.superThread.members,
+          ...(thread.superThread.alarm === undefined ? {} : { alarm: thread.superThread.alarm }),
+        },
+      }),
   ...(thread.superThreadMemberOf === undefined
     ? {}
     : { superThreadMemberOf: thread.superThreadMemberOf }),

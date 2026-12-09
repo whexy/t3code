@@ -1,5 +1,8 @@
+/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { formatSuperThreadAlarmInterval } from "@t3tools/client-runtime/state/super-thread-presentation";
 import {
+  superThreadAlarmState,
   superThreadMemberNeedsYou,
   type SuperThreadSection,
 } from "@t3tools/client-runtime/state/super-threads";
@@ -40,12 +43,17 @@ function rollupLabel(rollup: SuperThreadRollup): StatusLabel | null {
 
 const threadCount = (count: number) => (count === 1 ? "1 thread" : `${count} threads`);
 
-/** How many threads a super thread started, and how many of them need the person. */
-function summary(rows: ReadonlyArray<EnvironmentThreadShell>) {
+/** How many threads a super thread started, how many of them need the person, and its alarm. */
+function summary(header: EnvironmentThreadShell, rows: ReadonlyArray<EnvironmentThreadShell>) {
   const needsYou = rows.filter(superThreadMemberNeedsYou).length;
-  return needsYou > 0
-    ? `${needsYou} ${needsYou === 1 ? "needs" : "need"} you · ${threadCount(rows.length)}`
-    : threadCount(rows.length);
+  const alarm = superThreadAlarmState(header);
+  return [
+    needsYou > 0 ? `${needsYou} ${needsYou === 1 ? "needs" : "need"} you` : null,
+    threadCount(rows.length),
+    alarm === null ? null : `alarm every ${formatSuperThreadAlarmInterval(alarm.everyMinutes)}`,
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
 }
 
 /**
@@ -96,7 +104,9 @@ export function SuperThreadListSections(props: {
             <SuperThreadMemberRows
               {...rowProps}
               rows={[header]}
-              hints={new Map([[scopedThreadKey(header.environmentId, header.id), summary(rows)]])}
+              hints={
+                new Map([[scopedThreadKey(header.environmentId, header.id), summary(header, rows)]])
+              }
               showEnvironment={false}
               statusOverrides={
                 new Map([
@@ -152,7 +162,7 @@ export function SuperThreadListSections(props: {
                     sidebar ? "text-drawer-foreground-muted" : "text-foreground-muted",
                   )}
                 >
-                  {summary(rows)}
+                  {summary(header, rows)}
                 </Text>
               </View>
               <SymbolView
@@ -216,7 +226,7 @@ export function SuperThreadListSections(props: {
           new Map(
             props.list.sections.map(({ header, rows }) => [
               scopedThreadKey(header.environmentId, header.id),
-              summary(rows),
+              summary(header, rows),
             ]),
           )
         }

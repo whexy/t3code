@@ -189,9 +189,13 @@ export const SuperThreadState = Schema.Struct({
 });
 export type SuperThreadState = typeof SuperThreadState.Type;
 
-/** The shell streams on every thread change, so it carries members only; the map rides on thread detail. */
+/**
+ * The shell streams on every thread change, so it carries only the small parts the thread list
+ * shows; the map rides on thread detail.
+ */
 export const SuperThreadShellState = Schema.Struct({
   members: SuperThreadState.fields.members,
+  alarm: SuperThreadState.fields.alarm,
 });
 export type SuperThreadShellState = typeof SuperThreadShellState.Type;
 
