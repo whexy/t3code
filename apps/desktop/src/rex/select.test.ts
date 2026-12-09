@@ -20,6 +20,11 @@ describe("classifySelect", () => {
       "Error: The operation couldn’t be completed. ((extension in RexMacOS):RexShared.Workspace.(unknown context at $104309de8).SessionNotFoundOnServerError error 1.)\n",
       "notFound",
     ],
+    [
+      1,
+      "Error: Rex.app is not accepting actions. Turn on Remote Control in its Settings under General.\n",
+      "refused",
+    ],
     [1, "Error: something else\n", "error"],
   ] as const)("exit %i with %j is %s", (code, stderr, expected) => {
     assert.strictEqual(classifySelect(code, stderr), expected);
