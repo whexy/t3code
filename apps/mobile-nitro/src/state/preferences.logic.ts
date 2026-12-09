@@ -282,6 +282,7 @@ const Preferences = Schema.Struct({
   workflowQuestionKind: Schema.NullOr(Schema.String),
   /** Dismissed host pressure notices, per environment and pressure kind. */
   hostPressureDismissals: Schema.Array(HostPressureDismissal),
+  hostPressureWarningsEnabled: Schema.Boolean,
   /** Per-environment watermark of T3 Connect devices already noticed on this phone. */
   connectDevicesSeenThrough: Schema.Record(Schema.String, Schema.Number),
   /** apps/mobile's preferred microphone priority list. */
@@ -331,6 +332,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   connectOnboardingOptOutAccounts: [],
   workflowQuestionKind: null,
   hostPressureDismissals: [],
+  hostPressureWarningsEnabled: true,
   connectDevicesSeenThrough: {},
   microphones: [],
   liveActivitiesEnabled: true,
@@ -500,6 +502,11 @@ export function decodePreferences(raw: string | undefined): Preferences {
     hostPressureDismissals: Array.isArray(record.hostPressureDismissals)
       ? record.hostPressureDismissals.filter(Schema.is(HostPressureDismissal))
       : DEFAULT_PREFERENCES.hostPressureDismissals,
+    hostPressureWarningsEnabled: fieldOr(
+      Schema.Boolean,
+      record.hostPressureWarningsEnabled,
+      DEFAULT_PREFERENCES.hostPressureWarningsEnabled,
+    ),
     connectDevicesSeenThrough: fieldOr(
       Schema.Record(Schema.String, Schema.Number),
       record.connectDevicesSeenThrough,

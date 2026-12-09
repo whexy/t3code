@@ -13968,5 +13968,8 @@
         "other": ["Tentative de modifier l’alarme ", ["count"], " fois"]
       }
     ]
-  ]
+  ],
+  "6db1a671fe0d556c": "Charge de la machine",
+  "5137e1a5b0b546eb": "Alertes de charge de la machine",
+  "bd99ddae719015ef": "Avertir lorsqu’une machine manque de mémoire ou d’espace disque, ou est surchargée."
 }

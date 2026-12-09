@@ -13923,5 +13923,8 @@
         "other": ["Intentó cambiar la alarma ", ["count"], " veces"]
       }
     ]
-  ]
+  ],
+  "6db1a671fe0d556c": "Carga del equipo",
+  "5137e1a5b0b546eb": "Avisos de carga del equipo",
+  "bd99ddae719015ef": "Avisar cuando un equipo tenga poca memoria o poco espacio en disco, o esté sobrecargado."
 }

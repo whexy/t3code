@@ -86,11 +86,12 @@ export function HostPressurePill(props: {
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const loaded = useAtomValue(preferencesLoadedAtom);
   const dismissals = useAtomValue(preferencesAtom, (prefs) => prefs.hostPressureDismissals);
+  const enabled = useAtomValue(preferencesAtom, (prefs) => prefs.hostPressureWarningsEnabled);
   const now = useNowMinuteMs();
   const [expanded, setExpanded] = useState(false);
 
   const strained: Strained[] = [];
-  if (loaded) {
+  if (loaded && enabled) {
     for (const [environmentId, config] of configs) {
       const pressure = config.hostPressure;
       const connected = presentations.get(environmentId)?.connection.phase === "connected";

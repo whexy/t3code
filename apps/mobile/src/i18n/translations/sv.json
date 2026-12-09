@@ -13773,5 +13773,8 @@
         "other": ["Försökte ändra alarmet ", ["count"], " gånger"]
       }
     ]
-  ]
+  ],
+  "6db1a671fe0d556c": "Datorbelastning",
+  "5137e1a5b0b546eb": "Varningar om datorbelastning",
+  "bd99ddae719015ef": "Varna när en dator har ont om minne eller diskutrymme, eller är överbelastad."
 }

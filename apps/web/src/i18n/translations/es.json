@@ -23050,5 +23050,8 @@
         "other": ["Intentó cambiar la alarma ", ["count"], " veces"]
       }
     ]
-  ]
+  ],
+  "5137e1a5b0b546eb": "Avisos de carga del equipo",
+  "3119c6593ef09009": "Avisar en la barra lateral cuando un equipo tenga poca memoria o poco espacio en disco, o esté sobrecargado.",
+  "430e769f44baf04f": "equipo carga sobrecargado memoria espacio disco cpu e/s barra lateral aviso"
 }

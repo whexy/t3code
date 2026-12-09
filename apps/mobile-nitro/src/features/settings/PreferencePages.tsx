@@ -147,6 +147,16 @@ export function GeneralScreen() {
           onChange={(workingShelfEnabled) => void savePreferences({ workingShelfEnabled })}
         />
       </GroupedSection>
+      <GroupedSection title={m(msg("Machine load"))}>
+        <ToggleRow
+          title={m(msg("Machine load warnings"))}
+          description={m(msg("Warn when a machine is low on memory or disk space, or overloaded."))}
+          value={preferences.hostPressureWarningsEnabled}
+          onChange={(hostPressureWarningsEnabled) =>
+            void savePreferences({ hostPressureWarningsEnabled })
+          }
+        />
+      </GroupedSection>
       <GroupedSection title={m(msg("New threads"))}>
         <ToggleRow
           title={m(msg("Use last project"))}

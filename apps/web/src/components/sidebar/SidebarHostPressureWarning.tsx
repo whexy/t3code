@@ -21,6 +21,7 @@ import { TriangleAlertIcon, XIcon } from "lucide-react";
 import { memo } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { useClientSettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { formatBytes } from "../../lib/formatBytes";
 import { useServerConfigs, useThreadShell } from "../../state/entities";
@@ -46,6 +47,7 @@ const DISMISSALS_KEY = "t3code:host-pressure-dismissals";
 export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarning() {
   const gt = useGT();
   const configs = useServerConfigs();
+  const enabled = useClientSettings((settings) => settings.hostPressureWarningsEnabled);
   const pressures = useAtomValue(environmentHostPressureAtom);
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const [dismissals, setDismissals] = useLocalStorage(DISMISSALS_KEY, [], HostPressureDismissals);
@@ -62,7 +64,7 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
       : [];
   });
   const only = strained.length === 1 ? strained[0]! : null;
-  if (strained.length === 0) return null;
+  if (!enabled || strained.length === 0) return null;
   // One notice however many machines are strained, so the sidebar never fills with warnings.
   const pillTitle =
     only === null ? machinesTitle(gt, strained) : kindTitle(gt, only.kinds[0]!, only.label);

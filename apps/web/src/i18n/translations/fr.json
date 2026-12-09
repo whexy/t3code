@@ -23161,5 +23161,8 @@
         "other": ["Tentative de modifier l’alarme ", ["count"], " fois"]
       }
     ]
-  ]
+  ],
+  "5137e1a5b0b546eb": "Alertes de charge de la machine",
+  "3119c6593ef09009": "Avertir dans la barre latérale lorsqu’une machine manque de mémoire ou d’espace disque, ou est surchargée.",
+  "430e769f44baf04f": "machine charge surchargée mémoire espace disque cpu e/s barre latérale alerte"
 }
