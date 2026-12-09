@@ -11,6 +11,8 @@ that hosts the project, so it works for remote environments too.
 - Rex on the machine that hosts the project, with its server running. When it is missing or
   stopped, the entry says why instead of opening.
 - That machine in the Mac's Rex host list, so the Rex app can show its sessions.
+- Remote Control turned on in the Mac's Rex app, under Settings → General. Without it, Rex
+  refuses to show the session.
 
 If the Rex app isn't running, T3 starts it.
 

@@ -18,6 +18,8 @@ export type SelectAttempt =
    * for a session the host just created, sometimes while already showing it.
    */
   | "notFound"
+  /** The app refuses actions until Remote Control is on in its settings. */
+  | "refused"
   | "error"
   /** Cut off; the app may still act on it. */
   | "timeout";
@@ -28,6 +30,7 @@ export const classifySelect = (code: number, stderr: string): SelectAttempt => {
     return "appMissing";
   }
   if (stderr.includes("SessionNotFoundOnServerError")) return "notFound";
+  if (stderr.includes("is not accepting actions")) return "refused";
   return "error";
 };
 
@@ -62,6 +65,8 @@ export const selectInApp = Effect.fn("DesktopRex.selectInApp")(function* <E, R>(
         return "selected" satisfies RexSelectOutcome;
       case "timeout":
         return "timedOut" satisfies RexSelectOutcome;
+      case "refused":
+        return "remoteControlOff" satisfies RexSelectOutcome;
       case "error":
         return "failed" satisfies RexSelectOutcome;
       case "notFound":
