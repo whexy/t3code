@@ -298,6 +298,7 @@ const Preferences = Schema.Struct({
   dismissedStoreUpdate: Schema.NullOr(Schema.String),
   openedWrapped2026: Schema.Boolean,
   reviewPrompt: Schema.NullOr(ReviewPromptHistory),
+  hostPressureWarningsEnabled: Schema.Boolean,
   /** Per-environment watermark of T3 Connect devices already noticed on this phone. */
   connectDevicesSeenThrough: Schema.Record(Schema.String, Schema.Number),
   /** apps/mobile's preferred microphone priority list. */
@@ -368,6 +369,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   dismissedStoreUpdate: null,
   openedWrapped2026: false,
   reviewPrompt: null,
+  hostPressureWarningsEnabled: true,
   connectDevicesSeenThrough: {},
   microphones: [],
   dictationEnabled: true,
@@ -612,6 +614,10 @@ export function decodePreferences(raw: string | undefined): Preferences {
       ReviewPromptHistory,
       record.reviewPrompt,
       DEFAULT_PREFERENCES.reviewPrompt,
+    ),
+    hostPressureWarningsEnabled: boolOr(
+      record.hostPressureWarningsEnabled,
+      DEFAULT_PREFERENCES.hostPressureWarningsEnabled,
     ),
     connectDevicesSeenThrough:
       typeof record.connectDevicesSeenThrough === "object" &&

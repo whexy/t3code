@@ -536,6 +536,10 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
       ? [gt`In-app notifications`]
       : []),
+    ...(settings.hostPressureWarningsEnabled !==
+    DEFAULT_UNIFIED_SETTINGS.hostPressureWarningsEnabled
+      ? [gt`Machine load warnings`]
+      : []),
     ...(settings.sidebarProjectGroupingMode !== DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode
       ? [gt`Project Grouping`]
       : []),
@@ -738,6 +742,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       hostRequestNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.hostRequestNotificationsEnabled,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
       notificationsOnlyWhenNeeded: DEFAULT_UNIFIED_SETTINGS.notificationsOnlyWhenNeeded,
+      hostPressureWarningsEnabled: DEFAULT_UNIFIED_SETTINGS.hostPressureWarningsEnabled,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
       persistComposerContextStrip: DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
       sharedPanelWidth: DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth,
@@ -942,6 +947,21 @@ export function GeneralSettingsPanel() {
             }
           />
         ) : null}
+        <SettingsRow
+          {...setting("machine-load-warnings")}
+          description={
+            <T>Warn in the sidebar when a machine is low on memory or disk space, or overloaded.</T>
+          }
+          control={
+            <Switch
+              checked={settings.hostPressureWarningsEnabled}
+              onCheckedChange={(checked) =>
+                updateSettings({ hostPressureWarningsEnabled: checked })
+              }
+              aria-label={gt`Machine load warnings`}
+            />
+          }
+        />
       </SettingsSection>
 
       <SettingsSection id="sidebar" title={gt`Sidebar`}>

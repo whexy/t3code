@@ -148,6 +148,7 @@ describe("decodePreferences", () => {
         finishedRunIds: ["run-1"],
         askedAt: null,
       },
+      hostPressureWarningsEnabled: false,
       connectDevicesSeenThrough: { "env-1": 1_750_000_000_000 },
       microphones: [{ kind: "bluetooth", uid: "bt-1", name: "AirPods Pro" }, { kind: "builtIn" }],
       dictationEnabled: false,

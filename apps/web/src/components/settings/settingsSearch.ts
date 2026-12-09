@@ -925,6 +925,12 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "machine-load-warnings",
+    title: msg("Machine load warnings"),
+    to: "/settings/general",
+    searchTerms: [msg("host pressure overloaded memory disk space cpu io sidebar notice")],
+  },
+  {
     id: "language",
     title: msg("Language"),
     to: "/settings/general",
