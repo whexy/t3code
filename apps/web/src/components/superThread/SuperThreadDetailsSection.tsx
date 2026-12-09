@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef, SuperThreadMapNode } from "@t3tools/contracts";
 import { NetworkIcon } from "lucide-react";
@@ -7,6 +8,7 @@ import { useQuietThreadProjection, useQuietThreadShell } from "../../state/entit
 import { ThreadDetailsControl } from "../chat/ThreadDetailsControl";
 import { THREAD_DETAILS_PANEL_ICON_CLASS } from "../chat/threadDetailsPanelStyles";
 import { ThreadDetailsSection } from "../chat/ThreadDetailsSection";
+import { SuperThreadAlarmRows } from "./SuperThreadAlarm";
 import { nodeStateCountsAtom, nodeStatesKey, STATE_PRESENTATION } from "./superThreadMapState";
 import { toggleSuperThreadPanel } from "./superThreadPanelActions";
 
@@ -62,6 +64,7 @@ export function SuperThreadDetailsSection(props: {
     >
       <div className="flex flex-col">
         <SuperThreadMapRows threadRef={threadRef} nodes={nodes} />
+        <SuperThreadAlarmRows shell={shell} />
       </div>
     </ThreadDetailsSection>
   );

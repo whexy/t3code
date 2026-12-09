@@ -1,5 +1,11 @@
+/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { superThreadMapChangesSince } from "@t3tools/client-runtime/state/super-thread-map";
+import { formatSuperThreadAlarmInterval } from "@t3tools/client-runtime/state/super-thread-presentation";
+import {
+  superThreadAlarmState,
+  type SuperThreadAlarmState,
+} from "@t3tools/client-runtime/state/super-threads";
 import type {
   ScopedThreadRef,
   SuperThreadMap as SuperThreadMapState,
@@ -51,6 +57,7 @@ export function SuperThreadPanel(props: {
   const map = superThread?.map ?? null;
   const shownNode = map?.nodes.find((node) => node.id === shownNodeId) ?? null;
   const since = map === null ? null : superThreadMapChangesSince(map, seenAt);
+  const alarm = shell === null ? null : superThreadAlarmState(shell);
 
   return (
     <SheetPane>
@@ -99,6 +106,7 @@ export function SuperThreadPanel(props: {
                   </Text>
                 )}
               </View>
+              {alarm !== null ? <SuperThreadAlarmCard alarm={alarm} /> : null}
               {since !== null && since.changes.length > 0 ? (
                 <View className="gap-1 rounded-2xl bg-grouped-card p-4">
                   <Text className="text-sm font-t3-medium text-foreground">
@@ -175,6 +183,29 @@ export function SuperThreadPanel(props: {
         ) : null}
       </ScreenContent>
     </SheetPane>
+  );
+}
+
+/** The alarm the agent set to check on work that could stall without waking it. */
+function SuperThreadAlarmCard(props: { readonly alarm: SuperThreadAlarmState }) {
+  const { alarm } = props;
+  return (
+    <View className="gap-1 rounded-2xl bg-grouped-card p-4">
+      <View className="flex-row items-center gap-2">
+        <SymbolView name="timer" size={14} tintColorClassName="accent-foreground-muted" />
+        <Text className="text-sm font-t3-medium text-foreground">
+          {`Alarm every ${formatSuperThreadAlarmInterval(alarm.everyMinutes)}`}
+        </Text>
+      </View>
+      <Text selectable className="text-sm text-foreground-muted">
+        {alarm.reason}
+      </Text>
+      <Text className="text-xs text-foreground-muted">
+        {alarm.nextRingAt === null
+          ? "Counts down once this turn ends"
+          : `Next check by ${new Date(alarm.nextRingAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}
+      </Text>
+    </View>
   );
 }
 
