@@ -21,6 +21,7 @@ import { toastManager } from "../components/ui/toast";
 import {
   MAC_SIDE_FAILURE,
   NOT_LISTED_YET,
+  REMOTE_CONTROL_OFF,
   reportFor,
   rexEntry,
   type RexEntry,
@@ -106,10 +107,16 @@ export function useRexOpenIn(environmentId: EnvironmentId, cwd: string | null): 
       void report({ environmentId, input: { cwd, clickId, sessionId, outcome: outcomeReport } });
     }
     if (outcome !== "selected") {
+      const description =
+        outcome === "notListed"
+          ? NOT_LISTED_YET
+          : outcome === "remoteControlOff"
+            ? REMOTE_CONTROL_OFF
+            : undefined;
       toastManager.add({
         type: "error",
         title: MAC_SIDE_FAILURE,
-        ...(outcome === "notListed" ? { description: NOT_LISTED_YET } : {}),
+        ...(description === undefined ? {} : { description }),
       });
     }
     return outcome === "selected";
