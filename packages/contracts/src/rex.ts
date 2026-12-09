@@ -65,7 +65,13 @@ export const REX_RPCS = [WsRexStatusRpc, WsRexOpenRpc, WsRexReportRpc] as const;
  * What the Mac's select came to. Only "selected" confirms; "timedOut" and "notListed" report
  * nothing, because the app may still show the session.
  */
-export type RexSelectOutcome = "selected" | "failed" | "timedOut" | "notListed" | "expired";
+export type RexSelectOutcome =
+  | "selected"
+  | "failed"
+  | "remoteControlOff"
+  | "timedOut"
+  | "notListed"
+  | "expired";
 
 export interface RexDesktopBridge {
   readonly available: () => Promise<boolean>;
