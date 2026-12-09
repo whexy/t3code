@@ -8,12 +8,14 @@ import {
 import { useGT } from "gt-react";
 import { TriangleAlertIcon } from "lucide-react";
 
+import { useClientSettings } from "../../hooks/useSettings";
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
 import { hostPressureAgentUsage } from "./SidebarHostPressureWarning";
 
 /** Selects primitives and the server's own agent object, so only culprit rows re-render. */
 function useThreadHostPressureNote(environmentId: EnvironmentId, threadId: ThreadId) {
   const gt = useGT();
+  const enabled = useClientSettings((settings) => settings.hostPressureWarningsEnabled);
   const agent = useAtomValue(environmentHostPressureAtom, (pressures) =>
     hostPressureCulprit(pressures.get(environmentId), threadId),
   );
@@ -25,7 +27,7 @@ function useThreadHostPressureNote(environmentId: EnvironmentId, threadId: Threa
     environmentPresentations.presentationsAtom,
     (presentations) => presentations.get(environmentId)?.connection.phase === "connected",
   );
-  if (agent === null || !connected) return null;
+  if (!enabled || agent === null || !connected) return null;
   const usage = hostPressureAgentUsage(gt, agent, rankedBy);
   return rankedBy === "memory"
     ? gt`Using ${{ usage }} while this machine is low on memory. Stopping it helps the rest.`

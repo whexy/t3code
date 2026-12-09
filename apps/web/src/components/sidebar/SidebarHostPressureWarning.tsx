@@ -26,6 +26,7 @@ import { CalendarClockIcon, CircleCheckIcon, ClockIcon, TriangleAlertIcon } from
 import { memo, useId } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { useClientSettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { formatBytes } from "../../lib/formatBytes";
 import { useQuietThreadShell, useServerConfigs } from "../../state/entities";
@@ -53,6 +54,7 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
   const m = useMessages();
   const dismissLabelId = useId();
   const configs = useServerConfigs();
+  const enabled = useClientSettings((settings) => settings.hostPressureWarningsEnabled);
   const pressures = useAtomValue(environmentHostPressureAtom);
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const [dismissals, setDismissals] = useLocalStorage(DISMISSALS_KEY, [], HostPressureDismissals);
@@ -69,7 +71,7 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
       : [];
   });
   const only = strained.length === 1 ? strained[0]! : null;
-  if (strained.length === 0) return null;
+  if (!enabled || strained.length === 0) return null;
   // One icon in the footer utility row, so warnings never shift the thread list above.
   const fullTitle = m(
     only === null ? hostPressureSummary(strained) : hostPressureTitle(only.kinds[0]!, only.label),
