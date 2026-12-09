@@ -8,6 +8,7 @@ export type RexEntry =
 export const OPEN_FROM_DESKTOP = "Open from the T3 desktop app";
 export const MAC_SIDE_FAILURE = "Couldn't open in Rex";
 export const NOT_LISTED_YET = "Rex didn't find the session in time. It may still open there.";
+export const REMOTE_CONTROL_OFF = "Turn on Remote Control in Rex's Settings under General.";
 export const NO_OPERATE_SCOPE = "This connection can't open Rex here";
 
 /**

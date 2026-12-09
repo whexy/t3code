@@ -5,7 +5,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as DesktopIpc from "../ipc/DesktopIpc.ts";
 import * as Channels from "./channels.ts";
@@ -14,7 +15,14 @@ import { classifySelect, selectInApp, type SelectAttempt } from "./select.ts";
 const REX_BUNDLE_ID = "com.superlogical.rex";
 
 const SelectInput = Schema.Struct({ sessionId: Schema.String, clickedAt: Schema.Number });
-const SelectOutcome = Schema.Literals(["selected", "failed", "timedOut", "notListed", "expired"]);
+const SelectOutcome = Schema.Literals([
+  "selected",
+  "failed",
+  "remoteControlOff",
+  "timedOut",
+  "notListed",
+  "expired",
+]);
 
 const make = Effect.gen(function* () {
   const ipc = yield* DesktopIpc.DesktopIpc;

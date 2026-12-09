@@ -53,6 +53,7 @@ describe("reportFor", () => {
   it.each([
     ["selected", "confirm"],
     ["failed", "abandon"],
+    ["remoteControlOff", "abandon"],
     ["expired", "abandon"],
     ["timedOut", null],
     ["notListed", null],
