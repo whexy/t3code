@@ -79,16 +79,12 @@ if [ "$mode" = all ] || [ "$mode" = variants ]; then
       failed=1
     fi
   done <<'EOF'
-WriteAheadLocal launch EveryLaunchJoins
-LaunchOnlyMembership launch MembersOnlyOwnLaunches
-LaunchOnlyMembership launch AtMostOneGroup
-LaunchOnlyMembership launch EachThreadPlacedOnce
-ExcludeDelegates launch MembersOnlyOwnLaunches
-SectionFromAnyUnsettled settle UnsettledMemberStaysVisible
-SettledMembersLeaveSection settle EachThreadPlacedOnce
-HeaderLeavesShelf settle EachThreadPlacedOnce
-UnsettleHeaderOnly settle HeaderUnsettleKeepsMembers
+CreateInGroup launch EveryLaunchJoins
+LaunchOnlyMembership launch GroupOnlyByLaunchOrPerson
+ExcludeDelegates launch GroupOnlyByLaunchOrPerson
+CoordinatorRejoins launch CoordinatorInGroup
 ReplayRemoteLaunch launch EveryLaunchJoins
+WakeByGroup wake SilencedLocalMemberHeard
 WakeSkipsSettled wake WakeNeverReopens
 FoldWakes wake OneQueuedWake
 AlarmSkipsSettled wake WakeNeverReopens

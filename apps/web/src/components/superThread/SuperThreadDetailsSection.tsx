@@ -11,6 +11,7 @@ import { ThreadDetailsSection } from "../chat/ThreadDetailsSection";
 import { SuperThreadAlarmRows } from "./SuperThreadAlarm";
 import { nodeStateCountsAtom, nodeStatesKey, STATE_PRESENTATION } from "./superThreadMapState";
 import { toggleSuperThreadPanel } from "./superThreadPanelActions";
+import { isSuperThreadCoordinator } from "@t3tools/shared/superThreadAwareness";
 
 function SuperThreadMapRows(props: {
   readonly threadRef: ScopedThreadRef;
@@ -53,7 +54,7 @@ export function SuperThreadDetailsSection(props: {
   const { threadRef } = props;
   const shell = useQuietThreadShell(threadRef);
   const detail = useQuietThreadProjection(threadRef);
-  if (shell?.source?.superThread === undefined) return null;
+  if (shell == null || !isSuperThreadCoordinator(shell.source)) return null;
   const nodes = detail?.projection.thread.superThread?.map?.nodes ?? [];
   return (
     <ThreadDetailsSection

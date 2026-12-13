@@ -1,16 +1,17 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { superThreadMapChangesSince } from "@t3tools/client-runtime/state/super-thread-map";
-import { formatSuperThreadAlarmInterval } from "@t3tools/client-runtime/state/super-thread-presentation";
 import {
+  formatSuperThreadAlarmInterval,
   superThreadAlarmState,
   type SuperThreadAlarmState,
 } from "@t3tools/client-runtime/state/super-threads";
-import type {
-  ScopedThreadRef,
-  SuperThreadMap as SuperThreadMapState,
-  SuperThreadMember,
+import {
+  type ScopedThreadRef,
+  type SuperThreadMap as SuperThreadMapState,
+  type SuperThreadMember,
+  superThreadGroupId,
 } from "@t3tools/contracts";
+import { isSuperThreadCoordinator } from "@t3tools/shared/superThreadAwareness";
 import { use, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
@@ -44,7 +45,7 @@ export function SuperThreadPanel(props: {
   // A sheet is mounted only while open; a column keeps its panes mounted while hidden.
   const inSheet = use(InspectorSheetContext) !== null;
   const seenAt = useSuperThreadPanelLook(
-    shell?.source.superThread === undefined
+    shell == null || !isSuperThreadCoordinator(shell.source)
       ? null
       : scopedThreadKey(props.threadRef.environmentId, props.threadRef.threadId),
     props.active && (inSheet || panes.auxiliaryPaneVisible),
@@ -52,9 +53,7 @@ export function SuperThreadPanel(props: {
   const detail = useQuietThreadStructure(props.threadRef);
   const [shownNodeId, setShownNodeId] = useState<string | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
-  const superThread = detail?.projection.thread.superThread;
-  const members = superThread?.members ?? shell?.source.superThread?.members ?? [];
-  const map = superThread?.map ?? null;
+  const map = detail?.projection.thread.superThread?.map ?? null;
   const shownNode = map?.nodes.find((node) => node.id === shownNodeId) ?? null;
   const since = map === null ? null : superThreadMapChangesSince(map, seenAt);
   const alarm = shell === null ? null : superThreadAlarmState(shell);
@@ -84,7 +83,7 @@ export function SuperThreadPanel(props: {
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{ gap: 20, padding: 16, paddingBottom: 32 }}
         >
-          {shell !== null && shell.source.superThread === undefined ? (
+          {shell !== null && !isSuperThreadCoordinator(shell.source) ? (
             <EmptyState
               variant="plain"
               title="Not a super thread"
@@ -142,8 +141,8 @@ export function SuperThreadPanel(props: {
                 </View>
               ) : null}
               <SuperThreadMembers
-                members={map === null ? members : membersNotOnMap(members, map)}
-                title={map === null ? "Threads" : "Not on the map"}
+                threadRef={props.threadRef}
+                map={map}
                 onOpen={props.onOpenThread}
               />
             </>
@@ -251,59 +250,47 @@ function SuperThreadGoal(props: { readonly goal: string }) {
   );
 }
 
-function membersNotOnMap(
-  members: ReadonlyArray<SuperThreadMember>,
-  map: SuperThreadMapState,
-): ReadonlyArray<SuperThreadMember> {
-  const onMap = new Set(
-    map.nodes.flatMap((node) =>
-      (node.threads ?? []).map((thread) => scopedThreadKey(thread.environmentId, thread.threadId)),
-    ),
-  );
-  return members.filter(
-    (member) => !onMap.has(scopedThreadKey(member.environmentId, member.threadId)),
-  );
-}
-
-/** Every member this client holds, settled ones included; the list shows only unsettled ones. */
+/** The threads in the super thread's group that the map leaves out, settled ones included. */
 function SuperThreadMembers(props: {
-  readonly members: ReadonlyArray<SuperThreadMember>;
-  readonly title: "Threads" | "Not on the map";
+  readonly threadRef: ScopedThreadRef;
+  readonly map: SuperThreadMapState | null;
   readonly onOpen: (member: SuperThreadMember) => void;
 }) {
   const shells = useThreadShells();
   const projects = useProjects();
   const { savedConnectionsById } = useSavedRemoteConnections();
-  if (props.members.length === 0) {
-    if (props.title === "Not on the map") return null;
+  const groupId = superThreadGroupId(props.threadRef.threadId);
+  const onMap = new Set(
+    (props.map?.nodes ?? []).flatMap((node) =>
+      (node.threads ?? []).map((thread) => scopedThreadKey(thread.environmentId, thread.threadId)),
+    ),
+  );
+  const held = shells
+    .filter(
+      (shell) =>
+        groupId !== undefined &&
+        shell.group?.id === groupId &&
+        shell.deletedAt === null &&
+        shell.id !== props.threadRef.threadId &&
+        !onMap.has(scopedThreadKey(shell.environmentId, shell.id)),
+    )
+    .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+  const title = props.map === null ? "Threads" : "Not on the map";
+  if (held.length === 0) {
+    if (title === "Not on the map") return null;
     return (
       <ListSection title="Threads">
         <Text className="p-4 text-sm text-foreground-muted">
-          Threads the agent launches show up here and in the thread list.
+          Threads the agent launches join its group and show up here.
         </Text>
       </ListSection>
     );
   }
-  const shellByKey = new Map(
-    shells.map((shell) => [scopedThreadKey(shell.environmentId, shell.id), shell]),
-  );
   const projectTitleByKey = new Map(
     projects.map((project) => [scopedProjectKey(project.environmentId, project.id), project.title]),
   );
-  const held = props.members.flatMap((member): EnvironmentThreadShell[] => {
-    const shell = shellByKey.get(scopedThreadKey(member.environmentId, member.threadId));
-    return shell === undefined || shell.deletedAt !== null ? [] : [shell];
-  });
-  const missing = props.members.length - held.length;
   return (
-    <ListSection
-      title={props.title}
-      footer={
-        missing > 0
-          ? `${missing} more on environments this device can't reach right now.`
-          : undefined
-      }
-    >
+    <ListSection title={title}>
       {held.map((shell, index) => (
         <MemberRow
           key={scopedThreadKey(shell.environmentId, shell.id)}

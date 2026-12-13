@@ -19,14 +19,14 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const PROJECT_DRAG_TYPE = "application/x-t3-project-folder";
 
-export const FOLDER_DOT_CLASS_NAME = {
+const FOLDER_DOT_CLASS_NAME = {
   attention: "bg-warning",
   failed: "bg-error",
   unread: "bg-success",
   working: "bg-info",
 } as const;
 
-export const FOLDER_DOT_LABEL = {
+const FOLDER_DOT_LABEL = {
   attention: msg({ context: "project folder status, read after its name" })`, needs you`,
   failed: msg({ context: "project folder status, read after its name" })`, failed`,
   unread: msg({ context: "project folder status, read after its name" })`, done`,

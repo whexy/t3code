@@ -197,7 +197,7 @@ import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlTo
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
-import { callerSuperThread, recordLaunchedMember } from "../superThread/superThreadMembers.ts";
+import { superThreadLaunchGroup } from "../superThread/superThreadGroup.ts";
 
 const DEFAULT_SECRET_REQUEST_TIMEOUT_MS = 10 * 60 * 1_000;
 const MAX_SECRET_REQUEST_TIMEOUT_MS = 60 * 60 * 1_000;
@@ -4009,9 +4009,8 @@ const make = Effect.gen(function* () {
         const providers = yield* loadProviders;
         const cwd = yield* parentWorkspaceCwd(parent);
         const key = yield* requestKey(input.clientRequestId);
-        const superThreadId = yield* callerSuperThread(
+        const superThreadGroup = yield* superThreadLaunchGroup(
           threadManagement,
-          scope.environmentId,
           parent.thread,
         ).pipe(Effect.mapError(threadManagementFailure));
         const created = yield* Effect.forEach(
@@ -4078,17 +4077,6 @@ const make = Effect.gen(function* () {
                       text: request.prompt,
                       attachments: [],
                     };
-              yield* recordLaunchedMember(threadManagement, superThreadId, {
-                environmentId: scope.environmentId,
-                threadId,
-              }).pipe(
-                Effect.mapError((error) =>
-                  failure(
-                    "orchestration_error",
-                    `Unable to add thread ${index + 1} to its super thread: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
-                  ),
-                ),
-              );
               const created = yield* threadManagement
                 .dispatch({
                   type: "thread.create",
@@ -4111,14 +4099,7 @@ const make = Effect.gen(function* () {
                     ? {}
                     : { linkOrigin: parent.thread.linkOrigin }),
                   launchedFrom: { threadId: scope.thread.threadId },
-                  ...(superThreadId === undefined
-                    ? {}
-                    : {
-                        superThreadMemberOf: {
-                          environmentId: scope.environmentId,
-                          threadId: superThreadId,
-                        },
-                      }),
+                  ...(superThreadGroup === undefined ? {} : { group: superThreadGroup }),
                   ...(initialMessage === undefined ? {} : { initialMessage }),
                 })
                 .pipe(

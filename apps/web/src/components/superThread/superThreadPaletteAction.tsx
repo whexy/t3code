@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -7,6 +8,7 @@ import type { NewThreadHandler } from "../../hooks/useHandleNewThread";
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "../CommandPalette.logic";
 import { startSuperThreadDraft } from "./superThreadDrafts";
 import { openSuperThreadPanel } from "./superThreadPanelActions";
+import { isSuperThreadCoordinator } from "@t3tools/shared/superThreadAwareness";
 
 export function newSuperThreadPaletteAction(
   environmentId: EnvironmentId,
@@ -38,7 +40,7 @@ export function superThreadPickerPaletteAction(
 export function superThreadPanelPaletteActions(
   thread: EnvironmentThreadShell | null,
 ): ReadonlyArray<CommandPaletteActionItem> {
-  if (thread?.source.superThread === undefined) return [];
+  if (thread == null || !isSuperThreadCoordinator(thread.source)) return [];
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   return [
     {

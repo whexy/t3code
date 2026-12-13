@@ -103,6 +103,7 @@ import {
 import { isProviderCommand, outputInstructions } from "./runOutput.ts";
 import { canSuggestPrompt } from "@t3tools/provider-core/server/promptSuggestion";
 import { superThreadRoleContext } from "../superThread/superThreadRole.ts";
+import { isCoordinator } from "../superThread/superThreadGroup.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { restartSteerPrompt } from "./restartSteerPrompt.ts";
@@ -3730,7 +3731,7 @@ export const layer: Layer.Layer<
         ),
       );
       const deliverySession =
-        carriesPendingContext || projection.thread.superThread !== undefined
+        carriesPendingContext || isCoordinator(projection.thread)
           ? makeDeliverySession(session, startWithHandoffs)
           : session;
       return runExecution.startRootRun({

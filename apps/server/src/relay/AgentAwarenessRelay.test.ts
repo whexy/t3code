@@ -175,6 +175,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
     readonly sharedSecrets?: ServerSecretStore.ServerSecretStore["Service"];
     readonly env?: Record<string, string>;
     readonly getThreadRecords?: AgentAwarenessRelay.AgentAwarenessSource["threads"]["getThreadRecords"];
+    readonly getShellSnapshot?: AgentAwarenessRelay.AgentAwarenessSource["threads"]["getShellSnapshot"];
   } = {},
 ) {
   const layerPlatform = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
@@ -229,6 +230,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
             Effect.map((thread) => ({ threads: thread === null ? [] : [thread] })),
           ),
     getThreadRecords: options.getThreadRecords ?? (() => Effect.die("unused record read")),
+    getShellSnapshot: options.getShellSnapshot ?? (() => Effect.die("unused shell snapshot")),
     streamReactorEvents: () => options.domainEvents ?? Stream.empty,
   };
   const publications: Array<{
@@ -815,16 +817,11 @@ describe("AgentAwarenessRelay", () => {
     "keeps a super thread working until its members finish, and never publishes a member",
     () =>
       Effect.gen(function* () {
-        const environmentId = EnvironmentId.make("relay-environment");
-        const members = [{ environmentId, threadId: SECOND_THREAD_ID }];
+        const group = { id: `super-${THREAD_ID}`, name: "Super" };
         const superShell = (status: OrchestrationV2ThreadShell["status"]) =>
-          shell({ status, superThread: { members } });
+          shell({ status, superThread: { members: [] }, group });
         const memberShell = (status: OrchestrationV2ThreadShell["status"]) =>
-          shell({
-            id: SECOND_THREAD_ID,
-            status,
-            superThreadMemberOf: { environmentId, threadId: THREAD_ID },
-          });
+          shell({ id: SECOND_THREAD_ID, status, group });
         const shells = yield* Ref.make(
           new Map([
             [THREAD_ID, superShell("running")],
@@ -836,7 +833,18 @@ describe("AgentAwarenessRelay", () => {
         const { relay, publications } = yield* makeTestRelay({
           readShell: (threadId) =>
             Ref.get(shells).pipe(Effect.map((current) => current.get(threadId) ?? null)),
-          getThreadRecords: () => Effect.succeed({ thread: { superThread: { members } } } as never),
+          getThreadRecords: () => Effect.succeed({ thread: { superThread: {} } } as never),
+          getShellSnapshot: (input) =>
+            Ref.get(shells).pipe(
+              Effect.map(
+                (current) =>
+                  ({
+                    threads: [...current.values()].filter(
+                      (thread) => thread.group?.id === input?.groupId,
+                    ),
+                  }) as never,
+              ),
+            ),
         });
         const settle = Effect.gen(function* () {
           yield* TestClock.adjust("5 seconds");

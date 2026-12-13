@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2LinkedSender } from "@t3tools/contracts/orchestrationV2";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import type { PeerLinkError } from "@t3tools/contracts/peerLink";
@@ -47,7 +47,7 @@ export class PeerMcpClient extends Context.Service<
       readonly limits: PeerCallLimits;
       readonly questionCursor?: string | undefined;
       /** The thread here the call is made for, sent as `T3-Sender-Thread`. */
-      readonly sender?: OrchestrationV2LinkedSender & { readonly superThread?: ThreadId };
+      readonly sender?: OrchestrationV2LinkedSender;
       readonly success: S;
     }) => Effect.Effect<S["Type"], OrchestratorMcpFailure>;
   }
@@ -265,14 +265,6 @@ const make = Effect.gen(function* () {
                 // encodeURIComponent throws on an unpaired surrogate, which a title can hold.
                 .map((part) => encodeURIComponent(part.toWellFormed()))
                 .join("/"),
-              ...(input.sender.superThread === undefined
-                ? {}
-                : {
-                    [McpInvocationContext.SENDER_SUPER_THREAD_HEADER]:
-                      input.sender.superThread === input.sender.threadId
-                        ? "1"
-                        : encodeURIComponent(input.sender.superThread),
-                  }),
             };
       // The peer keeps the name this environment paired with; this one follows a rename.
       const labelHeader = {

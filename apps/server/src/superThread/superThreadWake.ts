@@ -1,18 +1,18 @@
-import {
-  CommandId,
-  MessageId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2Command,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2Notification,
-  type OrchestrationV2Run,
-  type SuperThreadAlarm,
-  type SuperThreadInternalCommand,
-  type SuperThreadMemberOutcome,
-  type SuperThreadMemberRun,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2Command,
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2Notification,
+  OrchestrationV2Run,
+} from "@t3tools/contracts/orchestrationV2";
+import type {
+  SuperThreadAlarm,
+  SuperThreadInternalCommand,
+  SuperThreadMemberOutcome,
+  SuperThreadMemberRun,
+} from "@t3tools/contracts/superThread";
 import * as DateTime from "effect/DateTime";
 
 import { SUPER_THREAD_ALARM_TOOL_NAME } from "./superThreadRole.ts";
@@ -134,9 +134,6 @@ export function planMemberWake(
   const state = thread.superThread;
   if (state === undefined) return { refused: `Thread ${thread.id} is not a super thread.` };
   if (thread.deletedAt !== null) return { refused: `Thread ${thread.id} is deleted.` };
-  if (!state.members.some((member) => isSameMember(member, command.run))) {
-    return { refused: `Thread ${command.run.threadId} is not a member of ${thread.id}.` };
-  }
   const followed = state.following ?? [];
   const following = followed.filter(
     (entry) => !(isSameMember(entry, command.run) && entry.runId === command.run.runId),

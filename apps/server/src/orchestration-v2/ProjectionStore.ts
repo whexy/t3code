@@ -144,7 +144,10 @@ import {
   OPEN_REMOTE_DELEGATED_TASK,
   REMOTE_DELEGATED_TASK_CONDITION,
 } from "./remoteDelegatedTask.ts";
-import { superThreadShellFields } from "../superThread/superThreadState.ts";
+import {
+  superThreadAwarenessFields,
+  superThreadShellFields,
+} from "../superThread/superThreadState.ts";
 import {
   isFoldableTurnItemCandidate,
   isFoldableWorkItem,
@@ -1866,7 +1869,6 @@ export type AgentAwarenessThread = ProjectThreadAwarenessV2Input["thread"] &
     | "hasActionableProposedPlan"
     | "runningSubagentCount"
     | "superThread"
-    | "superThreadMemberOf"
   >;
 
 type ShellThreadRow = {
@@ -14635,7 +14637,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               pendingRuntimeRequest: state.pendingRuntimeRequest,
               pendingBackgroundTasks: state.pendingBackgroundTasks,
               runningSubagentCount: state.runningSubagentCount,
-              ...superThreadShellFields(state.thread),
+              ...superThreadAwarenessFields(state.thread),
             })),
           ),
         );

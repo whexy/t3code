@@ -205,7 +205,6 @@
     "./thread-group-editor": "./src/threadGroupEditor.ts",
     "./state/thread-groups": "./src/state/threadGroups.ts",
     "./state/super-threads": "./src/state/superThreads.ts",
-    "./state/super-thread-presentation": "./src/state/superThreadPresentation.ts",
     "./state/super-thread-map": "./src/state/superThreadMap.ts",
     "./state/thread-list": "./src/state/threadList.ts",
     "./state/thread-selection": "./src/state/threadSelection.ts",

@@ -139,7 +139,7 @@ export interface ProjectThreadAwarenessV2Input {
     | "pendingRuntimeRequest"
     | "settledOverride"
     | "status"
-    | "superThreadMemberOf"
+    | "group"
     | "title"
     | "updatedAt"
   >;
@@ -154,7 +154,8 @@ export function projectThreadAwarenessV2(
 ): AgentAwarenessState | null {
   const { environmentId, project, thread } = input;
   const sideChat = thread.lineage.sideChat === true;
-  if ((!sideChat && !isListedThreadLineage(thread.lineage)) || isSuperThreadMember(thread)) return null;
+  if ((!sideChat && !isListedThreadLineage(thread.lineage)) || isSuperThreadMember(thread))
+    return null;
   const subagentRequest = input.pendingSubagentRequest ?? null;
   const resolved = resolveThreadAwarenessPhaseV2(thread, subagentRequest);
   const phase = resolved === "completed" && input.superThreadMembersHold ? "running" : resolved;
