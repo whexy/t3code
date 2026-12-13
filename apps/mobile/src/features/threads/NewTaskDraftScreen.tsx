@@ -801,7 +801,10 @@ export function NewTaskDraftScreen(props: {
   const headingFirstLine = headingBreak < 0 ? headingBefore : headingBefore.slice(0, headingBreak);
   const headingLead = headingBreak < 0 ? "" : headingBefore.slice(headingBreak + 1);
   const hero = isSuperThreadDraft ? (
-    <SuperThreadDraftHero environmentControl={environmentControl} />
+    <SuperThreadDraftHero
+      environmentControl={environmentControl}
+      environmentId={flow.selectedEnvironmentId}
+    />
   ) : flow.isScratchDraft ? (
     <View className="items-center gap-2 px-6" testID="new-task-hero">
       <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
@@ -1095,6 +1098,7 @@ export function NewTaskDraftScreen(props: {
             thread={thread}
             project={selectedProject}
             cwd={flow.workspaceCwd}
+            // oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only super thread UI, English until translated
             {...(isSuperThreadDraft ? { title: "New super thread" } : {})}
           />
         }

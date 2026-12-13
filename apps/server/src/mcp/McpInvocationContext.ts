@@ -56,8 +56,6 @@ export interface McpClientCaller {
   readonly narrowedTo?: ClientModes | undefined;
   /** A linked environment's thread this request is made for (`T3-Sender-Thread`). */
   readonly senderThread?: OrchestrationV2LinkedSender | undefined;
-  /** The super thread there whose group `senderThread` launches into (`T3-Sender-Super-Thread`). */
-  readonly senderSuperThread?: ThreadId | undefined;
   /** An outside client's thread links go through this hosted app, as Copy thread's do. */
   readonly hostedAppUrl?: string | undefined;
 }
@@ -89,13 +87,6 @@ export const SENDER_THREAD_HEADER = "t3-sender-thread";
  * Read only from a linked client.
  */
 export const LINK_LABEL_HEADER = "t3-link-label";
-
-/**
- * `T3-Sender-Super-Thread` names the super thread in the sender's environment whose group a thread
- * the sender launches here joins, so it stays quiet: `1` for the sender itself, which is all older
- * peers send or read, else that thread's id. A separate header, so older peers ignore it.
- */
-export const SENDER_SUPER_THREAD_HEADER = "t3-sender-super-thread";
 
 export interface ClientModes {
   readonly runtimeMode: RuntimeMode;

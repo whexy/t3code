@@ -130,9 +130,6 @@ import {
   useThreadListSelection,
   type BulkThreadListHandlers,
 } from "../threads/ThreadListSelectionBar";
-import { SuperThreadListSections } from "../super-threads/SuperThreadListSections";
-import { superThreadLevelItems } from "../super-threads/superThreadLevel";
-import { useSuperThreadList } from "../super-threads/useSuperThreadList";
 
 interface HomeScreenProps {
   /** Whether this list is the one on screen; see `useHomeRouteVisible`. */
@@ -516,20 +513,13 @@ export function HomeScreen(props: HomeScreenProps) {
     useThreadListV2SnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
-  const superThreadList = useSuperThreadList({
-    threads: props.threads,
-    environmentId: props.selectedEnvironmentId,
-    projectRefs: v2ScopedProjectGroup?.projectRefs,
-    searchQuery: props.searchQuery,
-    loadedEnvironmentIds: settlementEnvironmentIds,
-  });
   const {
     layout: threadListV2Layout,
     items: threadListV2Items,
     contentOnlyThreadKeys,
     olderSettledShelf,
   } = useThreadListV2({
-    threads: superThreadList.unclaimedThreads,
+    threads: props.threads,
     pendingTasks: props.pendingTasks,
     environmentId: props.selectedEnvironmentId,
     projectRefs: v2ScopedProjectGroup === null ? null : v2ScopedProjectGroup.projectRefs,
@@ -943,8 +933,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const v2ListHeader = (
     <>
       {listHeader}
-      {/* One super thread's threads are its level, not a filtered list. */}
-      {Platform.OS === "ios" && workspace && superThreadList.open === null ? (
+      {Platform.OS === "ios" && workspace ? (
         <ThreadListFilters
           gutter={sidebarSurface ? 8 : 0}
           environments={props.environments}
@@ -971,21 +960,6 @@ export function HomeScreen(props: HomeScreenProps) {
           }
         />
       ) : null}
-      <SuperThreadListSections
-        list={superThreadList}
-        pane={sidebarSurface ? "sidebar" : "screen"}
-        headerInBar={Platform.OS === "ios" && workspace !== null}
-        selectedThreadKey={selectedThreadKey}
-        onSelectThread={selectThread}
-        memberRowHost={{
-          fullSwipeWidth,
-          onSwipeableWillOpen: handleSwipeableWillOpen,
-          onSwipeableClose: handleSwipeableClose,
-          simultaneousSwipeGesture: homeScrollGesture,
-          onOpenThreadPullRequests: handleOpenThreadPullRequests,
-          onNewThreadOnBranch: props.onNewThreadOnBranch,
-        }}
-      />
     </>
   );
 
@@ -1028,11 +1002,7 @@ export function HomeScreen(props: HomeScreenProps) {
       />
     );
 
-  if (
-    Platform.OS === "android" &&
-    threadListV2Items.length === 0 &&
-    superThreadList.sections.length === 0
-  ) {
+  if (Platform.OS === "android" && threadListV2Items.length === 0) {
     return (
       <View className={containerClassName}>
         <ScreenContent surface="screen">
@@ -1070,7 +1040,7 @@ export function HomeScreen(props: HomeScreenProps) {
                 onTouchEnd={(event) => trackListTouches(event, false)}
                 onTouchCancel={(event) => trackListTouches(event, false)}
                 renderScrollComponent={Platform.OS === "ios" ? renderHomeScrollView : undefined}
-                data={superThreadLevelItems(superThreadList, homeListItems)}
+                data={homeListItems}
                 renderItem={renderV2Item}
                 keyExtractor={v2KeyExtractor}
                 getItemType={(item) =>
@@ -1086,9 +1056,7 @@ export function HomeScreen(props: HomeScreenProps) {
                 // Lifted above the rows so an iOS filter menu's dismissal morph is not covered.
                 ListHeaderComponentStyle={{ zIndex: 1 }}
                 ListFooterComponent={
-                  superThreadList.open === null &&
-                  settledShelfExpanded &&
-                  threadListV2Layout.hiddenSettledCount > 0 ? (
+                  settledShelfExpanded && threadListV2Layout.hiddenSettledCount > 0 ? (
                     <ThreadListV2ShowMoreRow
                       pane={sidebarSurface ? "sidebar" : "screen"}
                       hiddenCount={threadListV2Layout.hiddenSettledCount}
@@ -1101,7 +1069,7 @@ export function HomeScreen(props: HomeScreenProps) {
                     />
                   ) : null
                 }
-                ListEmptyComponent={superThreadList.sections.length > 0 ? null : v2ListEmpty}
+                ListEmptyComponent={v2ListEmpty}
                 style={{ flex: 1 }}
                 automaticallyAdjustsScrollIndicatorInsets={Platform.OS === "ios"}
                 contentInsetAdjustmentBehavior="never"

@@ -1,5 +1,6 @@
+/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, SuperThreadMember } from "@t3tools/contracts";
+import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { ListIcon } from "lucide-react";
 import { memo } from "react";
@@ -12,7 +13,7 @@ import { SuperThreadStatus } from "./SuperThreadStatus";
 
 // Each row reads only its own thread, so other threads' updates leave the list alone.
 const SuperThreadMemberItem = memo(function SuperThreadMemberItem(props: {
-  readonly member: SuperThreadMember;
+  readonly member: ScopedThreadRef;
   readonly projectDisplayNameByKey: ReadonlyMap<string, string>;
   readonly environmentLabelById: ReadonlyMap<EnvironmentId, string>;
 }) {
@@ -56,7 +57,7 @@ const SuperThreadMemberItem = memo(function SuperThreadMemberItem(props: {
 
 /** Members, settled ones included; the sidebar shows only unsettled ones. */
 export function SuperThreadMembers(props: {
-  readonly members: ReadonlyArray<SuperThreadMember>;
+  readonly members: ReadonlyArray<ScopedThreadRef>;
   readonly title: "Threads" | "Not on the map";
 }) {
   const projectGroups = useSidebarProjectGroups();
@@ -77,7 +78,7 @@ export function SuperThreadMembers(props: {
       <SuperThreadPanelHeading icon={ListIcon} title={props.title} count={props.members.length} />
       {props.members.length === 0 ? (
         <p className="px-2.5 py-1 text-sm text-muted-foreground">
-          Threads the agent launches show up here and in the sidebar.
+          Threads the agent launches join its group and show up here.
         </p>
       ) : (
         <ul className="flex flex-col gap-px">

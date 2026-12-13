@@ -114,9 +114,6 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useThreadSearchHistory } from "../home/useThreadSearchHistory";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useThreadListSelection } from "./ThreadListSelectionBar";
-import { SuperThreadListSections } from "../super-threads/SuperThreadListSections";
-import { superThreadLevelItems } from "../super-threads/superThreadLevel";
-import { useSuperThreadList } from "../super-threads/useSuperThreadList";
 
 type SidebarListItem =
   | ThreadListV2ListItem
@@ -365,20 +362,13 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     useThreadListV2SnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
-  const superThreadList = useSuperThreadList({
-    threads: launchingThreads,
-    environmentId: options.selectedEnvironmentId,
-    projectRefs: selectedProjectScope?.projectRefs,
-    searchQuery: props.searchQuery,
-    loadedEnvironmentIds: settlementEnvironmentIds,
-  });
   const {
     layout: threadListV2Layout,
     items: threadListV2Items,
     contentOnlyThreadKeys,
     olderSettledShelf,
   } = useThreadListV2({
-    threads: superThreadList.unclaimedThreads,
+    threads: launchingThreads,
     pendingTasks,
     environmentId: options.selectedEnvironmentId,
     projectRefs: selectedProjectScope === null ? null : selectedProjectScope.projectRefs,
@@ -770,22 +760,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       }}
     />
   );
-  const superThreadSections = (
-    <SuperThreadListSections
-      list={superThreadList}
-      pane="sidebar"
-      selectedThreadKey={activeNewTask ? null : props.selectedThreadKey}
-      onSelectThread={handleSelectThread}
-      memberRowHost={{
-        fullSwipeWidth: props.width - 20,
-        onSwipeableWillOpen: handleSwipeableWillOpen,
-        onSwipeableClose: handleSwipeableClose,
-        simultaneousSwipeGesture: sidebarScrollGesture,
-        onOpenThreadPullRequests: handleOpenThreadPullRequests,
-        onNewThreadOnBranch: props.onNewThreadOnBranch,
-      }}
-    />
-  );
   const showAddEnvironment =
     !catalogState.isLoadingConnections &&
     !catalogState.hasReadyEnvironment &&
@@ -840,7 +814,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 onLoad={shelfAnchor.sync}
                 renderScrollComponent={NativeScrollView}
                 itemLayoutAnimation={THREAD_LIST_ROW_LAYOUT}
-                data={superThreadLevelItems(superThreadList, listItems)}
+                data={listItems}
                 drawDistance={500}
                 estimatedItemSize={64}
                 maintainVisibleContentPosition={maintainVisibleContentPosition}
@@ -868,8 +842,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
-                ListHeaderComponent={superThreadSections}
-                ListEmptyComponent={superThreadList.sections.length > 0 ? null : listEmpty}
+                ListEmptyComponent={listEmpty}
               />
             </GestureDetector>
           </SwipeableScrollGateProvider>
@@ -899,7 +872,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           overflow: "hidden",
         }}
       >
-        {listItems.length === 0 && superThreadList.sections.length === 0 ? (
+        {listItems.length === 0 ? (
           <View className="flex-1 items-center justify-center">{listEmpty}</View>
         ) : (
           <SwipeableScrollGateProvider enabled={swipeEnabled}>
@@ -910,7 +883,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 onLayout={shelfAnchor.sync}
                 onLoad={shelfAnchor.sync}
                 itemLayoutAnimation={THREAD_LIST_ROW_LAYOUT}
-                data={superThreadLevelItems(superThreadList, listItems)}
+                data={listItems}
                 drawDistance={500}
                 estimatedItemSize={64}
                 maintainVisibleContentPosition={maintainVisibleContentPosition}
@@ -932,8 +905,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
-                ListHeaderComponent={superThreadSections}
-                ListEmptyComponent={superThreadList.sections.length > 0 ? null : listEmpty}
+                ListEmptyComponent={listEmpty}
               />
             </GestureDetector>
           </SwipeableScrollGateProvider>

@@ -1,9 +1,9 @@
+/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   hasUnseenCompletion,
   resolveThreadListStatus,
-  shouldRecedeThreadListRow,
 } from "@t3tools/client-runtime/state/thread-status";
 import {
   CircleAlertIcon,
@@ -19,7 +19,43 @@ import {
 import { cn } from "~/lib/utils";
 import { useUiStateStore } from "../../uiStateStore";
 import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
-import { resolveSuperThreadRowStatus, type SuperThreadRowStatus } from "./superThread.logic";
+
+type SuperThreadRowStatus =
+  | "connecting"
+  | "reconnecting"
+  | "offline"
+  | "setting-up"
+  | "goal"
+  | "working"
+  | "waiting"
+  | "approval"
+  | "input"
+  | "request"
+  | "limited"
+  | "failed"
+  | "done"
+  | null;
+
+/**
+ * The sidebar row's status label, mirrored rather than shared so the fork leaves that upstream
+ * row alone. Wake tracking is left out: these rows have no snooze controls.
+ */
+function resolveSuperThreadRowStatus(
+  thread: EnvironmentThreadShell,
+  isUnread: boolean,
+): SuperThreadRowStatus {
+  const status = resolveThreadListStatus(thread);
+  switch (status) {
+    case "preparing":
+      return "setting-up";
+    case "working":
+      return thread.goal?.status === "active" ? "goal" : "working";
+    case "ready":
+      return isUnread ? "done" : null;
+    default:
+      return status;
+  }
+}
 
 // The sidebar row's status words, icons and colors, without its motion.
 const STATUS_PRESENTATION: Record<
@@ -45,51 +81,21 @@ const STATUS_PRESENTATION: Record<
   done: { label: "Done", icon: CircleCheckIcon, className: "text-success-foreground" },
 };
 
-/** What a super thread row shows, read the way the sidebar's own rows read it. */
-export function useSuperThreadRowState(thread: EnvironmentThreadShell, isActive: boolean) {
-  const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+/** A member's status, read the way the sidebar's own row reads it. */
+export function SuperThreadStatus(props: { readonly thread: EnvironmentThreadShell }) {
+  const key = scopedThreadKey(scopeThreadRef(props.thread.environmentId, props.thread.id));
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[key]);
   const isUnread = hasUnseenCompletion({
-    ...thread,
-    lastVisitedAt: resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt),
+    ...props.thread,
+    lastVisitedAt: resolveThreadLastVisitedAt(props.thread.lastVisitedAt, localLastVisitedAt),
   });
-  const sidebarStatus = resolveThreadListStatus(thread);
-  return {
-    status: resolveSuperThreadRowStatus(thread, isUnread),
-    recede: shouldRecedeThreadListRow({
-      status: sidebarStatus,
-      isUnread,
-      isWoke: false,
-      isActive,
-      isSelected: false,
-    }),
-    readFailure: sidebarStatus === "failed" && !isUnread,
-  };
-}
-
-export function SuperThreadStatusLabel(props: {
-  readonly status: SuperThreadRowStatus;
-  readonly className?: string;
-  /** The multiline member row uses the larger icon, like the sidebar's multiline rows. */
-  readonly iconSize?: "sm" | "md";
-}) {
-  if (props.status === null) return null;
-  const { label, icon: Icon, className } = STATUS_PRESENTATION[props.status];
+  const status = resolveSuperThreadRowStatus(props.thread, isUnread);
+  if (status === null) return null;
+  const { label, icon: Icon, className } = STATUS_PRESENTATION[status];
   return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1 text-xs font-medium",
-        className,
-        props.className,
-      )}
-    >
-      <Icon aria-hidden className={cn("shrink-0", props.iconSize === "md" ? "size-4" : "size-3")} />
+    <span className={cn("inline-flex shrink-0 items-center gap-1 text-xs font-medium", className)}>
+      <Icon aria-hidden className="size-3 shrink-0" />
       {label}
     </span>
   );
-}
-
-export function SuperThreadStatus(props: { readonly thread: EnvironmentThreadShell }) {
-  const { status } = useSuperThreadRowState(props.thread, false);
-  return <SuperThreadStatusLabel status={status} />;
 }
