@@ -1,14 +1,11 @@
-import {
-  CommandId,
-  type EnvironmentId,
-  type OrchestrationV2AppThread,
-  type OrchestratorMcpFailure,
-  type SuperThreadInternalCommand,
-  type SuperThreadLaunchKey,
-  type SuperThreadPendingLaunch,
-  type ThreadGroup,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2AppThread, ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import type { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import type {
+  SuperThreadInternalCommand,
+  SuperThreadLaunchKey,
+  SuperThreadPendingLaunch,
+} from "@t3tools/contracts/superThread";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -166,18 +163,16 @@ const make = Effect.gen(function* () {
     return joined.pipe(
       Effect.retry({ schedule: retry, while: linkUnreachable }),
       Effect.matchEffect({
+        // The pending launch ends last: until then a restart can still find the run to follow.
         onSuccess: (launched) =>
-          endPendingLaunch(threads.dispatch, superThread.id, launch).pipe(
-            Effect.andThen(
-              launched.runId === null
-                ? Effect.void
-                : recordFollowedRun(threads, superThread.id, {
-                    environmentId: launch.environmentId,
-                    threadId: launched.threadId,
-                    runId: launched.runId,
-                  }),
-            ),
-          ),
+          (launched.runId === null
+            ? Effect.void
+            : recordFollowedRun(threads, superThread.id, {
+                environmentId: launch.environmentId,
+                threadId: launched.threadId,
+                runId: launched.runId,
+              })
+          ).pipe(Effect.andThen(endPendingLaunch(threads.dispatch, superThread.id, launch))),
         onFailure: (error) =>
           Effect.logWarning("The linked environment refused a replayed launch.", {
             cause: error,
@@ -226,7 +221,8 @@ export const replayPendingLaunches = Effect.fn("SuperThread.replayPendingLaunche
         ),
         Effect.ignoreCause({ log: true }),
       ),
-    { discard: true },
+    // One super thread's unreachable link must not hold back another's replays.
+    { discard: true, concurrency: "unbounded" },
   );
 });
 

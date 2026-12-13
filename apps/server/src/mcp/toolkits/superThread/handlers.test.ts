@@ -2,22 +2,17 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  NodeId,
-  OrchestratorMcpFailure,
-  type OrchestrationV2ServerCommand,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadShell,
-  ProjectId,
-  type Project as ProjectRecord,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  RunId,
-  type SuperThreadMapUpdate,
-  type ThreadGroup,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, NodeId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ServerCommand,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadShell,
+  ThreadGroup,
+} from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import type { Project as ProjectRecord } from "@t3tools/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { SuperThreadMapUpdate } from "@t3tools/contracts/superThread";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -105,16 +100,23 @@ const toolHarness = (
   shells: ReadonlyArray<OrchestrationV2ThreadShell> = [],
 ) => {
   const steps: Array<Step> = [];
+  const groups = new Map<ThreadId, ThreadGroup | null>();
+  const shellOf = (threadId: ThreadId) =>
+    shells.find((shell) => shell.id === threadId) ??
+    (threadId === caller ? callerShell(caller) : null);
   const dependencies = Layer.mergeAll(
     Layer.succeed(McpInvocationContext.McpInvocationContext, scope),
     Layer.mock(ThreadManagement.ThreadManagementService)({
       getThreadShell: (threadId) =>
-        Effect.succeed(
-          shells.find((shell) => shell.id === threadId) ??
-            (threadId === caller ? callerShell(caller) : null),
-        ),
+        Effect.sync(() => {
+          const shell = shellOf(threadId);
+          return shell === null || !groups.has(threadId)
+            ? shell
+            : { ...shell, group: groups.get(threadId) };
+        }),
       dispatch: (command) =>
         Effect.sync(() => {
+          if (command.type === "thread.group.set") groups.set(command.threadId, command.group);
           steps.push({ kind: "dispatch", command });
           return { sequence: 1, storedEvents: [] } as never;
         }),
@@ -272,6 +274,14 @@ it.effect(
         {
           kind: "dispatch",
           command: expect.objectContaining({
+            type: "thread.group.set",
+            threadId: superThreadId,
+            group: expect.objectContaining({ id: superGroup.id }),
+          }),
+        },
+        {
+          kind: "dispatch",
+          command: expect.objectContaining({
             type: "super_thread.launch.pending",
             threadId: superThreadId,
             launch: {
@@ -291,12 +301,32 @@ it.effect(
         },
       ]);
 
+      // With Thread groups on here, the super thread rejoins its group before the launch is
+      // grouped beside it, so that grouping neither makes it another group nor undoes it.
+      const grouped = toolHarness(superThreadId, "answers", {
+        ...scopeOf(superThreadId),
+        threadGroups: true,
+      });
+      yield* grouped.launch({ environmentId: box, clientRequestId: "child-1" });
+      const coordinatorGroups = grouped.steps.flatMap((step) =>
+        step.kind === "dispatch" &&
+        step.command.type === "thread.group.set" &&
+        step.command.threadId === superThreadId
+          ? [step.command.group?.id ?? null]
+          : [],
+      );
+      expect(coordinatorGroups[0]).toBe(superGroup.id);
+      expect(new Set(coordinatorGroups)).toEqual(new Set([superGroup.id]));
+      expect(grouped.steps.flatMap((step) => (step.kind === "join" ? [step.groupId] : []))).toEqual(
+        [superGroup.id, superGroup.id],
+      );
+
       // A join the link drops keeps the launch pending, for a replay to finish.
       const dropped = toolHarness(superThreadId, "drops-join");
       yield* dropped.launch({ environmentId: box, clientRequestId: "child-1" });
       expect(
         dropped.steps.map((step) => (step.kind === "dispatch" ? step.command.type : step.kind)),
-      ).toEqual(["super_thread.launch.pending", "forward", "join"]);
+      ).toEqual(["thread.group.set", "super_thread.launch.pending", "forward", "join"]);
     }),
 );
 
@@ -309,7 +339,7 @@ it.effect(
       // The thread may exist there anyway; the agent's retry or a restart's replay settles it.
       expect(
         failing.steps.map((step) => (step.kind === "dispatch" ? step.command.type : step.kind)),
-      ).toEqual(["super_thread.launch.pending", "forward"]);
+      ).toEqual(["thread.group.set", "super_thread.launch.pending", "forward"]);
 
       // Without a key, the linked environment would make a new thread on every replay.
       const keyless = toolHarness(superThreadId);
@@ -377,6 +407,26 @@ it.effect(
       expect(keyless.steps).toEqual([
         expect.objectContaining({ kind: "forward" }),
         { kind: "join", environmentId: box, threadId: remoteThreadId, groupId: superGroup.id },
+      ]);
+
+      // A member's launch puts a super thread a person moved out back in its group too.
+      const movedOut = [callerShell(superThreadId), ...shells.slice(1)];
+      const rejoining = toolHarness(memberId, "answers", scopeOf(memberId), movedOut);
+      yield* rejoining.launch({});
+      expect(rejoining.steps).toEqual([
+        {
+          kind: "dispatch",
+          command: expect.objectContaining({
+            type: "thread.group.set",
+            threadId: superThreadId,
+            group: expect.objectContaining({ id: superGroup.id }),
+          }),
+        },
+        {
+          kind: "launch",
+          threadId: expect.any(String),
+          group: expect.objectContaining({ id: superGroup.id }),
+        },
       ]);
     }),
 );
@@ -458,6 +508,9 @@ const serviceHarness = () => {
       Layer.mergeAll(
         NodeServices.layer,
         NodeCrypto.layer,
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3-super-thread-service-" }).pipe(
+          Layer.provide(NodeServices.layer),
+        ),
         Layer.mock(ThreadManagement.ThreadManagementService)({
           hasReceipt: () => Effect.succeed(false),
           assertProviderInstanceEnabled: () => Effect.void,

@@ -11,14 +11,15 @@ import type { AnyRouter } from "@tanstack/react-router";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { ClientSettings } from "@t3tools/contracts/settings";
+import { superThreadGroupId } from "@t3tools/contracts/superThread";
 import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
   isSuperThreadCoordinator,
   isSuperThreadMember,
+  memberSuperThread,
   superThreadMembersHoldCompletion,
 } from "@t3tools/shared/superThreadAwareness";
-import { superThreadGroupId } from "@t3tools/contracts";
-import type { ClientSettings } from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
@@ -389,7 +390,9 @@ export function startThreadNotifications(
       groupId !== undefined &&
       superThreadMembersHoldCompletion(
         [...watched.values()].flatMap((entry) =>
-          (entry.shellsByGroup().get(groupId) ?? []).filter((shell) => shell.id !== thread.id),
+          (entry.shellsByGroup().get(groupId) ?? []).filter(
+            (shell) => memberSuperThread(shell) === thread.id,
+          ),
         ),
       )
     );

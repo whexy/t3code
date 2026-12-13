@@ -34,7 +34,11 @@ import {
   PreviewAutomationUnavailableError,
 } from "@t3tools/contracts/previewAutomation";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { PullRequestOperationError, PullRequestState } from "@t3tools/contracts/pullRequest";
+import {
+  PullRequestChecksState,
+  PullRequestOperationError,
+  PullRequestState,
+} from "@t3tools/contracts/pullRequest";
 import { AgentFeedbackMode, DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -1461,7 +1465,7 @@ export const buildMessages = (sample: Sample) => {
   const scheduled = testCase.setup.precedingScheduledResponse;
   const inlineContext = [
     superThreadRoleContext({
-      ...(testCase.setup.superThread ? { superThread: {} } : {}),
+      ...(testCase.setup.superThread ? { superThread: { members: [] } } : {}),
       lineage: {
         parentThreadId: null,
         relationshipToParent: null,
@@ -2143,7 +2147,7 @@ const providerSubagentParent = (sample: Sample, threadId: string): string | unde
   return visit([mocks, priorTurns?.flatMap((turn) => turn.toolCalls ?? [])]);
 };
 
-const isChecksState = Schema.is(Contracts.PullRequestChecksState);
+const isChecksState = Schema.is(PullRequestChecksState);
 
 /** A watch mock names only the checks it started on; T3's own wording follows from them. */
 const watchStartFields = (checksState: unknown) =>

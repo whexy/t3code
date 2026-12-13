@@ -96,12 +96,14 @@ files only through short seams, so the nightly rebase rarely conflicts.
 
 Super threads from before groups stored a member list. Once Thread groups is on for
 a machine (at startup, and whenever the setting turns on), the server moves each
-such super thread and its recorded members here into its group through commands
-keyed by super thread and member, then drops the list
-(`super_thread.members.migrated`). A member someone put in another group stays
-there; members on other machines are left as they are. The shell still carries
-`superThread.members: []`, because clients from before groups fail to decode a
-shell without it.
+such super thread's recorded members here into its group, then the super thread
+itself, and empties the list (`super_thread.members.migrated`) only once every move
+landed; otherwise the next run tries again. The super thread moves last because the
+group it leaves, which launches after the move to thread groups formed, names the
+threads still to move. A member someone put in another group stays there; members
+on other machines are left as they are. `superThread.members` stays on the wire,
+always empty, because clients from before groups fail to decode a super thread
+without it.
 
 ## Verification
 

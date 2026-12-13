@@ -1,18 +1,19 @@
 import { makeForegroundWorkTracker } from "../orchestration-v2/foregroundWork.ts";
 import type { AgentAwarenessThread } from "../orchestration-v2/ProjectionStore.ts";
-import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   isListedThreadLineage,
   type OrchestrationV2DomainEvent,
 } from "@t3tools/contracts/orchestrationV2";
 import type { Project } from "@t3tools/contracts/project";
 import {
-  RelayApi,
-  RelayAgentActivityPublishRateLimitedError,
-  RelayAuthInvalidError,
   type RelayAgentActivityPublishProofPayload,
+  RelayAgentActivityPublishRateLimitedError,
   type RelayAgentActivityState,
+  RelayApi,
+  RelayAuthInvalidError,
 } from "@t3tools/contracts/relay";
+import { superThreadGroupId } from "@t3tools/contracts/superThread";
 import {
   type SubagentRequestAwareness,
   projectThreadAwarenessV2,
@@ -24,7 +25,6 @@ import {
   isSuperThreadMember,
   superThreadMembersHoldCompletion,
 } from "@t3tools/shared/superThreadAwareness";
-import { superThreadGroupId } from "@t3tools/contracts";
 import { memberSuperThread } from "../superThread/superThreadGroup.ts";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import { withRelayClientTracing } from "@t3tools/shared/relayTracing";
@@ -979,7 +979,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
         groupId,
       });
       return superThreadMembersHoldCompletion(
-        members.filter((member) => member.id !== thread.id),
+        members.filter((member) => memberSuperThread(member) === thread.id),
         (record.superThread?.following?.length ?? 0) > 0,
       );
     },
