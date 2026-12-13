@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import {
@@ -9,19 +10,30 @@ import {
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 
-/** A thread the super thread launched, possibly in a linked environment. */
+/** A thread in a super thread's group, possibly in a linked environment. */
 export const SuperThreadMember = Schema.Struct({
   environmentId: EnvironmentId,
   threadId: ThreadId,
 });
 export type SuperThreadMember = typeof SuperThreadMember.Type;
 
+const SUPER_THREAD_GROUP_PREFIX = "super-";
+
 /**
- * On a thread a super thread launched, possibly from a linked environment: that super thread.
- * The super thread is woken for each of the member's outcomes, so the member never alerts the
- * user itself.
+ * A super thread's group id names the super thread, so any machine or client can tell a member
+ * from its own row. Undefined for an id a group id cannot hold, which no super thread may have.
  */
-export const SuperThreadMemberOf = SuperThreadMember;
+export const superThreadGroupId = (superThreadId: string): string | undefined =>
+  /^[a-zA-Z0-9_-]{1,58}$/.test(superThreadId)
+    ? `${SUPER_THREAD_GROUP_PREFIX}${superThreadId}`
+    : undefined;
+
+/** The super thread whose group this is, or undefined for any other group. */
+export const superThreadIdOfGroup = (groupId: string | undefined): ThreadId | undefined =>
+  groupId?.startsWith(SUPER_THREAD_GROUP_PREFIX) === true &&
+  groupId.length > SUPER_THREAD_GROUP_PREFIX.length
+    ? ThreadId.make(groupId.slice(SUPER_THREAD_GROUP_PREFIX.length))
+    : undefined;
 
 /** One run of a member. */
 export const SuperThreadMemberRun = Schema.Struct({
@@ -169,12 +181,13 @@ export const SuperThreadAlarm = Schema.Struct({
 });
 export type SuperThreadAlarm = typeof SuperThreadAlarm.Type;
 
-/**
- * Present only on a super thread, fixed at creation. `members` is append-only and holds only
- * threads this thread launched itself, which is what keeps every thread in at most one group.
- */
+/** Present only on a super thread, fixed at creation. Its members are its group's threads. */
 export const SuperThreadState = Schema.Struct({
-  members: Schema.Array(SuperThreadMember),
+  /**
+   * Members recorded before super threads used thread groups, which only their migration reads;
+   * empty once migrated. Clients from before then require the key.
+   */
+  members: Schema.Array(SuperThreadMember).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   /** Absent until the agent draws one. */
   map: Schema.optionalKey(SuperThreadMap),
   /** Absent while no forwarded launch awaits its answer. */
@@ -194,23 +207,19 @@ export type SuperThreadState = typeof SuperThreadState.Type;
  * shows; the map rides on thread detail.
  */
 export const SuperThreadShellState = Schema.Struct({
+  /** Always empty: clients from before super threads used thread groups require the key. */
   members: SuperThreadState.fields.members,
   alarm: SuperThreadState.fields.alarm,
 });
 export type SuperThreadShellState = typeof SuperThreadShellState.Type;
 
-/**
- * Server-only commands. Each refuses a thread that is not a super thread, and recording a member
- * already on the list changes nothing.
- */
+/** Server-only commands. Each refuses a thread that is not a super thread. */
 export const SuperThreadInternalCommand = Schema.Union([
+  /** Empties the members recorded before super threads used thread groups, once they joined it. */
   Schema.Struct({
-    type: Schema.Literal("super_thread.member.record"),
+    type: Schema.Literal("super_thread.members.migrated"),
     commandId: CommandId,
     threadId: ThreadId,
-    member: SuperThreadMember,
-    /** The pending launch this record answers, which it ends. */
-    launch: Schema.optional(SuperThreadLaunchKey),
   }),
   Schema.Struct({
     type: Schema.Literal("super_thread.launch.pending"),

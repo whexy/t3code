@@ -25,6 +25,8 @@ import {
   isSuperThreadMember,
   superThreadMembersHoldCompletion,
 } from "@t3tools/shared/superThreadAwareness";
+import { superThreadGroupId } from "@t3tools/contracts";
+import { memberSuperThread } from "../superThread/superThreadGroup.ts";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import { withRelayClientTracing } from "@t3tools/shared/relayTracing";
 import { normalizeRelayIssuer, RELAY_ACTIVITY_PUBLISH_TYP } from "@t3tools/shared/relayJwt";
@@ -680,10 +682,8 @@ export const make = Effect.gen(function* () {
     // Read only this thread; full shell reads would make each activity event scale with all threads.
     const threadShell = yield* readAwarenessThread(threadId);
     yield* trackSubagentRequest(threadId, threadShell);
-    const superThreadHere = threadShell?.superThreadMemberOf;
-    if (superThreadHere?.environmentId === environmentId) {
-      yield* enqueueTopLevelPublish(superThreadHere.threadId);
-    }
+    const superThreadHere = threadShell === null ? undefined : memberSuperThread(threadShell);
+    if (superThreadHere !== undefined) yield* enqueueTopLevelPublish(superThreadHere);
     if (
       threadShell !== null &&
       (!isListedThreadLineage(threadShell.lineage) || isSuperThreadMember(threadShell)) &&
@@ -700,7 +700,7 @@ export const make = Effect.gen(function* () {
       ? yield* projects.getById(thread.value.projectId)
       : Option.none<Project>();
     const superThreadMembersHold = Option.isSome(thread)
-      ? yield* readSuperThreadMembersHold(thread.value, environmentId)
+      ? yield* readSuperThreadMembersHold(thread.value)
       : false;
     const snapshot = resolveAgentAwarenessRelayPublishSnapshot({
       environmentId,
@@ -870,15 +870,16 @@ export const make = Effect.gen(function* () {
 
   // Untraced like the subagent helpers below; a failed read releases the hold, so it still alerts.
   const readSuperThreadMembersHold = Effect.fnUntraced(
-    function* (thread: AgentAwarenessThread, hereId: EnvironmentId) {
-      if (thread.superThread === undefined) return false;
+    function* (thread: AgentAwarenessThread) {
+      const groupId = thread.superThread === undefined ? undefined : superThreadGroupId(thread.id);
+      if (groupId === undefined) return false;
       const { thread: record } = yield* threads.getThreadRecords(thread.id, []);
-      const local = yield* Effect.forEach(
-        thread.superThread.members.filter((member) => member.environmentId === hereId),
-        (member) => readAwarenessThread(member.threadId),
-      );
+      const { threads: members } = yield* threads.getShellSnapshot({
+        location: "active",
+        groupId,
+      });
       return superThreadMembersHoldCompletion(
-        local.filter((member) => member !== null),
+        members.filter((member) => memberSuperThread(member) === thread.id),
         (record.superThread?.following?.length ?? 0) > 0,
       );
     },

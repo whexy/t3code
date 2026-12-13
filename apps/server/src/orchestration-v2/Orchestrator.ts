@@ -729,7 +729,7 @@ export function threadHasUnfinishedWork(records: {
 
 function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
   switch (command.type) {
-    case "super_thread.member.record":
+    case "super_thread.members.migrated":
     case "super_thread.launch.pending":
     case "super_thread.launch.end":
     case "super_thread.member.follow":
@@ -4473,6 +4473,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
 
+    const superThreadRefusal = yield* SuperThreadState.superThreadCreateRefusal(
+      command,
+      serverSettings.getSettings.pipe(Effect.map((settings) => settings.threadGroupsEnabled)),
+    ).pipe(Effect.orDie);
+    if (superThreadRefusal !== undefined) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: superThreadRefusal,
+      });
+    }
+
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
     // Clients hide groups while the setting is off. A thread one still asks to group starts ungrouped.
@@ -4505,9 +4517,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         : { delegatedFrom: command.delegatedFrom }),
       ...(command.workflowRun === undefined ? {} : { workflowRun: command.workflowRun }),
       ...(command.superThread === true ? { superThread: { members: [] } } : {}),
-      ...(command.superThreadMemberOf === undefined
-        ? {}
-        : { superThreadMemberOf: command.superThreadMemberOf }),
       lineage: {
         parentThreadId: null,
         relationshipToParent: null,
@@ -17874,7 +17883,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         if (plan.dispatch !== undefined) yield* dispatchMessage(plan.dispatch, events, effects);
         break;
       }
-      case "super_thread.member.record":
+      case "super_thread.members.migrated":
       case "super_thread.launch.pending":
       case "super_thread.launch.end":
       case "super_thread.member.follow":
@@ -17892,7 +17901,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             cause: next.refused,
           });
         }
-        // A member already listed still writes the thread, since a command must commit an event.
         yield* emit(events, command)(SuperThreadState.superThreadUpdatedEvent(next, now));
         break;
       }

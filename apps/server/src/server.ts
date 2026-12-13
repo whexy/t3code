@@ -112,6 +112,7 @@ import * as TerminalManager from "./terminal/Manager.ts";
 import * as McpHttpServer from "./mcp/McpHttpServer.ts";
 import * as PeerForwarding from "./peer/PeerForwarding.ts";
 import * as SuperThreadLaunches from "./superThread/superThreadLaunches.ts";
+import * as SuperThreadMigration from "./superThread/superThreadMigration.ts";
 import * as RexSessions from "./rex/RexSessions.ts";
 import * as RemoteDelegation from "./peer/RemoteDelegation.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
@@ -1003,6 +1004,7 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),
     Layer.provide(ProjectionStoreV2.layer),
+    Layer.provide(SuperThreadLaunches.layer),
   ),
   // Follows delegated tasks running in linked environments, including after a restart.
   Layer.effectDiscard(
@@ -1014,6 +1016,7 @@ const layerMakeRoutes = Layer.mergeAll(
   ),
   SuperThreadLaunches.layerReplay,
   SuperThreadMemberWatch.layerStarted,
+  SuperThreadMigration.layer,
 ).pipe(
   Layer.provide(
     PullRequestReviewGuideService.layer.pipe(Layer.provide(PullRequestReviewGuides.layer)),

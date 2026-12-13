@@ -1,17 +1,39 @@
-import type { OrchestrationV2ThreadShell } from "@t3tools/contracts";
+import {
+  isListedThreadLineage,
+  type OrchestrationV2ThreadShell,
+  superThreadIdOfGroup,
+  type ThreadId,
+} from "@t3tools/contracts";
 
 import {
   backgroundWorkHoldsCompletion,
   monitorHoldsWakeCompletion,
 } from "./orchestrationV2PendingBackgroundWork.ts";
 
+/** A subagent can carry a copy of its parent's state, so only a listed thread is a super thread. */
+export const isSuperThreadCoordinator = (
+  thread: Pick<OrchestrationV2ThreadShell, "superThread" | "lineage">,
+): boolean => thread.superThread !== undefined && isListedThreadLineage(thread.lineage);
+
+/**
+ * The super thread whose group `thread` is in, unless it is that super thread itself. A subagent
+ * copies its parent's group, so only a listed thread is a member.
+ */
+export const memberSuperThread = (
+  thread: Pick<OrchestrationV2ThreadShell, "id" | "group" | "lineage">,
+): ThreadId | undefined => {
+  if (!isListedThreadLineage(thread.lineage)) return undefined;
+  const superThreadId = superThreadIdOfGroup(thread.group?.id);
+  return superThreadId === thread.id ? undefined : superThreadId;
+};
+
 /**
  * A member reports to its super thread, which is woken for each of its outcomes, so a member
  * never alerts the user itself: the user did not brief it and has nothing to check on it.
  */
 export const isSuperThreadMember = (
-  thread: Pick<OrchestrationV2ThreadShell, "superThreadMemberOf">,
-): boolean => thread.superThreadMemberOf != null;
+  thread: Pick<OrchestrationV2ThreadShell, "id" | "group" | "lineage">,
+): boolean => memberSuperThread(thread) !== undefined;
 
 export type SuperThreadMemberActivity = Pick<
   OrchestrationV2ThreadShell,

@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- the real orchestrator runs in memory; only the peer link and environment identity, which reach outside the process, are stubbed */
 import { assert, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
@@ -58,7 +59,7 @@ const layerTest = Layer.mergeAll(
   ProviderReplayHarness.layerWithRegistry(
     { name: "super-thread-member-watch" },
     ProviderAdapterRegistry.layerFromAdapters([adapter]),
-    { databaseLayer: layerDatabase, runEffectWorker: false },
+    { databaseLayer: layerDatabase, runEffectWorker: false, threadGroupsEnabled: true },
   ),
 );
 const layerWatch = SuperThreadMemberWatch.layer.pipe(
@@ -86,7 +87,8 @@ const setup = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const watch = yield* SuperThreadMemberWatch.SuperThreadMemberWatch;
   const eventSink = yield* EventSink.EventSinkV2;
-  const create = (threadId: ThreadId, superThread = false) =>
+  /** Creates a thread; `memberOf` launches it into that super thread's group. */
+  const create = (threadId: ThreadId, superThread = false, memberOf?: ThreadId) =>
     orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make(`create:${threadId}`),
@@ -100,7 +102,10 @@ const setup = Effect.gen(function* () {
       worktreePath: null,
       createdBy: "user",
       creationSource: "web",
-      ...(superThread ? { superThread: true } : {}),
+      ...(superThread
+        ? { superThread: true, group: { id: `super-${threadId}`, name: threadId } }
+        : {}),
+      ...(memberOf === undefined ? {} : { group: { id: `super-${memberOf}`, name: memberOf } }),
     });
   const send = (threadId: ThreadId, key: string) =>
     orchestrator.dispatch({
@@ -117,15 +122,6 @@ const setup = Effect.gen(function* () {
   /** Runs every event a command committed through the watch, as its event stream would. */
   const observe = (result: Effect.Success<ReturnType<typeof orchestrator.dispatch>>) =>
     Effect.forEach(result.storedEvents, ({ event }) => watch.handle(event), { discard: true });
-  const record = (superThreadId: ThreadId, environmentId: EnvironmentId, threadId: ThreadId) =>
-    orchestrator
-      .dispatch({
-        type: "super_thread.member.record",
-        commandId: CommandId.make(`record:${threadId}`),
-        threadId: superThreadId,
-        member: { environmentId, threadId },
-      })
-      .pipe(Effect.flatMap(observe));
   /** Commits a run update and hands it to the watch. */
   const finish = Effect.fn("test.finish")(function* (
     run: OrchestrationV2Run,
@@ -192,7 +188,6 @@ const setup = Effect.gen(function* () {
     create,
     send,
     observe,
-    record,
     finish,
     ask,
     runOf,
@@ -205,24 +200,22 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const t = yield* setup;
-      const superThreadId = ThreadId.make("thread:super");
-      const lead = ThreadId.make("thread:lead");
-      const second = ThreadId.make("thread:second");
-      const outsider = ThreadId.make("thread:not-a-member");
+      const superThreadId = ThreadId.make("thread-super");
+      const lead = ThreadId.make("thread-lead");
+      const second = ThreadId.make("thread-second");
+      const outsider = ThreadId.make("thread-not-a-member");
       yield* t.create(superThreadId, true);
       yield* t.send(superThreadId, "super:goal");
       const ownRun = yield* t.runOf(superThreadId);
       for (const threadId of [lead, second, outsider]) {
-        yield* t.create(threadId);
+        yield* t.create(threadId, false, threadId === outsider ? undefined : superThreadId);
         yield* t.send(threadId, `${threadId}:task`);
       }
-      yield* t.record(superThreadId, here, lead);
-      yield* t.record(superThreadId, here, second);
 
       // Busy with its own run, it queues the wake; the same outcome again adds nothing.
       const completed = yield* t.finish(yield* t.runOf(lead), "completed");
       yield* t.watch.handle(completed);
-      // Neither a thread it did not launch nor a tool call T3 answers itself wakes it.
+      // Neither a thread outside its group nor a tool call T3 answers itself wakes it.
       yield* t.finish(yield* t.runOf(outsider), "completed");
       const secondRun = yield* t.runOf(second);
       yield* t.ask(secondRun, "dynamic_tool_call");
@@ -255,11 +248,10 @@ it.effect(
 it.effect("a settled super thread is not woken and stays settled", () =>
   Effect.gen(function* () {
     const t = yield* setup;
-    const superThreadId = ThreadId.make("thread:settled-super");
-    const member = ThreadId.make("thread:settled-member");
+    const superThreadId = ThreadId.make("thread-settled-super");
+    const member = ThreadId.make("thread-settled-member");
     yield* t.create(superThreadId, true);
-    yield* t.create(member);
-    yield* t.record(superThreadId, here, member);
+    yield* t.create(member, false, superThreadId);
     yield* t.orchestrator.dispatch({
       type: "thread.settle",
       commandId: CommandId.make("settle:super"),
@@ -278,11 +270,10 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const t = yield* setup;
-      const superThreadId = ThreadId.make("thread:remote-super");
-      const remote = ThreadId.make("thread:remote-member");
+      const superThreadId = ThreadId.make("thread-remote-super");
+      const remote = ThreadId.make("thread-remote-member");
       const remoteRunId = RunId.make("run:remote-member");
       yield* t.create(superThreadId, true);
-      yield* t.record(superThreadId, box, remote);
       const watch = yield* SuperThreadMemberWatch.SuperThreadMemberWatch;
       const { sequence } = yield* t.orchestrator
         .dispatch({
@@ -342,7 +333,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const t = yield* setup;
-      const superThreadId = ThreadId.make("thread:alarm-super");
+      const superThreadId = ThreadId.make("thread-alarm-super");
       yield* t.create(superThreadId, true);
       const setAlarm = (key: string, everyMinutes: number | null) =>
         t.orchestrator

@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { NetworkIcon } from "lucide-react";
 
@@ -10,6 +11,7 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { toggleSuperThreadPanel } from "./superThreadPanelActions";
+import { isSuperThreadCoordinator } from "@t3tools/shared/superThreadAwareness";
 
 /** A super thread's header label, which shows and hides its goal and task map. */
 export function SuperThreadBreadcrumb(props: { readonly threadRef: ScopedThreadRef }) {
@@ -17,7 +19,7 @@ export function SuperThreadBreadcrumb(props: { readonly threadRef: ScopedThreadR
   const showing = useRightPanelStore(
     (state) => selectActiveRightPanel(state.byThreadKey, props.threadRef) === "super-thread",
   );
-  if (shell?.source.superThread === undefined) return null;
+  if (shell == null || !isSuperThreadCoordinator(shell.source)) return null;
   return (
     <>
       <WorkspaceBreadcrumbItem className="shrink-0">

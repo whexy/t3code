@@ -15,7 +15,6 @@ import {
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import * as shelfHooks from "../state/olderSettledShelf";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   DEFAULT_CLIENT_SETTINGS,
   EnvironmentId,
@@ -1364,88 +1363,5 @@ describe("sidebar thread group collapse", () => {
     await userEvent.click(heading("snoozed"));
     await expect.element(heading("snoozed")).toHaveAttribute("aria-expanded", "true");
     expect(heading("active").getAttribute("aria-expanded")).toBe("true");
-  });
-});
-
-describe("sidebar super thread section", () => {
-  it("lists a super thread's members under it, nowhere else, in keyboard order", async () => {
-    // Drafts another test file persisted would otherwise lead the rows Home and End visit.
-    const resetDrafts = () =>
-      useComposerDraftStore.setState(useComposerDraftStore.getInitialState(), true);
-    resetDrafts();
-    using _drafts = { [Symbol.dispose]: resetDrafts };
-    const activeProject = project("active");
-    const environmentId = activeProject.environmentId;
-    const member = threadShell(activeProject.id, 1);
-    const loose = threadShell(activeProject.id, 2);
-    const header = presentThreadShell(environmentId, {
-      ...threadShell(activeProject.id, 0).source,
-      title: "Release",
-      superThread: { members: [{ environmentId, threadId: member.id }] },
-    });
-    vi.mocked(useProjects).mockReturnValue([activeProject]);
-    vi.mocked(useQuietThreadShells).mockReturnValue([header, member, loose]);
-    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
-    vi.mocked(useHandleNewThread).mockReturnValue({
-      activeDraftThread: null,
-      activeThread: null,
-      defaultProjectRef: { environmentId, projectId: activeProject.id },
-      defaultProjectFallbackReady: true,
-      handleNewThread: vi.fn().mockResolvedValue(null),
-      routeDraftId: null,
-      routeThreadRef: null,
-    });
-    vi.mocked(useServerConfigs).mockReturnValue(
-      new Map([[environmentId, {} as unknown as EnvironmentServerConfig]]),
-    );
-    await using screen = await render(
-      <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
-      </SidebarProvider>,
-    );
-
-    const section = screen.getByTestId("super-thread-section");
-    await expect
-      .element(section.getByRole("link", { name: /Release/ }))
-      .toHaveAttribute("href", `/${environmentId}/${header.id}`);
-    await expect
-      .element(section.getByRole("link", { name: /Thread 1/ }))
-      .toHaveAttribute("href", `/${environmentId}/${member.id}`);
-    expect(screen.getByText("Thread 1").elements()).toHaveLength(1);
-    await expect.element(screen.getByText("Thread 2").first()).toBeInTheDocument();
-
-    const headerKey = `${environmentId}:${header.id}`;
-    await expect
-      .element(section.getByRole("button", { name: "Settle Release and its threads" }))
-      .toHaveAttribute("data-sidebar-action-for", headerKey);
-    const row = (key: string) =>
-      screen.container.querySelector<HTMLElement>(`[data-sidebar-row="${key}"]`);
-    const headerRow = row(headerKey)!;
-    const memberRow = row(`${environmentId}:${member.id}`)!;
-    expect(memberRow.dataset.sidebarParent).toBe(headerKey);
-    const focused = async (key: string, expected: HTMLElement | null) => {
-      await userEvent.keyboard(`{${key}}`);
-      expect(document.activeElement, key).toBe(expected);
-    };
-    await act(() => headerRow.focus());
-    await focused("ArrowDown", memberRow);
-    await focused("ArrowDown", row(`${environmentId}:${loose.id}`));
-    await focused("Home", headerRow);
-    await focused("ArrowRight", memberRow);
-    await focused("ArrowLeft", headerRow);
-    await focused(
-      "End",
-      [...screen.container.querySelectorAll<HTMLElement>("[data-sidebar-row]")].at(-1)!,
-    );
-
-    await userEvent.click(section.getByRole("button", { name: "Fold Release" }));
-    await expect.element(section.getByRole("link", { name: /Thread 1/ })).not.toBeInTheDocument();
-    await expect.element(section.getByText("1 hidden")).toBeInTheDocument();
-    // The header's title tooltip covers the chevron in this narrow viewport.
-    await act(() =>
-      (section.getByRole("button", { name: "Unfold Release" }).element() as HTMLElement).focus(),
-    );
-    await userEvent.keyboard("{Enter}");
-    await expect.element(section.getByRole("link", { name: /Thread 1/ })).toBeInTheDocument();
   });
 });

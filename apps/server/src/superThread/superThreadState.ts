@@ -10,10 +10,13 @@ import {
   type SuperThreadMapEdgeRef,
   type SuperThreadMapUpdate,
   type SuperThreadMember,
+  superThreadGroupId,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+
+import { isCoordinator } from "./superThreadGroup.ts";
 
 /** Followed runs beyond this drop the oldest, so an unreachable environment cannot grow the list. */
 const SUPER_THREAD_MAX_FOLLOWING = 50;
@@ -34,22 +37,10 @@ export function applySuperThreadCommand(
   if (state === undefined) return { refused: `Thread ${thread.id} is not a super thread.` };
   if (thread.deletedAt !== null) return { refused: `Thread ${thread.id} is deleted.` };
   switch (command.type) {
-    case "super_thread.member.record": {
-      const { environmentId, threadId } = command.member;
-      const listed = state.members.some((member) =>
-        isSameMember(member, { environmentId, threadId }),
-      );
-      const recorded = listed ? state : { ...state, members: [...state.members, command.member] };
-      return {
-        ...thread,
-        superThread: command.launch ? withoutLaunch(recorded, command.launch) : recorded,
-      };
-    }
+    case "super_thread.members.migrated":
+      return { ...thread, superThread: { ...state, members: [] } };
     case "super_thread.member.follow": {
       const { run } = command;
-      if (!state.members.some((member) => isSameMember(member, run))) {
-        return { refused: `Thread ${run.threadId} is not a member of ${thread.id}.` };
-      }
       const following = state.following ?? [];
       if (following.some((entry) => isSameMember(entry, run) && entry.runId === run.runId)) {
         return thread;
@@ -76,12 +67,7 @@ export function applySuperThreadCommand(
     case "super_thread.launch.end":
       return { ...thread, superThread: withoutLaunch(state, command.launch) };
     case "super_thread.map.update": {
-      const map = applySuperThreadMapUpdate(
-        state.map,
-        state.members,
-        command.update,
-        DateTime.formatIso(now),
-      );
+      const map = applySuperThreadMapUpdate(state.map, command.update, DateTime.formatIso(now));
       return "refused" in map ? map : { ...thread, superThread: { ...state, map } };
     }
     case "super_thread.alarm.set": {
@@ -114,13 +100,10 @@ const withoutLaunch = (
 };
 
 const edgeKey = (edge: SuperThreadMapEdgeRef) => JSON.stringify([edge.from, edge.to]);
-const memberKey = (member: SuperThreadMember) =>
-  JSON.stringify([member.environmentId, member.threadId]);
 
 /** Applies one agent patch: upserts keep their node's place, and removing a node removes its edges. */
 export function applySuperThreadMapUpdate(
   current: SuperThreadMap | undefined,
-  members: ReadonlyArray<SuperThreadMember>,
   update: SuperThreadMapUpdate,
   at: string,
 ): SuperThreadMap | { readonly refused: string } {
@@ -140,15 +123,6 @@ export function applySuperThreadMapUpdate(
   }
   if (nodes.size > SUPER_THREAD_MAP_MAX_NODES) {
     return { refused: `A map holds at most ${SUPER_THREAD_MAP_MAX_NODES} nodes.` };
-  }
-  const memberKeys = new Set(members.map(memberKey));
-  for (const node of nodes.values()) {
-    const stranger = node.threads?.find((thread) => !memberKeys.has(memberKey(thread)));
-    if (stranger !== undefined) {
-      return {
-        refused: `Node "${node.id}" links thread ${stranger.threadId}, which this super thread did not launch.`,
-      };
-    }
   }
 
   const edges = new Map((base?.edges ?? []).map((edge) => [edgeKey(edge), edge]));
@@ -208,21 +182,28 @@ export const superThreadUpdatedEvent = (
   payload: thread,
 });
 
-/** The shell streams on every thread change, so it leaves the map to thread detail. */
+/**
+ * The shell streams on every thread change, so it leaves the map to thread detail. `members` stays
+ * empty for clients from before super threads used thread groups, which require it.
+ */
 export const superThreadShellFields = (
   thread: OrchestrationV2AppThread,
-): Pick<OrchestrationV2ThreadShell, "superThread" | "superThreadMemberOf"> => ({
-  ...(thread.superThread === undefined
+): Pick<OrchestrationV2ThreadShell, "superThread"> =>
+  thread.superThread === undefined
     ? {}
     : {
         superThread: {
-          members: thread.superThread.members,
+          members: [],
           ...(thread.superThread.alarm === undefined ? {} : { alarm: thread.superThread.alarm }),
         },
-      }),
-  ...(thread.superThreadMemberOf === undefined
-    ? {}
-    : { superThreadMemberOf: thread.superThreadMemberOf }),
+      };
+
+/** What the notification relay reads to tell a super thread and its members apart. */
+export const superThreadAwarenessFields = (
+  thread: OrchestrationV2AppThread,
+): Pick<OrchestrationV2ThreadShell, "superThread" | "group"> => ({
+  ...superThreadShellFields(thread),
+  ...(thread.group == null ? {} : { group: thread.group }),
 });
 
 /** Whether a thread's MCP session should see the super thread tools; a failed read hides them. */
@@ -233,6 +214,23 @@ export const isSuperThread = <E, R>(
   threadId: ThreadId,
 ) =>
   projectionStore.getThread(threadId).pipe(
-    Effect.map((thread) => thread.superThread !== undefined),
+    Effect.map(isCoordinator),
     Effect.orElseSucceed(() => false),
   );
+
+/**
+ * Why `thread.create` refuses a super thread: its members are its thread group, so it needs
+ * Thread groups on this machine and an id a group id can name.
+ */
+export const superThreadCreateRefusal = Effect.fnUntraced(function* <E, R>(
+  command: { readonly threadId: ThreadId; readonly superThread?: true | undefined },
+  readThreadGroupsEnabled: Effect.Effect<boolean, E, R>,
+) {
+  if (command.superThread !== true) return undefined;
+  if (superThreadGroupId(command.threadId) === undefined) {
+    return `A super thread needs an id of letters, digits, - and _, at most 58 long; ${command.threadId} is not one.`;
+  }
+  return (yield* readThreadGroupsEnabled)
+    ? undefined
+    : "Super threads need Thread groups. Turn it on in this machine's Settings → Labs, then try again.";
+});

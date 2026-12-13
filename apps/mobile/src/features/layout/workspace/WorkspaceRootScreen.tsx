@@ -51,8 +51,6 @@ import {
   useSystemWorkspaceTabBar,
 } from "./useSystemWorkspaceTabBar";
 import { openSettings } from "../../settings/settings-navigation";
-import { openSuperThread, useOpenSuperThreadTitle } from "../../super-threads/superThreadLevel";
-import { withNativeGlassHeaderItem } from "../native-glass-header-items";
 
 const TAB_TITLES = WORKSPACE_TAB_LABELS;
 
@@ -90,14 +88,6 @@ function WorkspaceRootTitle(props: {
   );
 }
 
-const SUPER_THREAD_BACK_ITEM = withNativeGlassHeaderItem({
-  type: "button" as const,
-  label: "",
-  accessibilityLabel: "Back to super threads",
-  icon: { type: "sfSymbol" as const, name: "chevron.left" as never },
-  onPress: () => openSuperThread(null),
-});
-
 function WorkspaceRootContent() {
   const gt = useGT();
   const m = useMessages();
@@ -127,10 +117,6 @@ function WorkspaceRootContent() {
   // Settings is a workspace tab too; its list takes the place of the selected tab's.
   const settingsOpen = workspace.settingsOpen;
   const headerOnly = use(NativeWorkspaceTabActivityContext)?.headerOnly === true;
-  const openSuperThreadTitle = useOpenSuperThreadTitle();
-  // Super thread titles run long, so the bar names the level and carries the title below it.
-  const superThreadTitle =
-    !settingsOpen && state.selectedTab === "threads" ? openSuperThreadTitle : null;
   const renderHeaderTitle = () => (
     <WorkspaceRootTitle
       columnWidth={width}
@@ -175,20 +161,13 @@ function WorkspaceRootContent() {
             width,
             sidebarNavigation,
             enabled.length,
-            superThreadTitle,
           ]}
           options={{
-            title:
-              superThreadTitle !== null
-                ? gt`Super thread`
-                : settingsOpen
-                  ? gt`Settings`
-                  : enabled.length
-                    ? m(TAB_TITLES[state.selectedTab])
-                    : gt({
-                        context: "screen title when every navigation tab is hidden",
-                      })`Navigation`,
-            unstable_headerSubtitle: superThreadTitle ?? undefined,
+            title: settingsOpen
+              ? gt`Settings`
+              : enabled.length
+                ? m(TAB_TITLES[state.selectedTab])
+                : gt({ context: "screen title when every navigation tab is hidden" })`Navigation`,
             headerShown: true,
             headerTransparent: NATIVE_LIQUID_GLASS_SUPPORTED,
             headerStyle: NATIVE_LIQUID_GLASS_SUPPORTED
@@ -198,19 +177,13 @@ function WorkspaceRootContent() {
             ...(enabled.length === 0
               ? { headerSearchBarOptions: undefined, unstable_headerRightItems: () => [] }
               : {}),
-            // The folded Duo leads back from its bottom bar instead.
-            unstable_headerLeftItems: () =>
-              superThreadTitle !== null && deviceType !== "duo-folded"
-                ? [SUPER_THREAD_BACK_ITEM]
-                : [],
+            unstable_headerLeftItems: () => [],
             // Beside a detail column the tab bar names the tab and the detail header the page,
             // so the sidebar keeps the brand.
             headerTitle:
-              superThreadTitle !== null
-                ? undefined
-                : sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab))
-                  ? renderHeaderTitle
-                  : undefined,
+              sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab))
+                ? renderHeaderTitle
+                : undefined,
           }}
         />
         <SafeAreaInsetsContext value={compactTabs ? { ...insets, bottom: 0 } : insets}>

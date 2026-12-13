@@ -30,10 +30,10 @@ It exposes these tools:
   object; see [Session checkouts](#session-checkouts). With `scratch: true`
   instead of a project, the session runs in the server's scratch folder.
 - `create_super_thread`: starts a coordinator for one task that spans several
-  projects or servers. Its agent launches the threads it needs, and T3 Code
-  groups them under it in the sidebar with a task map the agent draws. It
-  runs in the server's scratch folder unless given a `project_id`, and is
-  followed like any session.
+  projects or servers. Its agent launches the threads it needs, which join
+  its thread group in the sidebar, and draws a task map. The server needs
+  Settings → Labs → Thread groups on. It runs in the server's scratch folder
+  unless given a `project_id`, and is followed like any session.
 - `send_session_message`: sends a message into an existing session, which
   keeps its thread, history, agent, and model. See
   [Follow-up messages](#follow-up-messages).

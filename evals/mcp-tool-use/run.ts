@@ -1321,7 +1321,14 @@ export const buildMessages = (sample: Sample) => {
       ? testCase.prompt
       : projectComposerContextForProvider({ text: testCase.prompt, ...testCase.promptContext });
   const inlineContext = [
-    superThreadRoleContext(testCase.setup.superThread ? { superThread: { members: [] } } : {}),
+    superThreadRoleContext({
+      ...(testCase.setup.superThread ? { superThread: { members: [] } } : {}),
+      lineage: {
+        parentThreadId: null,
+        relationshipToParent: null,
+        rootThreadId: ThreadId.make("thread-eval"),
+      },
+    }),
     sideChatContext ?? "",
   ]
     .filter((part) => part !== "")

@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- the real orchestrator and projections run in memory; only what reaches outside the process (git, projects on disk, source control, the peer link) and the environment identity are stubbed */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
@@ -12,12 +13,12 @@ import {
   ProviderInstanceId,
   RunId,
   ThreadId,
-  type SuperThreadInternalCommand,
   type SuperThreadMap,
   type SuperThreadMapNode,
   type SuperThreadMapUpdate,
   OrchestratorMcpFailure,
   type SuperThreadPendingLaunch,
+  type ThreadGroup,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -25,6 +26,7 @@ import * as Layer from "effect/Layer";
 import { FetchHttpClient } from "effect/http";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
@@ -47,8 +49,11 @@ import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
+import * as SuperThreadLaunches from "./superThreadLaunches.ts";
 import { ReplayRetrySchedule, replayPendingLaunches } from "./superThreadLaunches.ts";
-import { applySuperThreadMapUpdate } from "./superThreadState.ts";
+import { memberSuperThread } from "./superThreadGroup.ts";
+import { migrateSuperThreads } from "./superThreadMigration.ts";
+import { applySuperThreadMapUpdate, superThreadCreateRefusal } from "./superThreadState.ts";
 
 const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" };
 const driver = ProviderDriverKind.make("codex");
@@ -94,7 +99,7 @@ const layerTest = Layer.mergeAll(RuntimeLayer.layer, ProjectionStore.layer).pipe
     ),
   ),
   Layer.provide(layerServerConfig),
-  Layer.provide(ServerSettings.layerTest()),
+  Layer.provideMerge(ServerSettings.layerTest({ threadGroupsEnabled: true })),
   Layer.provide(
     Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
       getInstance: (instanceId) =>
@@ -113,35 +118,47 @@ const layerTest = Layer.mergeAll(RuntimeLayer.layer, ProjectionStore.layer).pipe
 );
 
 it.layer(layerTest)("super threads", (it) => {
+  const create = (
+    orchestrator: Orchestrator.OrchestratorV2["Service"],
+    threadId: ThreadId,
+    options: { readonly superThread?: true; readonly group?: ThreadGroup } = {},
+  ) =>
+    orchestrator.dispatch({
+      type: "thread.create",
+      createdBy: "user",
+      creationSource: "web",
+      commandId: CommandId.make(`${threadId}:create`),
+      threadId,
+      projectId: ProjectId.make("project:super"),
+      title: threadId,
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      ...options,
+    });
+
   it.effect(
-    "a super thread is fixed at creation, records each launch once and keeps its map off the shell",
+    "a super thread is fixed at creation, its group holds its members and its map stays off the shell",
     () =>
       Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
-        const create = (threadId: ThreadId, superThread: boolean) =>
-          orchestrator.dispatch({
-            type: "thread.create",
-            createdBy: "user",
-            creationSource: "web",
-            commandId: CommandId.make(`${threadId}:create`),
-            threadId,
-            projectId: ProjectId.make("project:super"),
-            title: threadId,
-            modelSelection,
-            runtimeMode: "full-access",
-            interactionMode: "default",
-            branch: null,
-            worktreePath: null,
-            ...(superThread ? { superThread: true } : {}),
-          });
-        const superThreadId = ThreadId.make("thread:super");
-        const ordinaryThreadId = ThreadId.make("thread:ordinary");
-        yield* create(superThreadId, true);
-        yield* create(ordinaryThreadId, false);
+        const superThreadId = ThreadId.make("thread-super");
+        const ordinaryThreadId = ThreadId.make("thread-ordinary");
+        yield* create(orchestrator, superThreadId, { superThread: true });
+        yield* create(orchestrator, ordinaryThreadId);
         const stateOf = (threadId: ThreadId) =>
           orchestrator.getThreadProjection(threadId).pipe(Effect.map((p) => p.thread.superThread));
         assert.deepEqual(yield* stateOf(superThreadId), { members: [] });
         assert.isUndefined(yield* stateOf(ordinaryThreadId));
+        // A group id names its super thread, so an id it cannot hold is refused.
+        assert.instanceOf(
+          yield* create(orchestrator, ThreadId.make("thread:unnameable"), {
+            superThread: true,
+          }).pipe(Effect.flip),
+          Orchestrator.OrchestratorDispatchError,
+        );
 
         const shellOf = (threadId: ThreadId) =>
           orchestrator
@@ -152,30 +169,8 @@ it.layer(layerTest)("super threads", (it) => {
 
         const remote = {
           environmentId: EnvironmentId.make("environment:box"),
-          threadId: ThreadId.make("thread:remote"),
+          threadId: ThreadId.make("thread-remote"),
         };
-        const local = {
-          environmentId: EnvironmentId.make("environment:here"),
-          threadId: ThreadId.make("thread:local"),
-        };
-        const record = (commandId: string, threadId: ThreadId, member: typeof local) =>
-          orchestrator.dispatch({
-            type: "super_thread.member.record",
-            commandId: CommandId.make(commandId),
-            threadId,
-            member,
-          } satisfies SuperThreadInternalCommand);
-        yield* record("record:local", superThreadId, local);
-        // A retried launch replays its record, and a second record of the same pair adds nothing.
-        yield* record("record:local", superThreadId, local);
-        yield* record("record:local-again", superThreadId, local);
-        yield* record("record:remote", superThreadId, remote);
-        assert.deepEqual((yield* stateOf(superThreadId))?.members, [local, remote]);
-
-        const refused = yield* record("record:ordinary", ordinaryThreadId, local).pipe(Effect.flip);
-        assert.instanceOf(refused, Orchestrator.OrchestratorDispatchError);
-        assert.isUndefined(yield* stateOf(ordinaryThreadId));
-
         const updateMap = (commandId: string, threadId: ThreadId, update: SuperThreadMapUpdate) =>
           orchestrator.dispatch({
             type: "super_thread.map.update",
@@ -213,33 +208,19 @@ it.layer(layerTest)("super threads", (it) => {
         );
 
         const shell = yield* shellOf(superThreadId);
-        assert.deepEqual(shell.superThread, { members: [local, remote] });
-        // Members and the map are not activity, so the thread keeps its place in lists.
+        // Older clients read members from the shell; the group holds them now.
+        assert.deepEqual(shell.superThread, { members: [] });
+        // The map is not activity, so the thread keeps its place in lists.
         assert.deepEqual(shell.updatedAt, createdShell.updatedAt);
         assert.isUndefined((yield* shellOf(ordinaryThreadId)).superThread);
 
-        // A member carries its super thread on the shell and to awareness, which keep it quiet.
-        const memberThreadId = ThreadId.make("thread:member");
-        const memberOf = { environmentId: local.environmentId, threadId: superThreadId };
-        yield* orchestrator.dispatch({
-          type: "thread.create",
-          createdBy: "agent",
-          creationSource: "mcp",
-          commandId: CommandId.make("member:create"),
-          threadId: memberThreadId,
-          projectId: ProjectId.make("project:super"),
-          title: "Member",
-          modelSelection,
-          runtimeMode: "full-access",
-          interactionMode: "default",
-          branch: null,
-          worktreePath: null,
-          superThreadMemberOf: memberOf,
-        });
-        assert.deepEqual((yield* shellOf(memberThreadId)).superThreadMemberOf, memberOf);
+        // A member is a thread in the super thread's group, which awareness carries to keep it quiet.
+        const memberThreadId = ThreadId.make("thread-member");
+        const group = { id: `super-${superThreadId}`, name: "Super" };
+        yield* create(orchestrator, memberThreadId, { group });
+        assert.deepEqual((yield* shellOf(memberThreadId)).group, group);
         const awareness = yield* orchestrator.getAgentAwarenessSnapshot(memberThreadId);
-        assert.deepEqual(awareness.threads[0]?.superThreadMemberOf, memberOf);
-        assert.isUndefined((yield* shellOf(ordinaryThreadId)).superThreadMemberOf);
+        assert.deepEqual(awareness.threads[0]?.group, group);
 
         // The settle cascade guards a member that has no run yet with `null`.
         const settle = (commandId: string, expectedLatestRunId: RunId | null) =>
@@ -259,27 +240,13 @@ it.layer(layerTest)("super threads", (it) => {
   );
 
   it.effect(
-    "a restart replays a forwarded launch its handler never recorded, once, with the key it went out with",
+    "a restart replays a forwarded launch its handler never finished, once, with the key it went out with",
     () =>
       Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const box = EnvironmentId.make("environment:box");
-        const superThreadId = ThreadId.make("thread:super-replay");
-        yield* orchestrator.dispatch({
-          type: "thread.create",
-          createdBy: "user",
-          creationSource: "web",
-          commandId: CommandId.make("replay:create"),
-          threadId: superThreadId,
-          projectId: ProjectId.make("project:super"),
-          title: "Super",
-          modelSelection,
-          runtimeMode: "full-access",
-          interactionMode: "default",
-          branch: null,
-          worktreePath: null,
-          superThread: true,
-        });
+        const superThreadId = ThreadId.make("thread-super-replay");
+        yield* create(orchestrator, superThreadId, { superThread: true });
         const pending = (clientRequestId: string): SuperThreadPendingLaunch => ({
           environmentId: box,
           requestNamespace: "provider-session:before-restart",
@@ -297,43 +264,65 @@ it.layer(layerTest)("super threads", (it) => {
         }
 
         const sent: Array<{ readonly namespace: string; readonly key: unknown }> = [];
+        const joined: Array<{ readonly threadId: unknown; readonly groupId: unknown }> = [];
         let unreachable = 1;
         const replay = replayPendingLaunches().pipe(
           Effect.provide(
-            Layer.mergeAll(
-              Layer.mock(PeerForwarding.PeerForwarding)({
-                call: (scope, _tool, _environmentId, params) =>
-                  Effect.suspend(() => {
-                    const key = (params as { readonly clientRequestId?: string }).clientRequestId;
-                    sent.push({ namespace: scope.requestNamespace, key });
-                    if (key === "refused")
-                      return Effect.fail(
-                        new OrchestratorMcpFailure({ code: "invalid_request", message: "No." }),
-                      );
-                    if (unreachable-- > 0)
-                      return Effect.fail(
-                        new OrchestratorMcpFailure({
-                          code: "orchestration_error",
-                          message: "The linked environment stopped answering.",
-                        }),
-                      );
-                    return Effect.succeed({ threadId: ThreadId.make("thread:landed") } as never);
+            SuperThreadLaunches.layer.pipe(
+              Layer.provide(
+                Layer.mergeAll(
+                  Layer.mock(PeerForwarding.PeerForwarding)({
+                    call: (scope, _tool, _environmentId, params) =>
+                      Effect.suspend(() => {
+                        const input = params as {
+                          readonly clientRequestId?: string;
+                          readonly action?: string;
+                          readonly threadId?: string;
+                          readonly group?: ThreadGroup;
+                        };
+                        if (input.action === "group") {
+                          joined.push({ threadId: input.threadId, groupId: input.group?.id });
+                          return Effect.succeed({} as never);
+                        }
+                        sent.push({
+                          namespace: scope.requestNamespace,
+                          key: input.clientRequestId,
+                        });
+                        if (input.clientRequestId === "refused")
+                          return Effect.fail(
+                            new OrchestratorMcpFailure({ code: "invalid_request", message: "No." }),
+                          );
+                        if (unreachable-- > 0)
+                          return Effect.fail(
+                            new OrchestratorMcpFailure({
+                              code: "orchestration_error",
+                              message: "The linked environment stopped answering.",
+                            }),
+                          );
+                        return Effect.succeed({
+                          threadId: ThreadId.make("thread-landed"),
+                          runId: null,
+                        } as never);
+                      }),
                   }),
-              }),
-              Layer.mock(ServerEnvironment.ServerEnvironment)({
-                getEnvironmentId: Effect.succeed(EnvironmentId.make("environment:here")),
-              }),
+                  Layer.mock(ServerEnvironment.ServerEnvironment)({
+                    getEnvironmentId: Effect.succeed(EnvironmentId.make("environment:here")),
+                  }),
+                ),
+              ),
             ),
           ),
           Effect.provideService(ReplayRetrySchedule, Schedule.recurs(3)),
         );
         yield* replay;
 
+        // An unreachable link is retried; a refusal ends its launch. The launched thread joins
+        // the super thread's group there.
         const state = (yield* orchestrator.getThreadProjection(superThreadId)).thread.superThread;
-        // An unreachable link is retried; a refusal ends its launch without a member.
-        assert.deepEqual(state, {
-          members: [{ environmentId: box, threadId: ThreadId.make("thread:landed") }],
-        });
+        assert.deepEqual(state, { members: [] });
+        assert.deepEqual(joined, [
+          { threadId: ThreadId.make("thread-landed"), groupId: `super-${superThreadId}` },
+        ]);
         assert.sameDeepMembers(sent, [
           { namespace: "provider-session:before-restart", key: "refused" },
           { namespace: "provider-session:before-restart", key: "lands" },
@@ -346,11 +335,98 @@ it.layer(layerTest)("super threads", (it) => {
         assert.deepEqual(sent, []);
       }),
   );
+
+  it.effect(
+    "a super thread from before groups moves into its group with its members here, once",
+    () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const sql = yield* SqlClient.SqlClient;
+        const here = EnvironmentId.make("environment:here");
+        const superThreadId = ThreadId.make("thread-legacy-super");
+        const member = ThreadId.make("thread-legacy-member");
+        const kept = ThreadId.make("thread-legacy-kept");
+        const launched = ThreadId.make("thread-legacy-launched");
+        const mine = { id: "mine", name: "Mine" };
+        // Thread groups put the super thread and a later launch in a group of their own.
+        const launchGroup = { id: "launch-group", name: "Launches" };
+        yield* create(orchestrator, superThreadId, { superThread: true, group: launchGroup });
+        yield* create(orchestrator, member);
+        yield* create(orchestrator, launched, { group: launchGroup });
+        yield* create(orchestrator, kept, { group: mine });
+        // What an older server wrote: the member list on the super thread.
+        const members = [
+          { environmentId: here, threadId: member },
+          { environmentId: here, threadId: kept },
+          { environmentId: EnvironmentId.make("environment:box"), threadId: ThreadId.make("x") },
+        ];
+        yield* sql`
+          UPDATE orchestration_v2_projection_threads
+          SET payload_json = json_set(payload_json, '$.superThread.members', json(${JSON.stringify(members)}))
+          WHERE thread_id = ${superThreadId}
+        `;
+
+        const migrate = migrateSuperThreads().pipe(
+          Effect.provide(
+            Layer.mock(ServerEnvironment.ServerEnvironment)({
+              getEnvironmentId: Effect.succeed(here),
+            }),
+          ),
+        );
+        yield* migrate;
+        yield* migrate;
+
+        const groupOf = (threadId: ThreadId) =>
+          orchestrator.getThreadProjection(threadId).pipe(Effect.map((p) => p.thread.group?.id));
+        assert.equal(yield* groupOf(superThreadId), `super-${superThreadId}`);
+        assert.equal(yield* groupOf(member), `super-${superThreadId}`);
+        // A person's own group wins over the old list.
+        assert.equal(yield* groupOf(kept), "mine");
+        assert.equal(yield* groupOf(launched), `super-${superThreadId}`);
+        assert.deepEqual(
+          (yield* orchestrator.getThreadProjection(superThreadId)).thread.superThread,
+          { members: [] },
+        );
+      }),
+  );
+});
+
+describe("super thread creation", () => {
+  it.effect("needs Thread groups on this machine", () =>
+    Effect.gen(function* () {
+      const command = { threadId: ThreadId.make("thread-super"), superThread: true as const };
+      assert.match(
+        (yield* superThreadCreateRefusal(command, Effect.succeed(false))) ?? "",
+        /Thread groups/,
+      );
+      assert.isUndefined(yield* superThreadCreateRefusal(command, Effect.succeed(true)));
+    }),
+  );
+});
+
+it("a subagent carrying its parent's super group is not a member", () => {
+  const superThreadId = ThreadId.make("thread-super");
+  const group = { id: `super-${superThreadId}`, name: "Goal" };
+  const lineage = (relationshipToParent: "fork" | "subagent" | null) => ({
+    parentThreadId: relationshipToParent === null ? null : superThreadId,
+    relationshipToParent,
+    rootThreadId: superThreadId,
+  });
+  const thread = (id: string, relationshipToParent: "fork" | "subagent" | null) => ({
+    id: ThreadId.make(id),
+    group,
+    lineage: lineage(relationshipToParent),
+  });
+  assert.equal(memberSuperThread(thread("thread-member", null)), superThreadId);
+  assert.isUndefined(memberSuperThread(thread("thread-subagent", "subagent")));
+  assert.isUndefined(memberSuperThread(thread(superThreadId, null)));
 });
 
 describe("task map updates", () => {
-  const here = EnvironmentId.make("environment:here");
-  const member = { environmentId: here, threadId: ThreadId.make("thread:member") };
+  const member = {
+    environmentId: EnvironmentId.make("environment:here"),
+    threadId: ThreadId.make("thread:member"),
+  };
   const node = (id: string, extra: Partial<SuperThreadMapNode> = {}): SuperThreadMapNode => ({
     id,
     title: id.toUpperCase(),
@@ -358,7 +434,7 @@ describe("task map updates", () => {
     ...extra,
   });
   const apply = (current: SuperThreadMap | undefined, update: SuperThreadMapUpdate, at = "t2") => {
-    const next = applySuperThreadMapUpdate(current, [member], update, at);
+    const next = applySuperThreadMapUpdate(current, update, at);
     if ("refused" in next) throw new Error(next.refused);
     return next;
   };
@@ -402,9 +478,9 @@ describe("task map updates", () => {
     });
   });
 
-  it("refuses edges to missing nodes, self edges and threads the super thread did not launch", () => {
+  it("refuses edges to missing nodes and self edges", () => {
     const refusal = (update: SuperThreadMapUpdate) => {
-      const next = applySuperThreadMapUpdate(first, [member], update, "t2");
+      const next = applySuperThreadMapUpdate(first, update, "t2");
       return "refused" in next ? next.refused : null;
     };
     assert.match(
@@ -414,11 +490,6 @@ describe("task map updates", () => {
     assert.match(
       refusal({ reason: "x", upsertEdges: [{ from: "a", to: "a", kind: "relates" }] }) ?? "",
       /itself/,
-    );
-    const stranger = { environmentId: here, threadId: ThreadId.make("thread:stranger") };
-    assert.match(
-      refusal({ reason: "x", upsertNodes: [node("a", { threads: [stranger] })] }) ?? "",
-      /did not launch/,
     );
     assert.isNull(refusal({ reason: "x", upsertNodes: [node("a", { threads: [member] })] }));
   });
