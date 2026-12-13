@@ -108,7 +108,6 @@ export function withCreationProvenance(
       const {
         linkOrigin: _linkOrigin,
         delegatedFrom: _delegatedFrom,
-        superThreadMemberOf: _superThreadMemberOf,
         initialMessage: _initialMessage,
         reviewPullRequest: _reviewPullRequest,
         workflowRun: _workflowRun,
@@ -511,6 +510,7 @@ export interface ThreadManagementServiceShape {
       | "activityCandidatesOnly"
       | "worktreePath"
       | "threadIds"
+      | "groupId"
     >,
   ) => Effect.Effect<OrchestrationV2ThreadShellSnapshot, Orchestrator.OrchestratorV2Error>;
   readonly listActiveSubagentThreadIds: Orchestrator.OrchestratorV2["Service"]["listActiveSubagentThreadIds"];

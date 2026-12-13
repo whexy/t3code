@@ -134,9 +134,6 @@ export function planMemberWake(
   const state = thread.superThread;
   if (state === undefined) return { refused: `Thread ${thread.id} is not a super thread.` };
   if (thread.deletedAt !== null) return { refused: `Thread ${thread.id} is deleted.` };
-  if (!state.members.some((member) => isSameMember(member, command.run))) {
-    return { refused: `Thread ${command.run.threadId} is not a member of ${thread.id}.` };
-  }
   const followed = state.following ?? [];
   const following = followed.filter(
     (entry) => !(isSameMember(entry, command.run) && entry.runId === command.run.runId),

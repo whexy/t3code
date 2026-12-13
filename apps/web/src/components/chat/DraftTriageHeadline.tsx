@@ -31,6 +31,13 @@ export function DraftTriageHeadline(props: ComponentProps<typeof DraftHeroHeadli
     isTriageDraftPrompt &&
     activeProject !== null &&
     isScratchProject(activeProject, scratchWorkspaceRootFor(activeProject.environmentId));
-  if (isSuperDraft && draftId) return <SuperThreadDraftHeadline draftId={draftId} />;
+  if (isSuperDraft && draftId) {
+    return (
+      <SuperThreadDraftHeadline
+        draftId={draftId}
+        environmentId={activeProjectRef?.environmentId ?? null}
+      />
+    );
+  }
   return isTriageDraft ? <DraftHeroHeadline {...props} /> : null;
 }

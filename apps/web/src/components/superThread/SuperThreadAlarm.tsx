@@ -1,7 +1,9 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { formatSuperThreadAlarmInterval } from "@t3tools/client-runtime/state/super-thread-presentation";
-import { superThreadAlarmState } from "@t3tools/client-runtime/state/super-threads";
+import {
+  formatSuperThreadAlarmInterval,
+  superThreadAlarmState,
+} from "@t3tools/client-runtime/state/super-threads";
 import { TimerIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
@@ -24,31 +26,6 @@ function useAlarmCopy(shell: EnvironmentThreadShell | null) {
         ? "Counts down once this turn ends"
         : `Next check by ${formatShortTimestamp(alarm.nextRingAt, timestampFormat)}`,
   };
-}
-
-/** The sidebar header's mark for a set alarm; the header's tooltip carries the details. */
-export function SuperThreadAlarmMark(props: { readonly shell: EnvironmentThreadShell }) {
-  const copy = useAlarmCopy(props.shell);
-  if (copy === null) return null;
-  return (
-    // Gives way to the settle action like the header's count does.
-    <span className="inline-flex shrink-0 group-hover/project-folder:invisible group-has-[[data-sidebar-action-for]:focus]/project-folder:invisible pointer-coarse:invisible">
-      <TimerIcon aria-hidden className="size-3 text-sidebar-muted-foreground" />
-      <span className="sr-only">Alarm set</span>
-    </span>
-  );
-}
-
-export function SuperThreadAlarmTooltipLines(props: { readonly shell: EnvironmentThreadShell }) {
-  const copy = useAlarmCopy(props.shell);
-  if (copy === null) return null;
-  return (
-    <span className="mt-1 flex max-w-72 flex-col text-muted-foreground">
-      <span className="text-foreground">Alarm {copy.interval}</span>
-      <span>{copy.reason}</span>
-      <span>{copy.next}</span>
-    </span>
-  );
 }
 
 /** The details card's alarm rows: how often it checks, what it watches, and when it rings next. */

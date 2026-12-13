@@ -294,11 +294,6 @@ import {
   useDraftTerminalLabels,
   useSidebarDrafts,
 } from "./sidebar/SidebarDraftBlock";
-import { SuperThreadSections } from "./superThread/SuperThreadSections";
-import {
-  deriveSuperThreadSidebar,
-  findSuperThreadSectionThread,
-} from "./superThread/superThread.logic";
 import {
   SidebarProjectFolderHeader,
   sidebarFolderRowId,
@@ -1380,12 +1375,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       });
     },
   );
-  const superThreadSidebar = deriveSuperThreadSidebar({
-    threads: listedThreads,
-    scopedProjectKeys,
-    delegatedUnderParent,
-    serverConfigs,
-  });
   const { canPinProjectGroup: canPinProject, setProjectGroupPinned } = useProjectPin();
   const [draggedProjectKey, setDraggedProjectKey] = useState<string | null>(null);
   const draggedProject =
@@ -1505,7 +1494,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     serverConfigs,
     connectedEnvironmentIds,
     optimisticDrop,
-    threads: isSearchingThreads ? listedThreads : superThreadSidebar.unclaimedThreads,
+    threads: listedThreads,
     delegatedUnderParent,
     routeRowThreadKey,
     departingThreadKey,
@@ -2464,7 +2453,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     showThreadList &&
     draftIds.length === 0 &&
     !hasProjectFolders &&
-    superThreadSidebar.sections.length === 0 &&
     pinnedThreads.length + activeThreads.length + workingThreads.length + snoozedThreads.length ===
       0 &&
     (settledCount === 0 || scopedProjectGroups.length > 0);
@@ -3362,11 +3350,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           await handleMultiSelectContextMenu(position, source);
           return;
         }
-        const member = findSuperThreadSectionThread(superThreadSidebar.sections, threadKey);
         // Search results also reach threads in collapsed shelves, which are not rendered rows.
         const thread =
           threadByKeyRef.current.get(threadKey) ??
-          member ??
           searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey);
         if (!thread) return;
         const threadWorkspacePath =
@@ -3423,8 +3409,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   : {}),
                 supports: {
                   settlement: configLoaded,
-                  snooze: configLoaded && member === undefined,
-                  pinning: configLoaded && member === undefined,
+                  snooze: configLoaded,
+                  pinning: configLoaded,
                   titleRegeneration: configLoaded,
                 },
                 snoozePresets,
@@ -4206,22 +4192,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onNavigateToDraft={navigateToDraft}
                         onDraftContextMenu={handleDraftContextMenu}
                         onFileDropDraft={handleFileDrop}
-                      />,
-                      <SuperThreadSections
-                        key="super-threads"
-                        sections={superThreadSidebar.sections}
-                        projectByKey={projectByKey}
-                        projectDisplayNameByKey={projectDisplayNameByKey}
-                        environmentLabelById={environmentLabelById}
-                        routeThreadKey={routeRowThreadKey}
-                        onSettle={attemptSettle}
-                        onContextMenu={handleThreadContextMenu}
-                        renamingThreadKey={renamingThreadKey}
-                        renamingTitle={renamingTitle}
-                        onStartRename={startThreadRename}
-                        onRenameTitleChange={setRenamingTitle}
-                        onCommitRename={commitThreadRename}
-                        onCancelRename={cancelThreadRename}
                       />,
                     ];
                     for (const item of sidebarListItems) {

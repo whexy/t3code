@@ -46,7 +46,6 @@ import {
   readArchivedThreadShells,
   refreshArchivedThreadsForEnvironment,
 } from "../lib/archivedThreadsState";
-import { confirmSuperThreadSettle } from "../components/superThread/superThreadSettle";
 import { releaseComposerDraftUploads } from "../lib/composerDraftUploads";
 import { announce } from "../lib/announce";
 import { readLocalApi } from "../localApi";
@@ -1015,8 +1014,6 @@ export function useThreadActions() {
       );
     }
     const resolved = resolveThreadTarget(target);
-    const superSettle = await confirmSuperThreadSettle(resolved?.thread);
-    if (superSettle === "cancelled") return AsyncResult.success(undefined);
     const nowIso = new Date().toISOString();
     const wokeAt = resolved ? threadWokeAt(resolved.thread, { now: nowIso }) : null;
     const undoPlan = ThreadUndo.planThreadUndo("settle", resolved?.thread);
@@ -1033,9 +1030,6 @@ export function useThreadActions() {
       action.finish();
       return result;
     }
-    void superSettle?.settleMembers((ref) =>
-      settleThreadMutation({ environmentId: ref.environmentId, input: { threadId: ref.threadId } }),
-    );
     if (wokeAt !== null) {
       markThreadVisited(scopedThreadKey(target), wokeAt);
     }

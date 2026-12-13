@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import { useNavigation } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -12,6 +13,7 @@ import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import type { ThreadInspectorMode } from "../threads/thread-inspector-navigation";
 import { useOpenLinkedThread } from "../threads/useOpenLinkedThread";
 import { SuperThreadPanel } from "./SuperThreadPanel";
+import { isSuperThreadCoordinator } from "@t3tools/shared/superThreadAwareness";
 
 /** A super thread's conversation gets the map as a panel beside it, like Files and Side chats. */
 export function useSuperThreadPanel(props: {
@@ -32,24 +34,23 @@ export function useSuperThreadPanel(props: {
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   return {
     // The pane stays for any thread, so switching to a plain thread with it open shows why it's empty.
-    items:
-      thread.source.superThread === undefined
-        ? []
-        : [
-            {
-              id: "super-thread",
-              title: "Super thread",
-              icon: "point.3.connected.trianglepath.dotted",
-              selected: visible,
-              onPress: visible
-                ? toggleAuxiliaryPane
-                : () => {
-                    navigation.setParams({ inspector: undefined });
-                    props.choose("superThread");
-                    showInspector();
-                  },
-            },
-          ],
+    items: !isSuperThreadCoordinator(thread.source)
+      ? []
+      : [
+          {
+            id: "super-thread",
+            title: "Super thread",
+            icon: "point.3.connected.trianglepath.dotted",
+            selected: visible,
+            onPress: visible
+              ? toggleAuxiliaryPane
+              : () => {
+                  navigation.setParams({ inspector: undefined });
+                  props.choose("superThread");
+                  showInspector();
+                },
+          },
+        ],
     panes: [
       {
         key: "superThread",

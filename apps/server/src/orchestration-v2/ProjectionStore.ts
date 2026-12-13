@@ -135,7 +135,10 @@ import {
   JAVASCRIPT_TRIM_WHITESPACE,
 } from "./deferredCommandMessage.ts";
 import { cjkSearchPairs, readableSearchText } from "./messageSearchIndex.ts";
-import { superThreadShellFields } from "../superThread/superThreadState.ts";
+import {
+  superThreadAwarenessFields,
+  superThreadShellFields,
+} from "../superThread/superThreadState.ts";
 import {
   isFoldableTurnItemCandidate,
   isFoldableWorkItem,
@@ -1641,7 +1644,6 @@ export type AgentAwarenessThread = ProjectThreadAwarenessV2Input["thread"] &
     | "latestRunId"
     | "hasActionableProposedPlan"
     | "superThread"
-    | "superThreadMemberOf"
   >;
 
 type ShellThreadRow = {
@@ -13127,7 +13129,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               latestRunQuiet: state.latestRunQuiet,
               pendingRuntimeRequest: state.pendingRuntimeRequest,
               pendingBackgroundTasks: state.pendingBackgroundTasks,
-              ...superThreadShellFields(state.thread),
+              ...superThreadAwarenessFields(state.thread),
             })),
           ),
         );

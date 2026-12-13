@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- the toolkit is tested at its boundary: it records the calls it makes to the launch, thread and peer services it delegates to */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
@@ -13,7 +14,8 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   RunId,
-  type SuperThreadMember,
+  type SuperThreadMapUpdate,
+  type ThreadGroup,
   ThreadId,
 } from "@t3tools/contracts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -49,7 +51,8 @@ const here = EnvironmentId.make("environment:here");
 const box = EnvironmentId.make("environment:box");
 const projectId = ProjectId.make("project:super");
 const codex = ProviderInstanceId.make("codex");
-const superThreadId = ThreadId.make("thread:super");
+const superThreadId = ThreadId.make("thread-super");
+const superGroup = { id: `super-${superThreadId}`, name: "Coordinator" };
 const ordinaryThreadId = ThreadId.make("thread:ordinary");
 const remoteThreadId = ThreadId.make("thread:remote-launch");
 
@@ -78,17 +81,26 @@ type Step =
   | {
       readonly kind: "launch";
       readonly threadId: ThreadId | undefined;
-      readonly superThreadMemberOf?: SuperThreadMember | undefined;
+      readonly group?: ThreadGroup | undefined;
     }
   | {
       readonly kind: "forward";
       readonly environmentId: EnvironmentId;
       readonly clientRequestId?: string | undefined;
+    }
+  | {
+      readonly kind: "join";
+      readonly environmentId: EnvironmentId;
+      readonly threadId: ThreadId;
+      readonly groupId: string;
     };
+
+/** How the linked environment answers: the launch, then the group join. */
+type Linked = "answers" | "refuses" | "drops-join";
 
 const toolHarness = (
   caller: ThreadId,
-  linkedFails = false,
+  linked: Linked = "answers",
   scope = scopeOf(caller),
   shells: ReadonlyArray<OrchestrationV2ThreadShell> = [],
 ) => {
@@ -113,9 +125,7 @@ const toolHarness = (
         steps.push({
           kind: "launch",
           threadId: launch.threadId,
-          ...(launch.superThreadMemberOf === undefined
-            ? {}
-            : { superThreadMemberOf: launch.superThreadMemberOf }),
+          ...(launch.group === undefined ? {} : { group: launch.group }),
         });
         return Effect.succeed({
           threadId: launch.threadId,
@@ -138,9 +148,34 @@ const toolHarness = (
     }),
     Layer.mock(PeerForwarding.PeerForwarding)({
       call: (_scope, _tool, environmentId, params) => {
-        const { clientRequestId } = params as { readonly clientRequestId?: string };
-        steps.push({ kind: "forward", environmentId, clientRequestId });
-        if (linkedFails)
+        const input = params as {
+          readonly clientRequestId?: string;
+          readonly action?: string;
+          readonly threadId?: ThreadId;
+          readonly group?: ThreadGroup;
+        };
+        if (input.action === "group") {
+          steps.push({
+            kind: "join",
+            environmentId,
+            threadId: input.threadId!,
+            groupId: input.group!.id,
+          });
+          return linked === "drops-join"
+            ? Effect.fail(
+                new OrchestratorMcpFailure({
+                  code: "orchestration_error",
+                  message: "The linked environment stopped answering.",
+                }),
+              )
+            : Effect.succeed({} as never);
+        }
+        steps.push({
+          kind: "forward",
+          environmentId,
+          clientRequestId: input.clientRequestId,
+        });
+        if (linked === "refuses")
           return Effect.fail(
             new OrchestratorMcpFailure({ code: "invalid_request", message: "Refused there." }),
           );
@@ -186,47 +221,38 @@ const toolHarness = (
         .handle("t3_thread_launch", { title: "Child", projectId, message: "Go", ...params })
         .pipe(Stream.unwrap, Stream.runCollect),
     ).pipe(Effect.provide(handlers));
-  const updateMap = Effect.flatMap(SuperThreadToolkit, (toolkit) =>
-    toolkit
-      .handle("super_thread_map_update", {
-        reason: "Plan",
-        upsertNodes: [{ id: "api", title: "Ship the API", status: "active" }],
-      })
-      .pipe(Stream.unwrap, Stream.runCollect),
-  ).pipe(Effect.provide(handlers));
+  const updateMap = (update: SuperThreadMapUpdate) =>
+    Effect.flatMap(SuperThreadToolkit, (toolkit) =>
+      toolkit
+        .handle("super_thread_map_update", update as Parameters<typeof toolkit.handle>[1])
+        .pipe(Stream.unwrap, Stream.runCollect),
+    ).pipe(Effect.provide(handlers));
   return { steps, launch, updateMap };
 };
 
-const recorded = (threadId: ThreadId, environmentId: EnvironmentId, member: ThreadId) => ({
+const dispatchedOf = (type: string, threadId: ThreadId) => ({
   kind: "dispatch",
-  command: expect.objectContaining({
-    type: "super_thread.member.record",
-    threadId,
-    member: { environmentId, threadId: member },
-  }),
+  command: expect.objectContaining({ type, threadId }),
 });
 
-it.effect("a super thread records a thread it launches here before the launch starts it", () =>
+it.effect("a super thread launches a thread here in its group, rejoining it first", () =>
   Effect.gen(function* () {
     const { steps, launch } = toolHarness(superThreadId);
     yield* launch({ clientRequestId: "child-1" });
-    yield* launch({ clientRequestId: "child-1" });
     const childId = steps.flatMap((step) => (step.kind === "launch" ? [step.threadId!] : []))[0]!;
-    // The member is stamped with its super thread, so it never alerts the user itself.
-    const launched = {
-      kind: "launch",
-      threadId: childId,
-      superThreadMemberOf: { environmentId: here, threadId: superThreadId },
-    };
+    // Created in the group, it is a member from its first write and never alerts the user itself.
     expect(steps).toEqual([
-      recorded(superThreadId, here, childId),
-      launched,
-      recorded(superThreadId, here, childId),
-      launched,
+      {
+        kind: "dispatch",
+        command: expect.objectContaining({
+          type: "thread.group.set",
+          threadId: superThreadId,
+          group: expect.objectContaining({ id: superGroup.id }),
+          expectedGroup: null,
+        }),
+      },
+      { kind: "launch", threadId: childId, group: expect.objectContaining({ id: superGroup.id }) },
     ]);
-    // The retry sends the same record, which the orchestrator replays from its receipt.
-    const records = steps.flatMap((step) => (step.kind === "dispatch" ? [step.command] : []));
-    expect(records[1]).toEqual(records[0]);
   }),
 );
 
@@ -237,7 +263,7 @@ const launchKey = (clientRequestId: unknown) => ({
 });
 
 it.effect(
-  "a super thread writes a linked launch down before forwarding it, and ends it with the answer",
+  "a super thread writes a linked launch down before forwarding it, joins the thread to its group there, then ends it",
   () =>
     Effect.gen(function* () {
       const { steps, launch } = toolHarness(superThreadId);
@@ -255,15 +281,22 @@ it.effect(
           }),
         },
         { kind: "forward", environmentId: box, clientRequestId: "child-1" },
+        { kind: "join", environmentId: box, threadId: remoteThreadId, groupId: superGroup.id },
         {
           kind: "dispatch",
           command: expect.objectContaining({
-            type: "super_thread.member.record",
-            member: { environmentId: box, threadId: remoteThreadId },
+            type: "super_thread.launch.end",
             launch: launchKey("child-1"),
           }),
         },
       ]);
+
+      // A join the link drops keeps the launch pending, for a replay to finish.
+      const dropped = toolHarness(superThreadId, "drops-join");
+      yield* dropped.launch({ environmentId: box, clientRequestId: "child-1" });
+      expect(
+        dropped.steps.map((step) => (step.kind === "dispatch" ? step.command.type : step.kind)),
+      ).toEqual(["super_thread.launch.pending", "forward", "join"]);
     }),
 );
 
@@ -271,7 +304,7 @@ it.effect(
   "a failed linked launch stays pending, and one without a key is refused before it goes",
   () =>
     Effect.gen(function* () {
-      const failing = toolHarness(superThreadId, true);
+      const failing = toolHarness(superThreadId, "refuses");
       yield* failing.launch({ environmentId: box, clientRequestId: "child-1" }).pipe(Effect.exit);
       // The thread may exist there anyway; the agent's retry or a restart's replay settles it.
       expect(
@@ -286,7 +319,7 @@ it.effect(
     }),
 );
 
-it.effect("an ordinary thread's launches, here or linked, record nothing", () =>
+it.effect("an ordinary thread's launches, here or linked, join no group", () =>
   Effect.gen(function* () {
     const { steps, launch } = toolHarness(ordinaryThreadId);
     yield* launch({});
@@ -296,48 +329,6 @@ it.effect("an ordinary thread's launches, here or linked, record nothing", () =>
       expect.objectContaining({ kind: "forward" }),
     ]);
   }),
-);
-
-it.effect(
-  "a thread a linked environment's super thread launches here is that super thread's member",
-  () =>
-    Effect.gen(function* () {
-      const sender = { environmentId: box, threadId: superThreadId, title: "Coordinator" };
-      const linkedScope = (
-        senderSuperThread: ThreadId | undefined,
-      ): McpInvocationContext.McpInvocationScope => ({
-        ...scopeOf(ordinaryThreadId),
-        thread: undefined,
-        client: {
-          sessionId: "link:a",
-          label: "A",
-          access: "full-access",
-          linked: true,
-          senderThread: sender,
-          ...(senderSuperThread === undefined ? {} : { senderSuperThread }),
-        },
-      });
-      const modelSelection = { instanceId: codex, model: "gpt-5" };
-      const fromSuper = toolHarness(ordinaryThreadId, false, linkedScope(superThreadId));
-      yield* fromSuper.launch({ modelSelection });
-      expect(fromSuper.steps).toEqual([
-        {
-          kind: "launch",
-          threadId: expect.any(String),
-          superThreadMemberOf: { environmentId: box, threadId: superThreadId },
-        },
-      ]);
-      const fromOrdinary = toolHarness(ordinaryThreadId, false, linkedScope(undefined));
-      yield* fromOrdinary.launch({ modelSelection });
-      expect(fromOrdinary.steps).toEqual([{ kind: "launch", threadId: expect.any(String) }]);
-      // A linked environment's delegate_task launches its caller's subagent here, never a member.
-      const delegated = toolHarness(ordinaryThreadId, false, linkedScope(superThreadId));
-      yield* delegated.launch({
-        modelSelection,
-        delegatedFrom: { ...sender, threadId: ordinaryThreadId },
-      });
-      expect(delegated.steps).toEqual([{ kind: "launch", threadId: expect.any(String) }]);
-    }),
 );
 
 it.effect(
@@ -357,83 +348,70 @@ it.effect(
         },
       });
       const shells = [
-        callerShell(superThreadId),
-        {
-          ...callerShell(memberId),
-          superThreadMemberOf: { environmentId: here, threadId: superThreadId },
-        },
+        { ...callerShell(superThreadId), group: superGroup },
+        { ...callerShell(memberId), group: superGroup },
         subagentOf(subthreadId, memberId),
         subagentOf(nestedId, subthreadId),
         subagentOf(superSubthreadId, superThreadId),
       ];
       for (const caller of [memberId, nestedId, superSubthreadId]) {
-        const { steps, launch } = toolHarness(caller, false, scopeOf(caller), shells);
+        const { steps, launch } = toolHarness(caller, "answers", scopeOf(caller), shells);
         yield* launch({});
-        const childId = steps.flatMap((step) =>
-          step.kind === "launch" ? [step.threadId!] : [],
-        )[0]!;
         expect(steps).toEqual([
-          recorded(superThreadId, here, childId),
-          {
-            kind: "launch",
-            threadId: childId,
-            superThreadMemberOf: { environmentId: here, threadId: superThreadId },
-          },
+          { kind: "launch", threadId: expect.any(String), group: superGroup },
         ]);
       }
 
-      const linked = toolHarness(nestedId, false, scopeOf(nestedId), shells);
+      const linked = toolHarness(nestedId, "answers", scopeOf(nestedId), shells);
       yield* linked.launch({ environmentId: box, clientRequestId: "child-1" });
       expect(linked.steps).toEqual([
-        {
-          kind: "dispatch",
-          command: expect.objectContaining({
-            type: "super_thread.launch.pending",
-            threadId: superThreadId,
-          }),
-        },
+        dispatchedOf("super_thread.launch.pending", superThreadId),
         expect.objectContaining({ kind: "forward" }),
-        recorded(superThreadId, box, remoteThreadId),
+        { kind: "join", environmentId: box, threadId: remoteThreadId, groupId: superGroup.id },
+        dispatchedOf("super_thread.launch.end", superThreadId),
       ]);
 
       // Only the super thread's own linked launch must carry a key; a member's still joins.
-      const keyless = toolHarness(nestedId, false, scopeOf(nestedId), shells);
+      const keyless = toolHarness(nestedId, "answers", scopeOf(nestedId), shells);
       yield* keyless.launch({ environmentId: box });
       expect(keyless.steps).toEqual([
         expect.objectContaining({ kind: "forward" }),
-        recorded(superThreadId, box, remoteThreadId),
+        { kind: "join", environmentId: box, threadId: remoteThreadId, groupId: superGroup.id },
       ]);
-
-      // That group is written on the super thread's own server, so a member of one elsewhere joins none.
-      const remoteMember = toolHarness(memberId, false, scopeOf(memberId), [
-        {
-          ...callerShell(memberId),
-          superThreadMemberOf: { environmentId: box, threadId: superThreadId },
-        },
-      ]);
-      yield* remoteMember.launch({});
-      expect(remoteMember.steps).toEqual([{ kind: "launch", threadId: expect.any(String) }]);
     }),
 );
 
-it.effect("only a super thread can update its task map", () =>
+it.effect("only a super thread updates its task map, linking only threads of its group", () =>
   Effect.gen(function* () {
+    const plan = {
+      reason: "Plan",
+      upsertNodes: [{ id: "api", title: "Ship the API", status: "active" as const }],
+    };
     const ordinary = toolHarness(ordinaryThreadId);
-    expect(JSON.stringify(yield* ordinary.updateMap)).toContain("capability_denied");
+    expect(JSON.stringify(yield* ordinary.updateMap(plan))).toContain("capability_denied");
     expect(ordinary.steps).toEqual([]);
 
     const coordinator = toolHarness(superThreadId);
-    yield* coordinator.updateMap;
+    const stranger = yield* coordinator.updateMap({
+      reason: "Link",
+      upsertNodes: [
+        {
+          id: "api",
+          title: "Ship the API",
+          status: "active",
+          threads: [{ environmentId: here, threadId: ordinaryThreadId }],
+        },
+      ],
+    });
+    expect(JSON.stringify(stranger)).toContain("not in this super thread's group");
+    yield* coordinator.updateMap(plan);
     expect(coordinator.steps).toEqual([
       {
         kind: "dispatch",
         command: expect.objectContaining({
           type: "super_thread.map.update",
           threadId: superThreadId,
-          update: {
-            reason: "Plan",
-            upsertNodes: [{ id: "api", title: "Ship the API", status: "active" }],
-          },
+          update: plan,
         }),
       },
     ]);
@@ -453,7 +431,8 @@ const superProjection = {
     branch: null,
     worktreePath: null,
     deletedAt: null,
-    superThread: { members: [] },
+    lineage: { rootThreadId: superThreadId, parentThreadId: null, relationshipToParent: null },
+    superThread: {},
   },
   runs: [
     {
@@ -545,48 +524,35 @@ const serviceHarness = () => {
   return { dispatched, layer };
 };
 
-it.effect("create_threads records each thread before creating it, and delegate_task none", () =>
-  Effect.gen(function* () {
-    const { dispatched, layer } = serviceHarness();
-    yield* Effect.gen(function* () {
-      const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-      const { threads } = yield* service.createThreads(scopeOf(superThreadId), {
-        threads: [{ prompt: "First" }, { prompt: "Second" }],
-        clientRequestId: "create-two",
-      });
-      const recordedBeforeCreate = threads.map(({ threadId }) => {
-        const record = dispatched.findIndex(
-          (command) =>
-            command.type === "super_thread.member.record" &&
-            command.member.environmentId === here &&
-            command.member.threadId === threadId,
-        );
-        const create = dispatched.findIndex(
-          (command) => command.type === "thread.create" && command.threadId === threadId,
-        );
-        return record !== -1 && record < create;
-      });
-      expect(recordedBeforeCreate).toEqual([true, true]);
-      expect(
-        dispatched.flatMap((command) =>
-          command.type === "thread.create" ? [command.superThreadMemberOf] : [],
-        ),
-      ).toEqual([
-        { environmentId: here, threadId: superThreadId },
-        { environmentId: here, threadId: superThreadId },
-      ]);
+it.effect(
+  "create_threads creates each thread in the super thread's group, and delegate_task none",
+  () =>
+    Effect.gen(function* () {
+      const { dispatched, layer } = serviceHarness();
+      yield* Effect.gen(function* () {
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        yield* service.createThreads(scopeOf(superThreadId), {
+          threads: [{ prompt: "First" }, { prompt: "Second" }],
+          clientRequestId: "create-two",
+        });
+        expect(
+          dispatched.flatMap((command) =>
+            command.type === "thread.create" ? [command.group?.id] : [],
+          ),
+        ).toEqual([superGroup.id, superGroup.id]);
 
-      dispatched.length = 0;
-      yield* service
-        .delegateTask(scopeOf(superThreadId), {
-          task: "Review the diff.",
-          mode: "async",
-          clientRequestId: "review",
-        })
-        .pipe(Effect.exit);
-      const types = dispatched.map((command) => command.type);
-      expect(types).toContain("delegated_task.request");
-      expect(types).not.toContain("super_thread.member.record");
-    }).pipe(Effect.provide(layer));
-  }),
+        dispatched.length = 0;
+        yield* service
+          .delegateTask(scopeOf(superThreadId), {
+            task: "Review the diff.",
+            mode: "async",
+            clientRequestId: "review",
+          })
+          .pipe(Effect.exit);
+        const types = dispatched.map((command) => command.type);
+        expect(types).toContain("delegated_task.request");
+        expect(types).not.toContain("thread.group.set");
+        expect(JSON.stringify(dispatched)).not.toContain(superGroup.id);
+      }).pipe(Effect.provide(layer));
+    }),
 );

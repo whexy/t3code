@@ -43,7 +43,6 @@ import { getThreadListOrderedSection } from "../threads/threadList";
 import { threadCanArchive } from "./threadArchive";
 import { resolveThreadTitleRename } from "../threads/thread-title-rename";
 import { useStableCallback } from "../../lib/useStableCallback";
-import { useSuperThreadSettle } from "../super-threads/useSuperThreadSettle";
 
 function environmentConfigLoaded(environmentId: EnvironmentThreadShell["environmentId"]) {
   return appAtomRegistry.get(environmentServerConfigsAtom).has(environmentId);
@@ -318,7 +317,6 @@ export function useThreadListActions(): {
   const deleteMutation = useAtomCommand(threadEnvironment.delete, { reportFailure: false });
   const settleMutation = useAtomCommand(threadEnvironment.settle, { reportFailure: false });
   const unsettleMutation = useAtomCommand(threadEnvironment.unsettle, { reportFailure: false });
-  const confirmSuperThreadSettle = useSuperThreadSettle();
   const snoozeMutation = useAtomCommand(threadEnvironment.snooze, { reportFailure: false });
   const unsnoozeMutation = useAtomCommand(threadEnvironment.unsnooze, { reportFailure: false });
   const pinMutation = useAtomCommand(threadEnvironment.pin, { reportFailure: false });
@@ -422,7 +420,6 @@ export function useThreadListActions(): {
     showThreadUndoNotice({
       action,
       sequence,
-      ...(thread.source.superThread === undefined ? {} : { subject: "super thread" }),
       claim,
       undo: async () => {
         try {
@@ -483,10 +480,6 @@ export function useThreadListActions(): {
     });
   };
   const settleThread = async (thread: EnvironmentThreadShell) => {
-    // Awaited only for a super thread, so a plain settle claims its pending slot synchronously.
-    const superSettle =
-      thread.source.superThread === undefined ? null : await confirmSuperThreadSettle(thread);
-    if (superSettle === "cancelled") return false;
     const key = scopedThreadKey(thread.environmentId, thread.id);
     const plan = ThreadUndo.planThreadUndo("settle", thread);
     const sequence = ThreadUndo.nextSequence();
@@ -496,7 +489,6 @@ export function useThreadListActions(): {
       ThreadUndo.invalidate("snooze", key);
       claim = ThreadUndo.begin("settle", key);
     });
-    if (succeeded) superSettle?.settleMembers();
     if (claim) {
       if (succeeded) offerUndo(thread, "Settled", claim, plan, sequence);
       else claim.finish();
