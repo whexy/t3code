@@ -2,7 +2,6 @@ import {
   type EnvironmentId,
   OrchestratorMcpFailure,
   type RunId,
-  superThreadGroupId,
   type SuperThreadMapUpdate,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -13,6 +12,7 @@ import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import {
   isCoordinator,
   launchingSuperThread,
+  memberSuperThread,
   recordFollowedRun,
   superThreadGroup,
   superThreadLaunchGroup,
@@ -62,15 +62,18 @@ export const recordPendingForwardedLaunch = Effect.fn(
   const context = yield* readCaller();
   const superThread = yield* callerSuperThread(context);
   if (superThread === undefined) return;
-  if (input.clientRequestId === undefined) {
-    // Another thread in the group still joins once the result returns, only without a replay.
-    if (superThread.id !== context.caller?.id) return;
+  if (input.clientRequestId === undefined && superThread.id === context.caller?.id) {
     return yield* new OrchestratorMcpFailure({
       code: "invalid_request",
       message:
         "A super thread's launch in a linked environment needs a clientRequestId, so a restart can find the thread it started.",
     });
   }
+  // A super thread a person moved out rejoins first, as for a local launch, so the grouping that
+  // runs once the launch returns finds it in its group instead of making it a new one.
+  yield* superThreadLaunchGroup(context.threads, context.caller).pipe(Effect.mapError(unavailable));
+  // Another thread in the group still joins once the result returns, only without a replay.
+  if (input.clientRequestId === undefined) return;
   yield* recordPendingLaunch(context.threads.dispatch, superThread.id, {
     environmentId,
     requestNamespace: context.scope.requestNamespace,
@@ -95,8 +98,15 @@ export const recordForwardedLaunch = Effect.fn("SuperThreadMcp.recordForwardedLa
   const { scope, threads } = context;
   const superThread = yield* callerSuperThread(context);
   if (superThread === undefined) return launched;
-  const forwarding = yield* Effect.serviceOption(PeerForwarding.PeerForwarding);
   const group = superThreadGroup(superThread);
+  const forwarding = yield* Effect.serviceOption(PeerForwarding.PeerForwarding);
+  if (launched.runId !== null) {
+    yield* recordFollowedRun(threads, superThread.id, {
+      environmentId,
+      threadId: launched.threadId,
+      runId: launched.runId,
+    });
+  }
   const joined =
     Option.isNone(forwarding) || group === undefined
       ? "left"
@@ -133,13 +143,6 @@ export const recordForwardedLaunch = Effect.fn("SuperThreadMcp.recordForwardedLa
       }
     }
   }
-  if (launched.runId !== null) {
-    yield* recordFollowedRun(threads, superThread.id, {
-      environmentId,
-      threadId: launched.threadId,
-      runId: launched.runId,
-    });
-  }
   return launched;
 });
 
@@ -163,14 +166,13 @@ const strangerOnMap = Effect.fnUntraced(function* (
   { scope, threads, caller }: Caller,
   update: SuperThreadMapUpdate,
 ) {
-  const groupId = caller === undefined ? undefined : superThreadGroupId(caller.id);
   for (const node of update.upsertNodes ?? []) {
     for (const linked of node.threads ?? []) {
       if (linked.environmentId !== scope.environmentId) continue;
       const shell = yield* threads
         .getThreadShell(linked.threadId)
         .pipe(Effect.orElseSucceed(() => null));
-      if (shell?.group?.id !== groupId || shell?.id === caller?.id) {
+      if (shell == null || caller === undefined || memberSuperThread(shell) !== caller.id) {
         return `Node "${node.id}" links thread ${linked.threadId}, which is not in this super thread's group.`;
       }
     }
