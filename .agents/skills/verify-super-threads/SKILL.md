@@ -78,7 +78,7 @@ scripts/self-hosted/super-thread-model/check.sh deep       # all-faults.cfg: eve
 
 It runs TLC from the repo flake's pinned nixpkgs (`nix shell --inputs-from . nixpkgs#tlaplus`), so nothing else needs installing. It prints one line per run and the directory holding the full TLC output, and exits non-zero on any unexpected result. The expected result is `ok` or `open` on every line.
 
-On a 48-core machine `launch.cfg` explores 240M distinct states in about 9 minutes, `settle.cfg` 37M in 1.5, `wake.cfg` 96M in 4, and the variants finish in a few minutes. TLC keeps its unexplored states on disk under `$TMPDIR`: `launch.cfg` needs about 20 GB free there, and `deep` far more, so run `deep` where a long job with a large disk is not stopped. Run the default on every relevant change, and `deep` before moving the sync commit.
+On a 48-core machine `launch.cfg` explores 240M distinct states in about 9 minutes, `settle.cfg` 37M in 1.5, `wake.cfg` 96M in 4, and the variants finish in a few minutes. TLC keeps its unexplored states on disk under `$TMPDIR`: `launch.cfg` needs about 20 GB free there, and `deep` far more: with `-gzip` it passed 720M distinct states at depth 19 in about 35 minutes with 19 GB of queue and still growing, with one message as with two. Run `deep` where a long job with a large disk is not stopped. Run the default on every relevant change, and `deep` before moving the sync commit.
 
 ## Read a result
 
