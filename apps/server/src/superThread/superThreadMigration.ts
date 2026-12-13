@@ -1,3 +1,6 @@
+// oxlint-disable effecttsgo/node-builtin-import -- randomUUID only makes a move's command id unique; the expected group keeps it from repeating
+import * as NodeCrypto from "node:crypto";
+
 import {
   CommandId,
   type EnvironmentId,
@@ -18,10 +21,12 @@ import { isCoordinator, superThreadGroup } from "./superThreadGroup.ts";
 
 type Threads = ThreadManagement.ThreadManagementService["Service"];
 
-/** Keyed by super thread and thread, so running again changes nothing. */
+/**
+ * Whether the thread is in `group` now. A refused move is not retried under the same command id,
+ * so each attempt gets its own; the expected group makes running again change nothing.
+ */
 const joinGroup = (
   threads: Threads,
-  superThreadId: ThreadId,
   threadId: ThreadId,
   group: ThreadGroup,
   expectedGroup: ThreadGroup | null,
@@ -29,45 +34,49 @@ const joinGroup = (
   threads
     .dispatch({
       type: "thread.group.set",
-      commandId: CommandId.make(`super-thread:migrate:${superThreadId}:${threadId}`),
+      commandId: CommandId.make(`super-thread:migrate:${NodeCrypto.randomUUID()}`),
       threadId,
       group,
       expectedGroup,
     })
-    .pipe(Effect.ignore);
+    .pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    );
 
 /**
  * Puts a super thread from before thread groups, and every member here it recorded, in its group.
  * A member a person already put in another group stays there. Members on other machines are left
- * as they are: this server cannot write there.
+ * as they are: this server cannot write there. The super thread moves last, since the group it
+ * leaves names the members still to move, and the list empties only once every move landed.
  */
 const migrateSuperThread = Effect.fnUntraced(function* (
   threads: Threads,
   hereId: EnvironmentId,
   thread: OrchestrationV2AppThread,
 ) {
-  const recorded = thread.superThread?.members;
-  if (recorded === undefined) return;
+  const recorded = thread.superThread?.members ?? [];
+  if (recorded.length === 0) return;
   const group = isCoordinator(thread) ? superThreadGroup(thread) : undefined;
+  let joined = true;
   if (group !== undefined) {
     const previous = thread.group != null && thread.group.id !== group.id ? thread.group : null;
-    yield* joinGroup(threads, thread.id, thread.id, group, thread.group ?? null);
     // Launches after the move to thread groups formed a group of their own; it moves along.
     if (previous !== null) {
       const { threads: grouped } = yield* threads.getShellSnapshot({ groupId: previous.id });
       for (const member of grouped) {
-        if (member.id !== thread.id)
-          yield* joinGroup(threads, thread.id, member.id, group, previous);
+        if (member.id !== thread.id && member.group != null)
+          joined = (yield* joinGroup(threads, member.id, group, member.group)) && joined;
       }
     }
     for (const member of recorded) {
       if (member.environmentId !== hereId) continue;
-      const shell = yield* threads
-        .getThreadShell(member.threadId)
-        .pipe(Effect.orElseSucceed(() => null));
-      if (shell === null || shell.group != null) continue;
-      yield* joinGroup(threads, thread.id, member.threadId, group, null);
+      const shell = yield* threads.getThreadShell(member.threadId);
+      if (shell === null || shell.deletedAt !== null || shell.group != null) continue;
+      joined = (yield* joinGroup(threads, member.threadId, group, null)) && joined;
     }
+    if (!joined) return;
+    if (!(yield* joinGroup(threads, thread.id, group, thread.group ?? null))) return;
   }
   yield* threads.dispatch({
     type: "super_thread.members.migrated",
@@ -76,7 +85,10 @@ const migrateSuperThread = Effect.fnUntraced(function* (
   });
 });
 
-/** Migrates every super thread still holding a recorded member list, while Thread groups is on. */
+/**
+ * Migrates every super thread still holding a recorded member list, while Thread groups is on. One
+ * that could not finish keeps its list and is tried again at the next start or turn on.
+ */
 export const migrateSuperThreads = Effect.fn("SuperThread.migrateSuperThreads")(function* () {
   const settings = yield* ServerSettings.ServerSettingsService;
   if (!(yield* settings.getSettings).threadGroupsEnabled) return;
@@ -87,7 +99,7 @@ export const migrateSuperThreads = Effect.fn("SuperThread.migrateSuperThreads")(
   );
   const rows = yield* sql<{ readonly thread_id: ThreadId }>`
     SELECT thread_id FROM orchestration_v2_projection_threads
-    WHERE json_extract(payload_json, '$.superThread.members') IS NOT NULL
+    WHERE json_array_length(payload_json, '$.superThread.members') > 0
       AND deleted_at IS NULL
   `;
   for (const { thread_id } of rows) {

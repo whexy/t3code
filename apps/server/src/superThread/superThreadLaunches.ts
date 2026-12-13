@@ -166,18 +166,16 @@ const make = Effect.gen(function* () {
     return joined.pipe(
       Effect.retry({ schedule: retry, while: linkUnreachable }),
       Effect.matchEffect({
+        // The pending launch ends last: until then a restart can still find the run to follow.
         onSuccess: (launched) =>
-          endPendingLaunch(threads.dispatch, superThread.id, launch).pipe(
-            Effect.andThen(
-              launched.runId === null
-                ? Effect.void
-                : recordFollowedRun(threads, superThread.id, {
-                    environmentId: launch.environmentId,
-                    threadId: launched.threadId,
-                    runId: launched.runId,
-                  }),
-            ),
-          ),
+          (launched.runId === null
+            ? Effect.void
+            : recordFollowedRun(threads, superThread.id, {
+                environmentId: launch.environmentId,
+                threadId: launched.threadId,
+                runId: launched.runId,
+              })
+          ).pipe(Effect.andThen(endPendingLaunch(threads.dispatch, superThread.id, launch))),
         onFailure: (error) =>
           Effect.logWarning("The linked environment refused a replayed launch.", {
             cause: error,
@@ -226,7 +224,8 @@ export const replayPendingLaunches = Effect.fn("SuperThread.replayPendingLaunche
         ),
         Effect.ignoreCause({ log: true }),
       ),
-    { discard: true },
+    // One super thread's unreachable link must not hold back another's replays.
+    { discard: true, concurrency: "unbounded" },
   );
 });
 

@@ -11,7 +11,7 @@ import {
   type ThreadGroup,
   type ThreadId,
 } from "@t3tools/contracts";
-import { isSuperThreadCoordinator } from "@t3tools/shared/superThreadAwareness";
+import { isSuperThreadCoordinator, memberSuperThread } from "@t3tools/shared/superThreadAwareness";
 import * as Effect from "effect/Effect";
 
 import { newGroupFor } from "../orchestration-v2/threadGroups.ts";
@@ -32,18 +32,7 @@ type LaunchingThread = Pick<
 >;
 
 export const isCoordinator = isSuperThreadCoordinator;
-
-/**
- * The super thread whose group `thread` is in, unless it is that super thread itself. A subagent
- * copies its parent's group, so only a listed thread is a member.
- */
-export const memberSuperThread = (
-  thread: Pick<OrchestrationV2ThreadShell, "id" | "group" | "lineage">,
-): ThreadId | undefined => {
-  if (!isListedThreadLineage(thread.lineage)) return undefined;
-  const superThreadId = superThreadIdOfGroup(thread.group?.id);
-  return superThreadId === thread.id ? undefined : superThreadId;
-};
+export { memberSuperThread };
 
 /** A super thread's own group, keeping a name a person gave it. */
 export const superThreadGroup = (thread: LaunchingThread): ThreadGroup | undefined => {
@@ -71,7 +60,7 @@ const launchingThread = Effect.fnUntraced(function* (
 /**
  * The group a launch by `caller` creates its thread in, so the thread is a member from its first
  * write: the super thread's group when the launch belongs to a super thread or one of its members.
- * A super thread a person moved out of its group rejoins it first.
+ * A super thread here that a person moved out of its group rejoins it first.
  */
 export const superThreadLaunchGroup = Effect.fn("SuperThread.launchGroup")(function* (
   threads: Pick<Threads, "getThreadShell" | "dispatch">,
@@ -79,21 +68,25 @@ export const superThreadLaunchGroup = Effect.fn("SuperThread.launchGroup")(funct
 ) {
   const owner = yield* launchingThread(threads, caller);
   if (owner === undefined) return undefined;
-  if (!isCoordinator(owner)) {
+  const superThread = yield* launchingSuperThread(threads, owner);
+  // A member whose super thread is on another machine launches into the group it is in.
+  if (superThread === undefined) {
     return superThreadIdOfGroup(owner.group?.id) === undefined
       ? undefined
       : (owner.group ?? undefined);
   }
-  const group = superThreadGroup(owner);
-  if (group !== undefined && owner.group?.id !== group.id) {
+  const group = superThreadGroup(superThread);
+  if (group !== undefined && superThread.group?.id !== group.id) {
     // Refused while Thread groups is off or once the person moved it again; the launch goes on.
     yield* threads
       .dispatch({
         type: "thread.group.set",
-        commandId: CommandId.make(`super-thread:rejoin:${owner.id}:${NodeCrypto.randomUUID()}`),
-        threadId: owner.id,
+        commandId: CommandId.make(
+          `super-thread:rejoin:${superThread.id}:${NodeCrypto.randomUUID()}`,
+        ),
+        threadId: superThread.id,
         group,
-        expectedGroup: owner.group ?? null,
+        expectedGroup: superThread.group ?? null,
       })
       .pipe(Effect.ignore);
   }

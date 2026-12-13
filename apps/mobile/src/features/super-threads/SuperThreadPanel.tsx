@@ -9,9 +9,8 @@ import {
   type ScopedThreadRef,
   type SuperThreadMap as SuperThreadMapState,
   type SuperThreadMember,
-  superThreadGroupId,
 } from "@t3tools/contracts";
-import { isSuperThreadCoordinator } from "@t3tools/shared/superThreadAwareness";
+import { isSuperThreadCoordinator, memberSuperThread } from "@t3tools/shared/superThreadAwareness";
 import { use, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
@@ -259,7 +258,6 @@ function SuperThreadMembers(props: {
   const shells = useThreadShells();
   const projects = useProjects();
   const { savedConnectionsById } = useSavedRemoteConnections();
-  const groupId = superThreadGroupId(props.threadRef.threadId);
   const onMap = new Set(
     (props.map?.nodes ?? []).flatMap((node) =>
       (node.threads ?? []).map((thread) => scopedThreadKey(thread.environmentId, thread.threadId)),
@@ -268,10 +266,8 @@ function SuperThreadMembers(props: {
   const held = shells
     .filter(
       (shell) =>
-        groupId !== undefined &&
-        shell.group?.id === groupId &&
+        memberSuperThread(shell) === props.threadRef.threadId &&
         shell.deletedAt === null &&
-        shell.id !== props.threadRef.threadId &&
         !onMap.has(scopedThreadKey(shell.environmentId, shell.id)),
     )
     .sort((left, right) => left.createdAt.localeCompare(right.createdAt));

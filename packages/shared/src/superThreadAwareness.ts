@@ -2,6 +2,7 @@ import {
   isListedThreadLineage,
   type OrchestrationV2ThreadShell,
   superThreadIdOfGroup,
+  type ThreadId,
 } from "@t3tools/contracts";
 
 import {
@@ -15,15 +16,24 @@ export const isSuperThreadCoordinator = (
 ): boolean => thread.superThread !== undefined && isListedThreadLineage(thread.lineage);
 
 /**
+ * The super thread whose group `thread` is in, unless it is that super thread itself. A subagent
+ * copies its parent's group, so only a listed thread is a member.
+ */
+export const memberSuperThread = (
+  thread: Pick<OrchestrationV2ThreadShell, "id" | "group" | "lineage">,
+): ThreadId | undefined => {
+  if (!isListedThreadLineage(thread.lineage)) return undefined;
+  const superThreadId = superThreadIdOfGroup(thread.group?.id);
+  return superThreadId === thread.id ? undefined : superThreadId;
+};
+
+/**
  * A member reports to its super thread, which is woken for each of its outcomes, so a member
  * never alerts the user itself: the user did not brief it and has nothing to check on it.
  */
 export const isSuperThreadMember = (
-  thread: Pick<OrchestrationV2ThreadShell, "id" | "group">,
-): boolean => {
-  const superThreadId = superThreadIdOfGroup(thread.group?.id);
-  return superThreadId !== undefined && superThreadId !== thread.id;
-};
+  thread: Pick<OrchestrationV2ThreadShell, "id" | "group" | "lineage">,
+): boolean => memberSuperThread(thread) !== undefined;
 
 export type SuperThreadMemberActivity = Pick<
   OrchestrationV2ThreadShell,

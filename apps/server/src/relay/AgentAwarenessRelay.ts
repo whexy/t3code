@@ -931,7 +931,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
         groupId,
       });
       return superThreadMembersHoldCompletion(
-        members.filter((member) => member.id !== thread.id),
+        members.filter((member) => memberSuperThread(member) === thread.id),
         (record.superThread?.following?.length ?? 0) > 0,
       );
     },

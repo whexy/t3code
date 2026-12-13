@@ -1357,7 +1357,7 @@ export const buildMessages = (sample: Sample) => {
   const scheduled = testCase.setup.precedingScheduledResponse;
   const inlineContext = [
     superThreadRoleContext({
-      ...(testCase.setup.superThread ? { superThread: {} } : {}),
+      ...(testCase.setup.superThread ? { superThread: { members: [] } } : {}),
       lineage: {
         parentThreadId: null,
         relationshipToParent: null,
