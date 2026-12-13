@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import {
@@ -182,8 +183,11 @@ export type SuperThreadAlarm = typeof SuperThreadAlarm.Type;
 
 /** Present only on a super thread, fixed at creation. Its members are its group's threads. */
 export const SuperThreadState = Schema.Struct({
-  /** Members recorded before super threads used thread groups; only their migration reads it. */
-  members: Schema.optionalKey(Schema.Array(SuperThreadMember)),
+  /**
+   * Members recorded before super threads used thread groups, which only their migration reads;
+   * empty once migrated. Clients from before then require the key.
+   */
+  members: Schema.Array(SuperThreadMember).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   /** Absent until the agent draws one. */
   map: Schema.optionalKey(SuperThreadMap),
   /** Absent while no forwarded launch awaits its answer. */
@@ -204,14 +208,14 @@ export type SuperThreadState = typeof SuperThreadState.Type;
  */
 export const SuperThreadShellState = Schema.Struct({
   /** Always empty: clients from before super threads used thread groups require the key. */
-  members: Schema.optionalKey(Schema.Array(SuperThreadMember)),
+  members: SuperThreadState.fields.members,
   alarm: SuperThreadState.fields.alarm,
 });
 export type SuperThreadShellState = typeof SuperThreadShellState.Type;
 
 /** Server-only commands. Each refuses a thread that is not a super thread. */
 export const SuperThreadInternalCommand = Schema.Union([
-  /** Drops the members recorded before super threads used thread groups, once they joined it. */
+  /** Empties the members recorded before super threads used thread groups, once they joined it. */
   Schema.Struct({
     type: Schema.Literal("super_thread.members.migrated"),
     commandId: CommandId,

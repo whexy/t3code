@@ -150,7 +150,7 @@ it.layer(layerTest)("super threads", (it) => {
         yield* create(orchestrator, ordinaryThreadId);
         const stateOf = (threadId: ThreadId) =>
           orchestrator.getThreadProjection(threadId).pipe(Effect.map((p) => p.thread.superThread));
-        assert.deepEqual(yield* stateOf(superThreadId), {});
+        assert.deepEqual(yield* stateOf(superThreadId), { members: [] });
         assert.isUndefined(yield* stateOf(ordinaryThreadId));
         // A group id names its super thread, so an id it cannot hold is refused.
         assert.instanceOf(
@@ -319,7 +319,7 @@ it.layer(layerTest)("super threads", (it) => {
         // An unreachable link is retried; a refusal ends its launch. The launched thread joins
         // the super thread's group there.
         const state = (yield* orchestrator.getThreadProjection(superThreadId)).thread.superThread;
-        assert.deepEqual(state, {});
+        assert.deepEqual(state, { members: [] });
         assert.deepEqual(joined, [
           { threadId: ThreadId.make("thread-landed"), groupId: `super-${superThreadId}` },
         ]);
@@ -346,9 +346,13 @@ it.layer(layerTest)("super threads", (it) => {
         const superThreadId = ThreadId.make("thread-legacy-super");
         const member = ThreadId.make("thread-legacy-member");
         const kept = ThreadId.make("thread-legacy-kept");
+        const launched = ThreadId.make("thread-legacy-launched");
         const mine = { id: "mine", name: "Mine" };
-        yield* create(orchestrator, superThreadId, { superThread: true });
+        // Thread groups put the super thread and a later launch in a group of their own.
+        const launchGroup = { id: "launch-group", name: "Launches" };
+        yield* create(orchestrator, superThreadId, { superThread: true, group: launchGroup });
         yield* create(orchestrator, member);
+        yield* create(orchestrator, launched, { group: launchGroup });
         yield* create(orchestrator, kept, { group: mine });
         // What an older server wrote: the member list on the super thread.
         const members = [
@@ -378,9 +382,10 @@ it.layer(layerTest)("super threads", (it) => {
         assert.equal(yield* groupOf(member), `super-${superThreadId}`);
         // A person's own group wins over the old list.
         assert.equal(yield* groupOf(kept), "mine");
+        assert.equal(yield* groupOf(launched), `super-${superThreadId}`);
         assert.deepEqual(
           (yield* orchestrator.getThreadProjection(superThreadId)).thread.superThread,
-          {},
+          { members: [] },
         );
       }),
   );

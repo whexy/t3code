@@ -1322,7 +1322,7 @@ export const buildMessages = (sample: Sample) => {
       : projectComposerContextForProvider({ text: testCase.prompt, ...testCase.promptContext });
   const inlineContext = [
     superThreadRoleContext({
-      ...(testCase.setup.superThread ? { superThread: {} } : {}),
+      ...(testCase.setup.superThread ? { superThread: { members: [] } } : {}),
       lineage: {
         parentThreadId: null,
         relationshipToParent: null,

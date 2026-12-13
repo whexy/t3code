@@ -13,6 +13,7 @@ import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2Pendi
 import {
   isSuperThreadCoordinator,
   isSuperThreadMember,
+  memberSuperThread,
   superThreadMembersHoldCompletion,
 } from "@t3tools/shared/superThreadAwareness";
 import { superThreadGroupId } from "@t3tools/contracts";
@@ -306,7 +307,9 @@ export function startThreadNotifications(
       groupId !== undefined &&
       superThreadMembersHoldCompletion(
         [...watched.values()].flatMap((entry) =>
-          (entry.shellsByGroup().get(groupId) ?? []).filter((shell) => shell.id !== thread.id),
+          (entry.shellsByGroup().get(groupId) ?? []).filter(
+            (shell) => memberSuperThread(shell) === thread.id,
+          ),
         ),
       )
     );
