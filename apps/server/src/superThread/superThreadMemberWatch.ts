@@ -22,6 +22,7 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import { FollowRetrySchedule } from "../peer/RemoteDelegation.ts";
 import { forkParked } from "../serverActivation.ts";
+import { isCoordinator, memberSuperThread } from "./superThreadGroup.ts";
 import { alarmDueAt, alarmRingCommandId, memberWakeCommandId } from "./superThreadWake.ts";
 
 /** How long one wait on a member's run in a linked environment lasts before it waits again. */
@@ -49,8 +50,8 @@ const isFinal = (error: OrchestratorMcpFailure) =>
 
 /**
  * Wakes a super thread when one of its members finishes a run, fails, or starts waiting for the
- * person, and when its alarm comes due. Members here are read from this server's events; a run
- * the super thread started on a member in a linked environment is followed there, as
+ * person, and when its alarm comes due. A member here is a thread in its group, read from this
+ * server's events; a run the super thread started in a linked environment is followed there, as
  * RemoteDelegation follows a remote task.
  */
 export class SuperThreadMemberWatch extends Context.Service<
@@ -72,28 +73,9 @@ const make = Effect.gen(function* () {
   // Followers live as long as this service, so shutting down stops them.
   const followers = yield* Scope.Scope;
 
-  /** Local member → the super threads here that launched it, and each super thread's members. */
-  const groupsOf = new Map<ThreadId, Set<ThreadId>>();
-  const membersOf = new Map<ThreadId, ReadonlyArray<ThreadId>>();
   const following = new Set<string>();
   /** Each super thread's alarm timer, by the `setAt` of the alarm it serves. */
   const alarms = new Map<ThreadId, { readonly setAt: string; readonly fiber: Fiber.Fiber<void> }>();
-
-  const index = (thread: OrchestrationV2AppThread) => {
-    for (const member of membersOf.get(thread.id) ?? []) groupsOf.get(member)?.delete(thread.id);
-    const members =
-      thread.superThread === undefined || thread.deletedAt !== null
-        ? []
-        : thread.superThread.members
-            .filter((member) => member.environmentId === hereId)
-            .map((member) => member.threadId);
-    membersOf.set(thread.id, members);
-    for (const member of members) {
-      const groups = groupsOf.get(member) ?? new Set();
-      groups.add(thread.id);
-      groupsOf.set(member, groups);
-    }
-  };
 
   const wake = (
     superThreadId: ThreadId,
@@ -113,32 +95,37 @@ const make = Effect.gen(function* () {
       })
       .pipe(Effect.asVoid);
 
-  const wakeGroups = Effect.fnUntraced(function* (
+  /** Wakes the super thread here whose group the member is in; one on another machine follows it. */
+  const wakeSuperThread = Effect.fnUntraced(function* (
     memberId: ThreadId,
     runId: SuperThreadMemberRun["runId"],
     outcome: SuperThreadMemberOutcome,
     requestId?: string,
   ) {
-    const groups = groupsOf.get(memberId);
-    if (groups === undefined || groups.size === 0) return;
-    const { title } = yield* projections.getThread(memberId);
-    for (const superThreadId of groups) {
-      yield* wake(
-        superThreadId,
-        { environmentId: hereId, threadId: memberId, runId },
-        outcome,
-        title,
-        requestId,
-      ).pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning("waking a super thread for its member failed", {
-            superThreadId,
-            memberId,
-            cause,
-          }),
-        ),
-      );
+    const member = yield* projections.getThread(memberId);
+    const superThreadId = memberSuperThread(member);
+    if (superThreadId === undefined) return;
+    const superThread = yield* projections
+      .getThread(superThreadId)
+      .pipe(Effect.orElseSucceed(() => null));
+    if (superThread === null || superThread.deletedAt !== null || !isCoordinator(superThread)) {
+      return;
     }
+    yield* wake(
+      superThreadId,
+      { environmentId: hereId, threadId: memberId, runId },
+      outcome,
+      member.title,
+      requestId,
+    ).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("waking a super thread for its member failed", {
+          superThreadId,
+          memberId,
+          cause,
+        }),
+      ),
+    );
   });
 
   /** How this server reads a member's thread there: as its super thread, one namespace per group. */
@@ -260,7 +247,9 @@ const make = Effect.gen(function* () {
   const superThreadOf = (event: OrchestrationV2DomainEvent) => {
     if (!event.type.startsWith("thread.") || !("payload" in event)) return undefined;
     const thread = event.payload as Partial<OrchestrationV2AppThread>;
-    return thread.id === event.threadId && thread.superThread !== undefined
+    return thread.id === event.threadId &&
+      thread.lineage !== undefined &&
+      isCoordinator({ superThread: thread.superThread, lineage: thread.lineage })
       ? (thread as OrchestrationV2AppThread)
       : undefined;
   };
@@ -270,7 +259,6 @@ const make = Effect.gen(function* () {
     function* (event) {
       const superThread = superThreadOf(event);
       if (superThread !== undefined) {
-        index(superThread);
         yield* syncAlarm(superThread);
         if (superThread.deletedAt === null) yield* followAll(superThread);
         return;
@@ -278,7 +266,7 @@ const make = Effect.gen(function* () {
       if (event.type === "run.updated") {
         const status = event.payload.status;
         if (status !== "completed" && status !== "failed") return;
-        yield* wakeGroups(event.threadId, event.payload.id, status);
+        yield* wakeSuperThread(event.threadId, event.payload.id, status);
         return;
       }
       if (
@@ -287,7 +275,7 @@ const make = Effect.gen(function* () {
         WAITS_FOR_PERSON.has(event.payload.kind) &&
         event.runId !== undefined
       ) {
-        yield* wakeGroups(event.threadId, event.runId, "waiting", event.payload.id);
+        yield* wakeSuperThread(event.threadId, event.runId, "waiting", event.payload.id);
       }
     },
     (effect, event) =>
@@ -309,12 +297,11 @@ const make = Effect.gen(function* () {
           Effect.ignoreCause({ log: true }),
           Effect.forkIn(followers, { startImmediately: true }),
         );
-        // A settled super thread wakes for nothing; it is indexed when it next unsettles.
+        // A settled super thread rings and follows nothing until it next unsettles.
         const { threads } = yield* projections.getShellSnapshot({ unsettledOnly: true });
         for (const shell of threads) {
-          if (shell.superThread === undefined) continue;
+          if (shell.superThread === undefined || !isCoordinator(shell)) continue;
           const thread = yield* projections.getThread(shell.id);
-          index(thread);
           yield* syncAlarm(thread);
           yield* followAll(thread);
         }

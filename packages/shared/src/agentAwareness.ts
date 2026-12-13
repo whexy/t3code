@@ -123,7 +123,7 @@ export interface ProjectThreadAwarenessV2Input {
     | "pendingRuntimeRequest"
     | "settledOverride"
     | "status"
-    | "superThreadMemberOf"
+    | "group"
     | "title"
     | "updatedAt"
   >;

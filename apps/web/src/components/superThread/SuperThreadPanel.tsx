@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import { useAtomValue } from "@effect/atom-react";
 import { SUPER_THREAD_MAP_STATE_LABELS } from "@t3tools/client-runtime/state/super-thread-map";
 import type {
@@ -21,9 +22,11 @@ import {
   nodeStatesKey,
   SUPER_THREAD_MAP_STATE_ORDER,
 } from "./superThreadMapState";
+import { useSuperThreadGroupMembers } from "./superThreadGroupMembers";
 import { SuperThreadMembers } from "./SuperThreadMembers";
 import { SuperThreadPanelHeading } from "./SuperThreadPanelHeading";
 import { useSuperThreadPanelLook } from "./superThreadPanelSeen";
+import { isSuperThreadCoordinator } from "@t3tools/shared/superThreadAwareness";
 
 function membersNotOnMap(
   members: ReadonlyArray<SuperThreadMember>,
@@ -110,7 +113,8 @@ export function SuperThreadPanel(props: {
   const shell = useQuietThreadShell(threadRef);
   const detail = useQuietThreadProjection(threadRef);
   const seenAt = useSuperThreadPanelLook(threadRef, props.visible);
-  if (shell !== null && shell.source.superThread === undefined) {
+  const members = useSuperThreadGroupMembers(threadRef);
+  if (shell !== null && !isSuperThreadCoordinator(shell.source)) {
     return (
       <Empty className="h-full">
         <EmptyHeader>
@@ -121,9 +125,7 @@ export function SuperThreadPanel(props: {
     );
   }
   if (shell === null || detail === null) return <SuperThreadPanelSkeleton />;
-  const superThread = detail.projection.thread.superThread;
-  const members = superThread?.members ?? shell.source.superThread?.members ?? [];
-  const map = superThread?.map ?? null;
+  const map = detail.projection.thread.superThread?.map ?? null;
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Takes focus when the panel opens, so a map row's hover card doesn't open by itself. */}
