@@ -50,6 +50,24 @@ const CAPABILITIES = [
       "Off turns T3 Connect off while other remote access stays. Leaving remote out of clients turns it off too.",
   },
   {
+    key: "linkedEnvironments",
+    title: "Linked environments",
+    description:
+      "Turning this off disables new and existing links. Users can still unlink environments.",
+  },
+  {
+    key: "previewTunnel",
+    title: "Preview tunnel",
+    description:
+      "Turning this off prevents clients from reaching local ports through the preview tunnel.",
+  },
+  {
+    key: "worktreeLayoutCommands",
+    title: "Worktree layout commands",
+    description:
+      "Turning this off blocks commands in project worktree layouts, even if previously approved.",
+  },
+  {
     key: "webhookTasks",
     title: "Webhook tasks",
     description:
