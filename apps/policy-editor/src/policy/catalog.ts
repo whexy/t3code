@@ -1,4 +1,4 @@
-import { DEFAULT_SERVER_SETTINGS, ServerSettings } from "@t3tools/contracts";
+import { DEFAULT_SERVER_SETTINGS, ServerSettings } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 import * as AST from "effect/SchemaAST";
 
@@ -18,6 +18,10 @@ const legacy = (replacement: string) =>
  * and legacy inputs a newer setting replaced. The editor hides them and refuses a file naming them.
  */
 export const HIDDEN_SETTINGS: ReadonlyMap<string, string> = new Map([
+  [
+    "providerDisplayNamesMigrated",
+    "State the server keeps to avoid renaming providers more than once.",
+  ],
   [
     "projectSettingsFolded",
     "State the server keeps: it records that old per-project settings were folded in once.",

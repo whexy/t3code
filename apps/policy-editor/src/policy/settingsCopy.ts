@@ -2,7 +2,7 @@
 // Settings managed outside that page (Usage tab, `t3 theme`, thread tags) get sections of their own.
 // A path missing here still shows, under "Other settings", with a control from its schema.
 
-import { MAX_WORKFLOW_SKIPPED_RUNS_KEPT } from "@t3tools/contracts";
+import { MAX_WORKFLOW_SKIPPED_RUNS_KEPT } from "@t3tools/contracts/settings";
 
 import { SPEECH_MODELS } from "../../../server/src/speech/model.ts";
 
@@ -38,6 +38,7 @@ export const SETTINGS_SECTIONS: ReadonlyArray<{ readonly id: string; readonly la
   { id: "theme", label: "Theme" },
   { id: "/settings/browser", label: "Browser" },
   { id: "/settings/devices", label: "Devices" },
+  { id: "/settings/tools", label: "Tools" },
   { id: "/settings/projects", label: "Projects" },
   { id: "/settings/source-control", label: "Source control" },
   { id: "/settings/worktrees", label: "Worktrees" },
@@ -45,6 +46,7 @@ export const SETTINGS_SECTIONS: ReadonlyArray<{ readonly id: string; readonly la
   { id: "/settings/secrets", label: "Secrets" },
   { id: "/settings/maintenance", label: "Maintenance" },
   { id: "/settings/labs", label: "Labs" },
+  { id: "/settings/about", label: "About" },
 ];
 
 export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
@@ -502,6 +504,39 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
     control: "json",
   },
   {
+    path: "mcpServers",
+    section: "/settings/tools",
+    group: "MCP servers",
+    title: "MCP servers",
+    description:
+      "Server configurations by name. Policies are public, so use secret references for credentials.",
+    control: "json",
+  },
+  {
+    path: "dismissedMcpSignIns",
+    section: "/settings/tools",
+    group: "MCP servers",
+    title: "Dismissed sign-in prompts",
+    description: "Server names whose sign-in prompts are hidden in new threads.",
+    control: "json",
+  },
+  {
+    path: "disabledAgentMcpServers",
+    section: "/settings/tools",
+    group: "Found in your agents",
+    title: "Disabled MCP servers",
+    description: "Server names to skip when reading agents’ own configurations.",
+    control: "json",
+  },
+  {
+    path: "disabledSkills",
+    section: "/settings/tools",
+    group: "Skills",
+    title: "Disabled skills",
+    description: "Names of skills to disable for agents in this environment.",
+    control: "json",
+  },
+  {
     path: "defaultProjectScripts",
     section: "/settings/projects",
     group: "Actions",
@@ -789,6 +824,14 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
     ],
   },
   {
+    path: "environmentName",
+    section: "/settings/access",
+    group: "This machine",
+    title: "Environment name",
+    description: null,
+    control: "text",
+  },
+  {
     path: "environmentIcon",
     section: "/settings/access",
     group: "This machine",
@@ -994,6 +1037,15 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
     max: 3650,
   },
   {
+    path: "threadGroupsEnabled",
+    section: "/settings/labs",
+    group: "Beta",
+    title: "Thread groups",
+    description:
+      "Organize threads into groups across clients. Turning this off hides groups and prevents agents from editing them.",
+    control: "switch",
+  },
+  {
     path: "guestSharingEnabled",
     section: "/settings/labs",
     group: "Beta",
@@ -1032,12 +1084,12 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
     control: "switch",
   },
   {
-    path: "simlockDeviceHostsEnabled",
+    path: "backgroundCompactionEnabled",
     section: "/settings/labs",
     group: "Beta",
-    title: "Simlock device hosts (alpha)",
+    title: "Background compaction",
     description:
-      "Let the Device panel lease simulators and emulators from your own Simlock pool, added in Devices. An alpha that may change or break. T3 Code never installs Simlock.",
+      "Let agents compact context while a turn runs. Codex picks up changes on the next turn.",
     control: "switch",
   },
   {
@@ -1071,5 +1123,13 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
           "Agents also report T3 Code problems they hit on their own, such as a T3 tool that failed.",
       },
     ],
+  },
+  {
+    path: "githubStarPromptDismissed",
+    section: "/settings/about",
+    group: null,
+    title: "Hide the GitHub star prompt",
+    description: null,
+    control: "switch",
   },
 ];
