@@ -19,6 +19,10 @@ const legacy = (replacement: string) =>
  */
 export const HIDDEN_SETTINGS: ReadonlyMap<string, string> = new Map([
   [
+    "providerDisplayNamesMigrated",
+    "State the server keeps to avoid renaming providers more than once.",
+  ],
+  [
     "projectSettingsFolded",
     "State the server keeps: it records that old per-project settings were folded in once.",
   ],
