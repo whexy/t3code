@@ -725,29 +725,24 @@ jobs:
           vp install --lockfile-only
           vp install --frozen-lockfile --filter=@t3tools/mobile...
 
-      # React Native's Podfile routes C, C++ and Objective-C compiles through
-      # ccache when USE_CCACHE=1; Swift still compiles cold. ccache sees the
-      # xcrun shim, not the selected Xcode's clang, so the key names Xcode.
-      - name: Install ccache
-        id: ccache
+      # Persistent runners share the store directly. Hosted runners need a new
+      # immutable snapshot only when native inputs change.
+      - name: Identify Xcode cache
+        id: cas
         if: steps.secrets.outputs.present == 'true'
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
-          command -v ccache > /dev/null || brew install ccache
-          echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
-          echo "start=$(date +%s)" >> "$GITHUB_OUTPUT"
-          echo "xcode=$(xcodebuild -version | tr -s ' \n' '-' | sed 's/-$//')" >> "$GITHUB_OUTPUT"
+          xcode="$(xcodebuild -version | tr -s ' \n' '-' | sed 's/-$//')"
+          echo "prefix=ios-cas-v1-$RUNNER_ARCH-$xcode-" >> "$GITHUB_OUTPUT"
+          echo "IOS_CAS_PATH=$HOME/Library/Caches/t3-ios-cas/$xcode" >> "$GITHUB_ENV"
 
-      # A self-hosted runner keeps ~/.ccache itself.
-      - name: Restore ccache
+      - name: Restore Xcode compilation cache
+        id: restore-cas
         if: steps.secrets.outputs.present == 'true' && runner.environment == 'github-hosted'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.ccache
-          key: ios-ccache-v1-${{ steps.ccache.outputs.xcode }}-${{ github.run_id }}
-          restore-keys: ios-ccache-v1-${{ steps.ccache.outputs.xcode }}-
+          path: ${{ env.IOS_CAS_PATH }}
+          key: ${{ steps.cas.outputs.prefix }}${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/modules/**', 'apps/mobile/plugins/**', 'apps/mobile/app.config.*', 'patches/**') }}
+          restore-keys: ${{ steps.cas.outputs.prefix }}
 
       - name: Import signing credentials
         if: steps.secrets.outputs.present == 'true'
@@ -794,8 +789,6 @@ jobs:
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          USE_CCACHE: "1"
-          CCACHE_BASEDIR: ${{ github.workspace }}
           # Prebuild writes these into Info.plist only; without the secret, push stays off.
           T3CODE_PUSH_URL: https://t3-push.clusters.work
           T3CODE_PUSH_TOKEN: ${{ secrets.T3_PUSH_PHONE_TOKEN }}
@@ -806,11 +799,23 @@ jobs:
           echo "IOS_TEAM_ID=$team" >> "$GITHUB_ENV"
           echo "IOS_FINGERPRINT=$fingerprint" >> "$GITHUB_ENV"
           ./node_modules/.bin/expo prebuild --platform ios --clean
-          ccache --zero-stats > /dev/null
+          root="$(cd "$GITHUB_WORKSPACE" && pwd -P)"
+          # The Pods project lives below ios/. Its project mapping misses
+          # workspace packages and the pnpm store under the checkout root.
+          mapping="\"$root=/^wt\""
+          started=$SECONDS
           workspace="$(echo ios/*.xcworkspace)"
           # The share extension's target carries no team of its own.
           archive() {
-            xcodebuild archive -quiet \
+            xcodebuild archive \
+              -derivedDataPath "$root/node_modules/.cache/ios-derived-data" \
+              COMPILATION_CACHE_ENABLE_CACHING=YES \
+              COMPILATION_CACHE_CAS_PATH="$IOS_CAS_PATH" \
+              COMPILATION_CACHE_LIMIT_SIZE=4G \
+              CLANG_ENABLE_PREFIX_MAPPING=YES CLANG_ENABLE_PROJECT_PREFIX_MAPPING=YES \
+              SWIFT_ENABLE_PREFIX_MAPPING=YES SWIFT_ENABLE_PROJECT_PREFIX_MAPPING=YES \
+              CLANG_OTHER_PREFIX_MAPPINGS="$mapping" SWIFT_OTHER_PREFIX_MAPPINGS="$mapping" \
+              COMPILER_INDEX_STORE_ENABLE=NO \
               -workspace "$workspace" -scheme "$(basename "$workspace" .xcworkspace)" \
               -configuration Release -destination generic/platform=iOS \
               -archivePath "$RUNNER_TEMP/T3Code.xcarchive" \
@@ -818,7 +823,7 @@ jobs:
               -allowProvisioningUpdates \
               -authenticationKeyPath "$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8" \
               -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-              2>&1 | tee "$RUNNER_TEMP/archive.log"
+              2>&1 | tee "$RUNNER_TEMP/archive.log" | awk '/error:|ARCHIVE FAILED|cacheable tasks? /'
           }
           # Provisioning asks Apple before anything compiles, and Apple sometimes
           # times out; one more try is cheap next to a whole new run.
@@ -827,6 +832,10 @@ jobs:
             echo "::warning::Apple's provisioning service failed; archiving again in 60s."
             sleep 60
             archive
+          fi
+          echo "Xcode archive took $((SECONDS - started))s" >> "$GITHUB_STEP_SUMMARY"
+          if ! grep -Eo '[0-9]+ hits? / [0-9]+ cacheable tasks? \([0-9]+%\)' "$RUNNER_TEMP/archive.log" >> "$GITHUB_STEP_SUMMARY"; then
+            echo "::warning::Xcode reported no compilation cache metrics."
           fi
           built="$(/usr/libexec/PlistBuddy -c 'Print :EXUpdatesRuntimeVersion' "$RUNNER_TEMP"/T3Code.xcarchive/Products/Applications/*.app/Expo.plist)"
           if [[ "$built" != "$T3CODE_FORK_IOS_RUNTIME_VERSION" ]]; then
@@ -894,34 +903,12 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
           rm -f "$RUNNER_TEMP"/AuthKey_*.p8
 
-      # A hit refreshes an entry's mtime, so evicting everything older than this
-      # job keeps exactly what this archive used and the cache never outgrows one
-      # build. An archive that failed used nothing, so it keeps the cache whole.
-      - name: Trim ccache
-        if: ${{ !cancelled() && steps.ccache.outcome == 'success' }}
-        env:
-          START: ${{ steps.ccache.outputs.start }}
-          ARCHIVED: ${{ steps.archive.outcome == 'success' }}
-        run: |
-          ccache --show-stats
-          {
-            echo '<details><summary>ccache</summary>'
-            echo
-            echo '```'
-            ccache --show-stats
-            echo '```'
-            echo '</details>'
-          } >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$ARCHIVED" == true ]]; then
-            ccache --evict-older-than "$(($(date +%s) - START + 60))s"
-          fi
-
-      - name: Save ccache
-        if: ${{ !cancelled() && steps.ccache.outcome == 'success' && runner.environment == 'github-hosted' }}
+      - name: Save Xcode compilation cache
+        if: ${{ !cancelled() && steps.archive.outcome == 'success' && steps.restore-cas.outcome == 'success' && steps.restore-cas.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.ccache
-          key: ios-ccache-v1-${{ steps.ccache.outputs.xcode }}-${{ github.run_id }}
+          path: ${{ env.IOS_CAS_PATH }}
+          key: ${{ steps.restore-cas.outputs.cache-primary-key }}
 
   # The dev OTA lane (self-hosted-dev-ota.yml) targets the newest ios/1.2.N tag
   # and compares HEAD's native fingerprint with the one its message records.
