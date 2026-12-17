@@ -980,7 +980,7 @@ const make = Effect.gen(function* () {
                 name: environment.name,
                 ...(remainingMs < TOKEN_WARNING_MS
                   ? {
-                      warning: `The bridge's token for this server expires ${remainingMs < 86_400_000 ? "within a day" : `in ${Math.floor(remainingMs / 86_400_000)} days`}. Re-pair it on the bridge admin page.`,
+                      warning: `The bridge could not renew its token for this server, which expires ${remainingMs < 86_400_000 ? "within a day" : `in ${Math.floor(remainingMs / 86_400_000)} days`}. Re-pair it on the bridge admin page.`,
                     }
                   : {}),
               };

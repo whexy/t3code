@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - The bridge's listeners are a Node HTTP boundary.
+// oxlint-disable effecttsgo/node-builtin-import -- The bridge's listeners are a Node HTTP boundary.
 /* oxlint-disable t3code/no-raw-mcp-registration -- The bridge is its own MCP server, outside apps/server; Cloudflare Access is its perimeter. */
 import * as NodeHttp from "node:http";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
@@ -14,6 +14,7 @@ import * as Callbacks from "./callbacks.ts";
 import { RequireAccess } from "./cloudflareAccess.ts";
 import * as Environment from "./environment.ts";
 import * as Registry from "./registry.ts";
+import * as Renewal from "./renewal.ts";
 import { BridgeToolkit, BridgeToolkitHandlersLive, reportSessionStatus } from "./tools.ts";
 
 export interface Listener {
@@ -60,7 +61,7 @@ export const layer = (options: {
     options.admin,
     Admin.layer(`http://${options.mcp.host}:${options.mcp.port}`),
   );
-  return Layer.mergeAll(mcp, admin).pipe(
+  return Layer.mergeAll(mcp, admin, Renewal.layer).pipe(
     Layer.provide(Registry.layer(options.dataDir)),
     Layer.provide(FetchHttpClient.layer),
     Layer.provide(Socket.layerWebSocketConstructorGlobal),

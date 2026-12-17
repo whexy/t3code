@@ -424,10 +424,15 @@ Open the admin port in a browser. The sidebar switches between its pages.
   public URL the bridge is reached at. In ChatGPT or Claude, add a custom
   connector with that URL and OAuth, leaving the client ID and secret empty.
 
-Tokens from pairing last 30 days. The admin page shows how long each has left,
-and `list_projects` warns during the last week so the chat can remind you.
-Re-pair with a new link from the same server to refresh one, or to grant
-permissions a token lacks. Tokens paired before usage and source control had
+Tokens from pairing last 30 days. The bridge renews each one about ten days
+before it expires by pairing itself again on that server, which replaces the
+old token and its entry in the server's Connections settings. Renewal needs the
+token to hold every permission (servers paired before the bridge took every
+permission cannot renew until re-paired) and the server to be reachable. The
+admin page shows how long each token has left, and `list_projects` warns
+during the last week, which means renewal has been failing, so the chat can
+remind you. Re-pair with a new link from the same server to refresh one by
+hand, or to grant permissions a token lacks. Tokens paired before usage and source control had
 their own permissions lack them until re-paired.
 
 The bridge needs T3 Code with Orchestrator V2 on each server. A server running
