@@ -1,20 +1,26 @@
 import {
-  ProviderApprovalDecision,
-  ProviderApprovalOption,
   CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
   MessageId,
   ProjectId,
   RuntimeRequestId,
-  SourceControlCloneProtocol,
-  SourceControlProviderKind,
-  THREAD_SEARCH_QUERY_MAX_LENGTH,
   ThreadId,
   TrimmedNonEmptyString,
-  type OrchestrationV2Command,
-  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
-  type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2Command,
+  OrchestrationV2ThreadLaunchWorkspaceStrategy,
+  OrchestrationV2ThreadProjection,
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  DEFAULT_PROVIDER_INTERACTION_MODE,
+  ProviderApprovalDecision,
+  ProviderApprovalOption,
+} from "@t3tools/contracts/providerPolicy";
+import {
+  SourceControlCloneProtocol,
+  SourceControlProviderKind,
+} from "@t3tools/contracts/sourceControl";
+import { THREAD_SEARCH_QUERY_MAX_LENGTH } from "@t3tools/contracts/threadSearch";
 import {
   buildProjectCreateCommand,
   normalizePastedCloneUrl,
@@ -980,7 +986,7 @@ const make = Effect.gen(function* () {
                 name: environment.name,
                 ...(remainingMs < TOKEN_WARNING_MS
                   ? {
-                      warning: `The bridge's token for this server expires ${remainingMs < 86_400_000 ? "within a day" : `in ${Math.floor(remainingMs / 86_400_000)} days`}. Re-pair it on the bridge admin page.`,
+                      warning: `The bridge could not renew its token for this server, which expires ${remainingMs < 86_400_000 ? "within a day" : `in ${Math.floor(remainingMs / 86_400_000)} days`}. Re-pair it on the bridge admin page.`,
                     }
                   : {}),
               };
