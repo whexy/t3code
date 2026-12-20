@@ -214,7 +214,7 @@ import {
   type VoiceInputPersistentDraft,
 } from "../../speech/useEnvironmentSpeechInput";
 import {
-  ComposerDictationLevelPill,
+  ComposerDictationLevel,
   ComposerSpeechControls,
   ComposerSpeechNotice,
 } from "./ComposerSpeechButton";
@@ -2440,7 +2440,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     label: activeThread?.title ?? null,
     presented: !hiddenThread,
     allowDraftEdits: true,
-    readsActivity: false,
+    liveText: "composer",
     offerSetup: false,
     inlineSetup: true,
     persistentDraft: questionAttachmentTarget
@@ -2577,7 +2577,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         props.scrollToEndShown && !composerSuggestionsVisible ? "mb-12" : "mb-2",
       )}
     >
-      <ComposerDictationLevelPill
+      <ComposerDictationLevel
+        size="pill"
         ownerKey={questionAttachmentTarget ?? composerDraftTargetKey}
         live={speechInput.state.phase === "recording"}
       />

@@ -3979,6 +3979,7 @@
   "1b2183fa95a0b204": [["provider"], " via ", ["environment"]],
   "f9aca37d9d1c0ab4": "Röstinmatningen har inget utkast att spela in i.",
   "1b97c33e42a717f1": "Utkastets miljö är inte tillgänglig för att städa transkriptionen.",
+  "9700e17e82810bc3": "Den delvisa transkriptionen finns i ditt utkast. Granska den innan du skickar.",
   "1db011556ef33d67": "Den ursprungliga transkriptionen lades till.",
   "6efe47ed9a984825": "Det gick inte att städa transkriptionen",
   "148bdf408bc16284": "Kommandot t3 är inte tillgängligt.",

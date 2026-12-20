@@ -4252,6 +4252,7 @@
   "1b2183fa95a0b204": [["provider"], " via ", ["environment"]],
   "f9aca37d9d1c0ab4": "La saisie vocale n’a aucun brouillon dans lequel enregistrer.",
   "1b97c33e42a717f1": "L’environnement du brouillon n’est pas disponible pour nettoyer la transcription.",
+  "9700e17e82810bc3": "La transcription partielle est dans votre brouillon. Relisez-la avant de l’envoyer.",
   "1db011556ef33d67": "La transcription d’origine a été ajoutée.",
   "6efe47ed9a984825": "Échec du nettoyage de la transcription",
   "148bdf408bc16284": "La commande t3 n’est pas disponible.",

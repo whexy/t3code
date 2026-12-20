@@ -4386,6 +4386,7 @@
   "1b2183fa95a0b204": [["provider"], " über ", ["environment"]],
   "f9aca37d9d1c0ab4": "Die Spracheingabe hat keinen Entwurf, in den sie aufnehmen kann.",
   "1b97c33e42a717f1": "Die Umgebung des Entwurfs ist für die Transkriptbereinigung nicht verfügbar.",
+  "9700e17e82810bc3": "Das Teiltranskript steht in deinem Entwurf. Prüfe es vor dem Senden.",
   "1db011556ef33d67": "Das ursprüngliche Transkript wurde eingefügt.",
   "6efe47ed9a984825": "Transkriptbereinigung fehlgeschlagen",
   "148bdf408bc16284": "Der t3-Befehl ist nicht verfügbar.",

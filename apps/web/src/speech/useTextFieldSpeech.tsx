@@ -4,7 +4,6 @@ import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
 import {
   ComposerDictationLevel,
-  ComposerDictationLevelPill,
   ComposerSpeechControls,
 } from "~/components/chat/ComposerSpeechButton";
 import { VoiceInputSetup } from "~/components/chat/VoiceInputSetup";
@@ -42,7 +41,7 @@ export function useTextFieldSpeech(input: {
     persistentDraft: input.persistentDraft,
     disabled: input.disabled,
     offerSetup: false,
-    readsActivity: false,
+    liveText: "off",
     readDraft: () => {
       const field = latest.current.textareaRef.current;
       const cursor = field?.selectionStart ?? latest.current.text.length;
@@ -157,7 +156,11 @@ export function TextFieldDictationCover({
       ) : null}
       {speech && levelFloats ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-full z-20 mb-1 flex justify-center">
-          <ComposerDictationLevelPill ownerKey={speech.ownerKey} live={phase === "recording"} />
+          <ComposerDictationLevel
+            size="pill"
+            ownerKey={speech.ownerKey}
+            live={phase === "recording"}
+          />
         </div>
       ) : null}
     </div>

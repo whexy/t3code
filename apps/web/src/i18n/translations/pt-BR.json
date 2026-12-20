@@ -4185,6 +4185,7 @@
   "1b2183fa95a0b204": [["provider"], " via ", ["environment"]],
   "f9aca37d9d1c0ab4": "A entrada de voz não tem um rascunho onde gravar.",
   "1b97c33e42a717f1": "O ambiente do rascunho não está disponível para limpar a transcrição.",
+  "9700e17e82810bc3": "A transcrição parcial está no rascunho. Confira antes de enviar.",
   "1db011556ef33d67": "A transcrição original foi adicionada.",
   "6efe47ed9a984825": "Falha ao limpar a transcrição",
   "148bdf408bc16284": "O comando t3 não está disponível.",
