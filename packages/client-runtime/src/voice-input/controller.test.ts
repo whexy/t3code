@@ -183,6 +183,37 @@ describe("environment voice input", () => {
     ]);
   });
 
+  it.each(["recording", "finishing"] as const)(
+    "keeps a failed stream's preview in the edited draft without sending it when %s",
+    async (phase) => {
+      const onRecovered = vi.fn();
+      const onDraftCommitted = vi.fn();
+      const harness = createHarness({
+        getTranscriber: () => ({
+          prepare: async () =>
+            preparedStreamingTranscription(async () => {
+              throw new Error("Disconnected");
+            }),
+        }),
+        streamRecovery: { readPreview: () => "partial text", onRecovered },
+        postProcess: async () => "cleaned",
+        onDraftCommitted,
+      });
+      harness.recorder.uri = null;
+      await harness.controller.start();
+      harness.setDraft(draft({ text: "hello edited world" }));
+      if (phase === "recording") await harness.controller.interruptRecording();
+      else await harness.controller.stop();
+
+      expect(harness.commits.map((commit) => commit.text)).toEqual([
+        "hello edited world partial text",
+      ]);
+      expect(onRecovered).toHaveBeenCalledOnce();
+      expect(onDraftCommitted).not.toHaveBeenCalled();
+      expect(harness.controller.currentState.phase).toBe("idle");
+    },
+  );
+
   it("commits the raw transcript once when cleanup is skipped", async () => {
     const started = deferred<void>();
     const processed = deferred<string>();

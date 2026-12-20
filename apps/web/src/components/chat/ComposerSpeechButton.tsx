@@ -9,11 +9,13 @@ import { VoiceLevelLine } from "./VoiceLevelLine";
 import { VOICE_LEVEL_PILL_METER, VOICE_LEVEL_PILL_SURFACE, VoiceInputPill } from "./VoiceInputPill";
 import type { MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import { useVoiceTranscriptionDestination } from "~/speech/useEnvironmentSpeechInput";
 import {
   IDLE_VOICE_STATE,
   SILENT_LEVEL_HISTORY,
   useRetainedVoiceInputSession,
+  useVoiceInputSessionActivity,
   useVoiceInputSessionSnapshot,
 } from "~/speech/voiceInputSession";
 import { Button } from "../ui/button";
@@ -271,8 +273,13 @@ export function ComposerDictationLevel(props: {
   const { session } = useRetainedVoiceInputSession(useVoiceTranscriptionDestination());
   const { target } = useVoiceInputSessionSnapshot(session);
   const owns = session !== null && target?.ownerKey === props.ownerKey;
+  const preview = useVoiceInputSessionActivity(
+    target?.liveText === "composer" ? session : null,
+    props.ownerKey,
+    (activity) => activity.preview,
+  );
   // After Stop the bars hold their last shape, dimmed, until the transcript takes their place.
-  return (
+  const meter = (
     <VoiceLevelLine
       subscribe={owns ? session.subscribeLevel : undefined}
       history={session?.getLevelHistory() ?? SILENT_LEVEL_HISTORY}
@@ -288,19 +295,27 @@ export function ComposerDictationLevel(props: {
       )}
     />
   );
-}
-
-export function ComposerDictationLevelPill(props: { ownerKey: string; live: boolean }) {
+  if (props.size !== "pill") return meter;
+  const text = preview && preview.committed + preview.tentative;
   return (
     <div
       className={cn(
         VOICE_LEVEL_PILL_SURFACE,
-        "flex h-8 items-center rounded-full px-0.75",
+        "flex min-w-0 max-w-lg flex-col items-center rounded-2xl px-0.75",
         // Rises into place from the composer below it.
         "origin-bottom transition-[opacity,translate,scale] duration-260 ease-out starting:translate-y-[3px] starting:scale-94 starting:opacity-0 motion-reduce:transition-none",
       )}
     >
-      <ComposerDictationLevel size="pill" ownerKey={props.ownerKey} live={props.live} />
+      <div className="flex h-8 items-center">{meter}</div>
+      {preview && text?.trim() ? (
+        // Keep the newest lines in view as the recognizer revises the transcript.
+        <div className="mb-2 flex max-h-15 max-w-full flex-col-reverse overflow-hidden px-3 text-center text-sm leading-5 wrap-anywhere whitespace-pre-wrap">
+          <div dir={textDirection(text)} className="shrink-0">
+            {preview.committed}
+            <span className="text-foreground/80">{preview.tentative}</span>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

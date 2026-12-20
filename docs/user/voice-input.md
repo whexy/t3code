@@ -42,6 +42,7 @@ The **Model** line downloads the selected model. To pick another, open **Advance
 - Press the microphone button or `mod+shift+d` to start (`Esc` discards; max recording length: **5 minutes**). While you record, the microphone becomes **Stop**: press it or the shortcut again to put the transcript in your draft without sending.
 - Configure tap vs. hold behavior in **Settings → Voice → Advanced → Dictation shortcut** (**Auto**, **Hold**, or **Toggle**), or remap the chord in [Keybindings](./keybindings.md).
 - Pressing **Send** (or Save/Comment/Submit) while recording finishes transcription and submits automatically.
+- On desktop and web, live text appears under the waveform when your transcription service provides it. If the stream fails, the chat composer keeps the full preview in your draft for review, even if you already pressed **Send**. Press **Send** again when you're ready.
 
 ## Improve recognition and cleanup
 
