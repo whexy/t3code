@@ -60,11 +60,10 @@ export type VoiceRecordingContext = {
   readonly clientSettings: ClientSettings;
   readonly cleanup: boolean;
   readonly cleanupPrepared: PreparedConnection | null;
-  /** False when the editor shows no live transcript, so the stream skips partial text. */
-  readonly partialText: boolean;
 };
 
 export type VoiceInputTarget = {
+  readonly liveText: "inline" | "composer" | "off";
   readonly attachRecording?: VoiceRecordingHandler | null;
   readonly ownerKey: string;
   /** Names the draft in the indicator shown while its editor is off screen. */
@@ -154,7 +153,7 @@ export class VoiceInputSession {
       getStreamingEnabled: () =>
         this.target?.readContext().clientSettings.speechStreaming ??
         DEFAULT_CLIENT_SETTINGS.speechStreaming,
-      getPartialText: () => this.target?.readContext().partialText ?? true,
+      getPartialText: () => this.target?.liveText !== "off",
       getTranscriptionOptions: (): SpeechTranscriptionOptions => {
         const context = this.target?.readContext();
         if (!context) throw translatableError(msg("Voice input has no draft to record into."));
@@ -239,6 +238,25 @@ export class VoiceInputSession {
     };
     this.controller = new VoiceInputController({
       retryFailedRecording: true,
+      streamRecovery: {
+        readPreview: () => {
+          const { preview } = this.activity;
+          if (!preview || this.target?.liveText !== "composer" || !hasAudioConsent()) return null;
+          return (preview.committed + preview.tentative).trim() || null;
+        },
+        onRecovered: () => {
+          this.pendingSubmission = null;
+          void getMessages().then((m) => {
+            toastManager.add({
+              type: "warning",
+              title: m(msg("Recording interrupted")),
+              description: m(
+                msg("The partial transcript is in your draft. Review it before sending."),
+              ),
+            });
+          });
+        },
+      },
       recorder: platform.recorder,
       canStart: () => !this.target?.attachRecording || readRawAudioChoice() === true,
       getRecordingHandler: () => {

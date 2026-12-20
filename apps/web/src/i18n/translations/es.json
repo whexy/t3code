@@ -9187,6 +9187,7 @@
   "1b2183fa95a0b204": [["provider"], " a través de ", ["environment"]],
   "f9aca37d9d1c0ab4": "La entrada de voz no tiene ningún borrador en el que grabar.",
   "1b97c33e42a717f1": "El entorno del borrador no está disponible para limpiar la transcripción.",
+  "9700e17e82810bc3": "La transcripción parcial está en tu borrador. Revísala antes de enviarla.",
   "1db011556ef33d67": "Se añadió la transcripción original.",
   "6efe47ed9a984825": "Falló la limpieza de la transcripción",
   "148bdf408bc16284": "El comando t3 no está disponible.",
