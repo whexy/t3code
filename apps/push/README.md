@@ -17,7 +17,7 @@ After `vp i` at the repository root:
 ```sh
 cd apps/push
 vp test run   # deliveries against a fake APNs, the routes, and the HTTP/2 client
-vp pack       # dist/bin.mjs, one file with no dependencies
+vp pack       # dist/, entry bin.mjs, with no dependencies to install
 DATA_DIR=./data HOST_TOKEN=… PHONE_TOKEN=… APNS_TEAM_ID=… APNS_KEY_ID=… \
   APNS_PRIVATE_KEY_FILE=./AuthKey.p8 node dist/bin.mjs
 ```
