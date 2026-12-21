@@ -9044,6 +9044,7 @@
   "1b2183fa95a0b204": [["provider"], " via ", ["environment"]],
   "f9aca37d9d1c0ab4": "Voice input has no draft to record into.",
   "1b97c33e42a717f1": "The draft's environment is unavailable for transcript cleanup.",
+  "9700e17e82810bc3": "The partial transcript is in your draft. Review it before sending.",
   "1db011556ef33d67": "The original transcript was added.",
   "6efe47ed9a984825": "Transcript cleanup failed",
   "148bdf408bc16284": "The t3 command is unavailable.",

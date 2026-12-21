@@ -128,6 +128,11 @@ export type VoiceInputControllerDependencies = {
   readonly deleteRecording: (uri: string) => void;
   /** Keep a recording whose transcription failed so the next start retries it without recording again. */
   readonly retryFailedRecording?: boolean;
+  /** A visible partial can be saved to the draft if the stream ends without a final transcript. */
+  readonly streamRecovery?: {
+    readonly readPreview: () => string | null;
+    readonly onRecovered: () => void;
+  };
   /**
    * Optional cleanup of the transcript before insertion. Returning null skips it for this
    * recording; a failure falls back to the raw transcript.
@@ -588,6 +593,9 @@ export class VoiceInputController {
     if (this.state.phase !== "recording") return;
     this.rememberRecordingUri(completedUri);
     this.recordingUri = completedUri ?? this.recordingUri;
+    const preview =
+      this.transcription?.streaming && this.dependencies.streamRecovery?.readPreview();
+    if (preview) return this.finishRecording(false, completedUri, preview);
     return this.discardRecording(failure);
   }
 
@@ -640,6 +648,7 @@ export class VoiceInputController {
   private async finishRecording(
     alreadyStopped: boolean,
     completedUri: string | null,
+    interruptedPreview?: string,
   ): Promise<void> {
     if (this.finishing || (this.state.phase !== "recording" && this.state.phase !== "preparing"))
       return;
@@ -680,11 +689,13 @@ export class VoiceInputController {
 
       const signal = this.transcriptionAbortController.signal;
       const capturedDraft = this.capturedDraft;
+      let recovered = interruptedPreview !== undefined;
       let transcript: string;
       try {
         const live = this.liveTranscription ? await this.liveTranscription : null;
         if (live && "error" in live) throw live.error;
         transcript =
+          interruptedPreview ??
           live?.text ??
           (await runTranscriptionOperation(() =>
             transcription.streaming
@@ -692,7 +703,12 @@ export class VoiceInputController {
               : transcription.transcribe(recordingUri!, { signal }),
           ));
       } catch (error) {
-        if (this.isCurrent(operationToken)) {
+        if (!this.isCurrent(operationToken)) return;
+        const preview = transcription.streaming && this.dependencies.streamRecovery?.readPreview();
+        if (preview) {
+          recovered = true;
+          transcript = preview;
+        } else {
           if (
             this.dependencies.retryFailedRecording &&
             errorCode(error) !== "preparation-failed" &&
@@ -707,14 +723,14 @@ export class VoiceInputController {
             };
           }
           this.setFailure(transcriptionFailure(error), "retry");
+          return;
         }
-        return;
       }
       if (!this.isCurrent(operationToken)) return;
 
       const postProcessingAbortController = new AbortController();
       const cleanup =
-        transcript.trim().length > 0
+        !recovered && transcript.trim().length > 0
           ? this.dependencies.postProcess?.(transcript, {
               signal: postProcessingAbortController.signal,
               draft: capturedDraft,
@@ -774,7 +790,9 @@ export class VoiceInputController {
       this.dependencies.commitDraft(result.text, result.selection, (draft, edit) =>
         resolveTranscriptCommit(capturedDraft, draft, transcript, locale, edit),
       );
-      this.dependencies.onDraftCommitted?.();
+      // A queued Send must never submit an incomplete transcript.
+      if (recovered) this.dependencies.streamRecovery?.onRecovered();
+      else this.dependencies.onDraftCommitted?.();
       this.setState(IDLE_STATE);
     } catch (error) {
       if (this.isCurrent(operationToken)) {
