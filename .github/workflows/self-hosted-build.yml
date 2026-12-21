@@ -138,7 +138,7 @@ jobs:
           vp run --filter @t3tools/mcp typecheck
           (cd apps/mcp && vp pack)
           mkdir -p "$RUNNER_TEMP/context"
-          cp apps/mcp/dist/bin.mjs "$RUNNER_TEMP/context/"
+          cp -R apps/mcp/dist/. "$RUNNER_TEMP/context/"
 
       - id: image
         uses: ./.github/actions/self-hosted-image
