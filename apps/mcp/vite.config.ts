@@ -11,6 +11,9 @@ export default defineConfig({
     // One self-contained file: workspace packages ship TypeScript source,
     // which Node will not type-strip from node_modules in a container.
     deps: { alwaysBundle: () => true, onlyBundle: false },
+    // gt-i18n loads its runtime with a dynamic import, which would split the
+    // output into chunks the image does not copy.
+    outputOptions: { codeSplitting: false },
     plugins: [
       {
         name: "admin-css",
