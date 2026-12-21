@@ -231,7 +231,7 @@ jobs:
           vp run --filter @t3tools/push typecheck
           (cd apps/push && vp pack)
           mkdir -p "$RUNNER_TEMP/context"
-          cp apps/push/dist/bin.mjs "$RUNNER_TEMP/context/"
+          cp -R apps/push/dist/. "$RUNNER_TEMP/context/"
 
       - id: image
         uses: ./.github/actions/self-hosted-image
