@@ -375,7 +375,7 @@ The bridge keeps its state in `<data-dir>/state.json`, readable only by its
 owner. It holds a bearer token for every paired server, so back it up like a
 secret.
 
-`vp pack` in this directory bundles the bridge into one file, `dist/bin.mjs`,
+`vp pack` in this directory bundles the bridge into `dist/`, entry `bin.mjs`,
 which needs only Node. `scripts/self-hosted/mcp.Dockerfile` wraps it in an image
 that keeps state in `/data` and listens on all interfaces.
 
