@@ -148,6 +148,17 @@ jobs:
           echo "::error::untrusted_bundle cannot be combined with launch_check or cli_archive, which run the bundle."
           exit 1
 
+      # The persistent workspace can still contain the iOS or Nix checkout.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        if: runner.environment == 'self-hosted'
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
       # This repository is public, so Git needs no credentials. checkout's
       # credential cleanup runs submodule foreach even with submodules disabled,
       # which fails on the orphaned gitlinks in our vendored .repos tree.
@@ -155,6 +166,7 @@ jobs:
       # in one job on the Windows runners, it wrote the files about 10s faster
       # (about 40% on arm64).
       - name: Checkout
+        if: runner.environment != 'self-hosted'
         shell: bash
         env:
           CHECKOUT_REF: ${{ inputs.ref }}
@@ -192,10 +204,21 @@ jobs:
         id: stage_pnpm
         shell: bash
         run: |
-          echo "dir=$RUNNER_TEMP/desktop-stage-pnpm" >> "$GITHUB_OUTPUT"
+          dir="$RUNNER_TEMP/desktop-stage-pnpm"
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            dir="$HOME/Library/Caches/t3-desktop-stage"
+            week=$(date -u +%G-%V)
+            if [[ "$(cat "$dir/week" 2>/dev/null || true)" != "$week" ]]; then
+              rm -rf "$dir"
+              mkdir -p "$dir"
+              echo "$week" > "$dir/week"
+            fi
+          fi
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
           echo "prefix=desktop-stage-pnpm-v2-${{ inputs.platform }}-${{ inputs.arch }}-$(date -u +%G-%V)-" >> "$GITHUB_OUTPUT"
 
       - name: Restore staged install cache
+        if: runner.environment != 'self-hosted'
         id: stage_pnpm_cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -204,6 +227,7 @@ jobs:
           restore-keys: ${{ steps.stage_pnpm.outputs.prefix }}
 
       - name: Mark staged install cache
+        if: runner.environment != 'self-hosted'
         shell: bash
         run: mkdir -p "${{ steps.stage_pnpm.outputs.dir }}" && touch "$RUNNER_TEMP/desktop-stage-pnpm.marker"
 
@@ -648,11 +672,12 @@ jobs:
               fi
 
               key_path="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY_ID}.p8"
-              printf '%s' "$APPLE_API_KEY" > "$key_path"
-              export APPLE_API_KEY="$key_path"
-
               profile_path="$RUNNER_TEMP/t3code.provisionprofile"
-              printf '%s' "$MACOS_PROVISIONING_PROFILE" | base64 -D > "$profile_path"
+              trap 'rm -f "$key_path" "$profile_path"' EXIT
+              (umask 077
+               printf '%s' "$APPLE_API_KEY" > "$key_path"
+               printf '%s' "$MACOS_PROVISIONING_PROFILE" | base64 -D > "$profile_path")
+              export APPLE_API_KEY="$key_path"
               security cms -D -i "$profile_path" >/dev/null
               export T3CODE_APPLE_TEAM_ID="$APPLE_TEAM_ID"
               export T3CODE_MACOS_PROVISIONING_PROFILE="$profile_path"
@@ -720,6 +745,7 @@ jobs:
 
       # Warm installs only touch the store index, so new content means a fetch.
       - name: Check staged install cache for new content
+        if: runner.environment != 'self-hosted'
         id: stage_pnpm_changed
         shell: bash
         run: |
