@@ -31,12 +31,26 @@ runs:
         echo "node=$(jq -r '.engines.node' package.json)" >> "$GITHUB_OUTPUT"
         echo "pnpm=$(jq -r '.packageManager' package.json)" >> "$GITHUB_OUTPUT"
 
+    # The nightly Mac keeps its toolchain and package store across jobs.
+    - name: Check local Vite+
+      id: local_vp
+      if: runner.environment == 'self-hosted' && runner.os == 'macOS' && steps.vp.outputs.version != ''
+      shell: bash
+      run: |
+        key="${{ steps.vp.outputs.version }}-${{ steps.vp.outputs.node }}-${{ steps.vp.outputs.pnpm }}"
+        echo "key=$key" >> "$GITHUB_OUTPUT"
+        if [[ -x "$HOME/.vite-plus/bin/vp" && "$(cat "$HOME/.vite-plus/.ci-version" 2>/dev/null)" == "$key" ]]; then
+          echo "hit=true" >> "$GITHUB_OUTPUT"
+        else
+          rm -f "$HOME/.vite-plus/.ci-version"
+        fi
+
     # Restore only: "Save Vite+" below writes the toolchain before this job
     # installs or runs project code.
     # Pinned because release-desktop.yml signs builds with this action in the job.
     - name: Restore Vite+
       id: vp_cache
-      if: steps.vp.outputs.version != ''
+      if: steps.vp.outputs.version != '' && steps.local_vp.outputs.hit != 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.vite-plus
@@ -47,7 +61,7 @@ runs:
     # skip setup-vp and do its remaining work here. This keeps npm outages from
     # failing jobs.
     - name: Use cached Vite+
-      if: steps.vp_cache.outputs.cache-hit == 'true'
+      if: steps.local_vp.outputs.hit == 'true' || steps.vp_cache.outputs.cache-hit == 'true'
       shell: bash
       run: |
         vp_bin="$HOME/.vite-plus/bin"
@@ -60,7 +74,7 @@ runs:
     # stalled stream holds the job that long. It retries 3 times and resumes
     # partial bytes, so a shorter limit costs a slow download only a retry.
     - name: Setup Vite+
-      if: steps.vp_cache.outputs.cache-hit != 'true'
+      if: steps.local_vp.outputs.hit != 'true' && steps.vp_cache.outputs.cache-hit != 'true'
       uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
       env:
         VP_DOWNLOAD_TIMEOUT: "120"
@@ -71,16 +85,21 @@ runs:
 
     # vp downloads pnpm on first use, which would otherwise be after the save.
     - name: Fetch pnpm
-      if: steps.vp.outputs.version != '' && steps.vp_cache.outputs.cache-hit != 'true'
+      if: steps.vp.outputs.version != '' && steps.local_vp.outputs.hit != 'true' && steps.vp_cache.outputs.cache-hit != 'true'
       shell: bash
       run: vp pm cache dir
 
     - name: Save Vite+
-      if: steps.vp.outputs.version != '' && steps.vp_cache.outputs.cache-hit != 'true'
+      if: steps.vp.outputs.version != '' && steps.local_vp.outputs.hit != 'true' && steps.vp_cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.vite-plus
         key: ${{ steps.vp_cache.outputs.cache-primary-key }}
+
+    - name: Record installed toolchain
+      if: steps.local_vp.outputs.key != '' && steps.local_vp.outputs.hit != 'true'
+      shell: bash
+      run: echo "${{ steps.local_vp.outputs.key }}" > "$HOME/.vite-plus/.ci-version"
 
     # A shared key lets whichever install saves first, often a small filtered
     # one, become every job's store. Each set of install args gets its own.
@@ -111,7 +130,7 @@ runs:
     # packages (server install: 38s restored, 25s without).
     - name: Restore pnpm store
       id: pnpm_cache
-      if: inputs.install == 'true' && runner.os != 'Windows'
+      if: inputs.install == 'true' && runner.os != 'Windows' && steps.local_vp.outputs.key == ''
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.pnpm_store.outputs.path }}
@@ -158,7 +177,8 @@ runs:
     # compress the store for nothing; all but one pass save-pnpm-store: false.
     - name: Save pnpm store
       if: >-
-        inputs.install == 'true' && inputs.save-pnpm-store == 'true' && runner.os != 'Windows' &&
+        inputs.install == 'true' && steps.local_vp.outputs.key == '' && inputs.save-pnpm-store == 'true' &&
+        runner.os != 'Windows' &&
         github.event_name != 'pull_request' &&
         steps.pnpm_cache.outputs.cache-hit != 'true' &&
         (steps.pnpm_store.outputs.namespace == 'full' ||
