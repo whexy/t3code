@@ -61,15 +61,21 @@ native change waits for the next TestFlight build.
 
 ### Mac runner
 
-For nightly releases, set the GitHub Actions repository variables
-`DARWIN_RUNNER` and `IOS_RUNNER` to `["self-hosted","t3-testflight"]` to use
-Sheridan. Its job-started hook admits only `nix-darwin` and `ios-testflight`
-from this release workflow on pushes or manual runs of `self-hosted-nightly`.
-Deploy the runner configuration in dotfiles first. It supplies Nix and Cachix.
-TestFlight waits for the release gate so the runner stays free for Darwin.
+Sheridan runs the nightly macOS jobs one at a time. Deploy the runner
+configuration in dotfiles first. It provides Nix, Cachix and Rust. The
+job-started hook admits `nix-darwin`, `ios-testflight` and the reusable
+desktop job (`build`) from the nightly workflow on pushes and manual runs
+of `self-hosted-nightly`. TestFlight waits for the gate before taking the Mac.
 
-Delete either variable to return that job to GitHub's runners. Darwin defaults
-to `macos-15` and TestFlight to `xcode-27`.
+| Repository variable  | Sheridan                          | Hosted default |
+| -------------------- | --------------------------------- | -------------- |
+| `DARWIN_RUNNER`      | `["self-hosted","t3-testflight"]` | `macos-15`     |
+| `IOS_RUNNER`         | `["self-hosted","t3-testflight"]` | `xcode-27`     |
+| `DESKTOP_MAC_RUNNER` | `t3-testflight`                   | `macos-26`     |
+
+Delete a variable to restore its hosted default. The desktop workflow
+takes a single label. Sheridan reuses Vite+, the pnpm store and Xcode's
+compilation cache. Desktop staging starts with a fresh cache each week.
 
 ### iOS signing
 
