@@ -196,7 +196,7 @@ export function ThreadDisclosureChevron(props: {
   readonly expanded: boolean;
   readonly collapsedDirection: "right" | "down";
   readonly size: number;
-  readonly tintColor: ColorValue;
+  readonly tintColor?: ColorValue;
 }) {
   const expandedAngle = props.collapsedDirection === "right" ? 90 : 180;
   const rotation = useSharedValue(props.expanded ? expandedAngle : 0);
@@ -226,7 +226,9 @@ export function ThreadDisclosureChevron(props: {
       <SymbolView
         name={props.collapsedDirection === "right" ? "chevron.right" : "chevron.down"}
         size={props.size}
-        tintColor={props.tintColor}
+        {...(props.tintColor === undefined
+          ? { tintColorClassName: "accent-icon-subtle" }
+          : { tintColor: props.tintColor })}
         type="monochrome"
       />
     </Animated.View>

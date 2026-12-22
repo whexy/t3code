@@ -615,7 +615,15 @@ export const sameThreadGroup = (
   b: ThreadGroup | null | undefined,
 ) => a?.id === b?.id && a?.name === b?.name && iconKey(a?.icon) === iconKey(b?.icon);
 
+export const ThreadTip = Schema.Struct({
+  level: Schema.Literals(["note", "tip", "important", "warning", "caution"]),
+  title: TrimmedNonEmptyString.check(Schema.isMaxLength(120)),
+  body: TrimmedNonEmptyString.check(Schema.isMaxLength(2048)),
+});
+export type ThreadTip = typeof ThreadTip.Type;
+
 export const OrchestrationV2AppThread = Schema.Struct({
+  tip: Schema.optional(Schema.NullOr(ThreadTip)),
   ...OrchestrationV2CreationFields,
   id: ThreadId,
   projectId: ProjectId,
@@ -3853,6 +3861,7 @@ export const OrchestrationV2Command = Schema.Union([
   }),
   Schema.Struct({
     type: Schema.Literal("thread.metadata.update"),
+    tip: Schema.optional(Schema.NullOr(ThreadTip)),
     commandId: CommandId,
     threadId: ThreadId,
     title: Schema.optional(TrimmedNonEmptyString),

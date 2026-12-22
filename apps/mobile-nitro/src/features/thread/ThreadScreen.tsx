@@ -1,3 +1,4 @@
+import { PinnedTip } from "./PinnedTip.tsx";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import { hasPendingMergeBack } from "@t3tools/client-runtime/state/thread-workflows";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -1304,6 +1305,9 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             environmentId={environmentId}
           />
         ) : null}
+        {projection?.thread.tip ? (
+          <PinnedTip tip={projection.thread.tip} threadRef={threadRef} />
+        ) : null}
         <ChildThreadApprovals threadRef={threadRef} />
         {guestShare !== null ? (
           <ThreadGuestShareBar threadRef={threadRef} canOperateThread={canOperate} />
@@ -1341,6 +1345,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       </>
     ),
     [
+      projection?.thread.tip,
       accessory,
       approval,
       backgroundTasks.length,

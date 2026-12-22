@@ -501,6 +501,25 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       }),
     ),
   ),
+  t3_thread_tip: McpToolAccess.either(
+    (input) => input.action === "read",
+    McpToolAccess.reads((input) =>
+      Effect.gen(function* () {
+        const { projection } = yield* readThread(input.threadId);
+        return { tip: projection.thread.tip ?? null };
+      }),
+    ),
+    writesThread((input) =>
+      Effect.gen(function* () {
+        const tip = input.action === "clear" ? null : yield* required(input.tip, "tip");
+        return yield* dispatch(input.threadId, (common) => ({
+          ...common,
+          type: "thread.metadata.update",
+          tip,
+        }));
+      }),
+    ),
+  ),
   t3_thread_organize: writesThread((input) =>
     Effect.gen(function* () {
       const { threads, projection, caller } = yield* readThread(input.threadId);
