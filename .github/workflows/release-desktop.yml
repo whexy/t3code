@@ -673,23 +673,26 @@ jobs:
 
               key_path="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY_ID}.p8"
               profile_path="$RUNNER_TEMP/t3code.provisionprofile"
-              # security cms imports certificates into the default keychain.
-              # The launch daemon has no login keychain.
+              # The daemon lacks the Developer ID G2 intermediate that codesign
+              # needs to build the chain from the app identity to Apple's root.
               job_keychain=""
               cleanup_signing() {
                 rm -f "$key_path" "$profile_path"
                 if [[ -n "$job_keychain" ]]; then
-                  security default-keychain -d user -s || true
+                  rm -f "$RUNNER_TEMP/DeveloperIDG2CA.cer"
                   security delete-keychain "$job_keychain"
                 fi
               }
               trap cleanup_signing EXIT
-              if [[ "$RUNNER_ENVIRONMENT" == self-hosted && -z "$(security default-keychain -d user 2>/dev/null)" ]]; then
+              if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
                 job_keychain="$RUNNER_TEMP/desktop.keychain-db"
                 password="$(openssl rand -hex 16)"
                 security create-keychain -p "$password" "$job_keychain"
                 security unlock-keychain -p "$password" "$job_keychain"
-                security default-keychain -d user -s "$job_keychain"
+                intermediate="$RUNNER_TEMP/DeveloperIDG2CA.cer"
+                curl -fsSL --retry 3 -o "$intermediate" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+                echo "f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a  $intermediate" | shasum -a 256 -c -
+                security import "$intermediate" -k "$job_keychain"
               fi
               (umask 077
                printf '%s' "$APPLE_API_KEY" > "$key_path"
