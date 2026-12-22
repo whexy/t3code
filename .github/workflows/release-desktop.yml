@@ -673,7 +673,24 @@ jobs:
 
               key_path="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY_ID}.p8"
               profile_path="$RUNNER_TEMP/t3code.provisionprofile"
-              trap 'rm -f "$key_path" "$profile_path"' EXIT
+              # security cms imports certificates into the default keychain.
+              # The launch daemon has no login keychain.
+              job_keychain=""
+              cleanup_signing() {
+                rm -f "$key_path" "$profile_path"
+                if [[ -n "$job_keychain" ]]; then
+                  security default-keychain -d user -s || true
+                  security delete-keychain "$job_keychain"
+                fi
+              }
+              trap cleanup_signing EXIT
+              if [[ "$RUNNER_ENVIRONMENT" == self-hosted && -z "$(security default-keychain -d user 2>/dev/null)" ]]; then
+                job_keychain="$RUNNER_TEMP/desktop.keychain-db"
+                password="$(openssl rand -hex 16)"
+                security create-keychain -p "$password" "$job_keychain"
+                security unlock-keychain -p "$password" "$job_keychain"
+                security default-keychain -d user -s "$job_keychain"
+              fi
               (umask 077
                printf '%s' "$APPLE_API_KEY" > "$key_path"
                printf '%s' "$MACOS_PROVISIONING_PROFILE" | base64 --decode > "$profile_path")
