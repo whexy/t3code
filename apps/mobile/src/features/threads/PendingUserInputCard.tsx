@@ -82,7 +82,7 @@ function proseDirectionStyle(text: string, setDirection: TextDirection | undefin
   } as const;
 }
 
-function QuestionText(props: {
+export function ThreadCardMarkdown(props: {
   readonly markdown: string;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -259,7 +259,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           const draft = props.drafts[question.id];
           return (
             <View key={question.id} className="gap-2 pt-1">
-              <QuestionText
+              <ThreadCardMarkdown
                 markdown={question.question}
                 environmentId={props.environmentId}
                 threadId={props.threadId}
@@ -343,7 +343,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                       </Pressable>
                       {option.preview ? (
                         <View className="px-4 pb-3">
-                          <QuestionText
+                          <ThreadCardMarkdown
                             markdown={option.preview}
                             environmentId={props.environmentId}
                             threadId={props.threadId}

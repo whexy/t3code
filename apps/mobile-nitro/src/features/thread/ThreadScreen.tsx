@@ -1,3 +1,4 @@
+import { PinnedTip } from "./PinnedTip.tsx";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
@@ -1245,6 +1246,9 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             environmentId={environmentId}
           />
         ) : null}
+        {projection?.thread.tip ? (
+          <PinnedTip tip={projection.thread.tip} threadRef={threadRef} />
+        ) : null}
         <ChildThreadApprovals threadRef={threadRef} />
         {guestShare !== null ? (
           <ThreadGuestShareBar threadRef={threadRef} canOperateThread={canOperate} />
@@ -1281,6 +1285,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       </>
     ),
     [
+      projection?.thread.tip,
       accessory,
       approval,
       backgroundTasks.length,
