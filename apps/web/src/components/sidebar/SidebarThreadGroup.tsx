@@ -1,3 +1,5 @@
+import { superThreadIdOfGroup } from "@t3tools/contracts";
+import { NetworkIcon } from "lucide-react";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
@@ -256,7 +258,7 @@ export function SidebarThreadGroup(props: {
   timestampFormat: TimestampFormat;
   onSnooze: (choice: Pick<SnoozePreset, "snoozedUntil">) => void;
   onWake: () => void;
-  onEdit: (action: "rename" | "dissolve") => void;
+  onEdit: (action: "rename" | "dissolve" | "create") => void;
   /** Read when the menu opens: the projects and machines a new thread in the group can start in. */
   newThreadDestinations: () => readonly ThreadGroupDestination[];
   onNewThread: (projectRef: ScopedProjectRef) => void;
@@ -585,6 +587,12 @@ export function SidebarThreadGroup(props: {
             </MenuSub>
           )}
           <MenuSeparator />
+          {superThreadIdOfGroup(group.id) === undefined && (
+            <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("create")}>
+              <NetworkIcon />
+              <T>New super thread</T>
+            </MenuItem>
+          )}
           <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("rename")}>
             <PencilIcon />
             <T>Edit group</T>

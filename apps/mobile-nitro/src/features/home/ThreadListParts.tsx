@@ -1,3 +1,4 @@
+import { superThreadIdOfGroup } from "@t3tools/contracts";
 import type { HomeProjectScope } from "@t3tools/client-runtime/state/home-project-scopes";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import {
@@ -22,7 +23,7 @@ import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme, type Theme } from "../../ui/theme.ts";
 import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet.tsx";
-import { ungroupThreadGroup } from "./threadGroupActions.ts";
+import { startGroupCoordinator, ungroupThreadGroup } from "./threadGroupActions.ts";
 
 const SHELF_LABELS = {
   working: msg({ context: "thread list section" })`Working`,
@@ -126,6 +127,16 @@ export function ThreadGroupHeader(props: {
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const ungroupTitle = m(msg("Ungroup threads"));
   const contextMenuItems: ReadonlyArray<MenuEntry> = [
+    ...(superThreadIdOfGroup(heading.group.id) === undefined
+      ? [
+          {
+            id: "group:coordinate",
+            title: m(msg("New super thread")),
+            systemImage: "plus",
+            disabled: !props.canEdit,
+          },
+        ]
+      : []),
     {
       id: GROUP_MENU_ACTION_IDS.edit,
       title: m(msg("Edit group")),
@@ -150,6 +161,7 @@ export function ThreadGroupHeader(props: {
     ...(entry.destructive === undefined ? {} : { destructive: entry.destructive }),
   }));
   const handleMenuAction = (id: string) => {
+    if (id === "group:coordinate") void startGroupCoordinator(heading.group);
     if (id === GROUP_MENU_ACTION_IDS.edit) navigation.push("ThreadGroupEdit", heading.group);
     if (id === GROUP_MENU_ACTION_IDS.ungroup) void ungroupThreadGroup(heading.group);
   };

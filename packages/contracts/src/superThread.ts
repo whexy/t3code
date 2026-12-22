@@ -181,7 +181,7 @@ export const SuperThreadAlarm = Schema.Struct({
 });
 export type SuperThreadAlarm = typeof SuperThreadAlarm.Type;
 
-/** Present only on a super thread, fixed at creation. Its members are its group's threads. */
+/** Present only while this thread coordinates its group. Its members are its group's threads. */
 export const SuperThreadState = Schema.Struct({
   /**
    * Members recorded before super threads used thread groups, which only their migration reads;
@@ -193,7 +193,7 @@ export const SuperThreadState = Schema.Struct({
   /** Absent while no forwarded launch awaits its answer. */
   pendingLaunches: Schema.optionalKey(Schema.Array(SuperThreadPendingLaunch)),
   /**
-   * Runs it started on members in linked environments, followed until they end, so a restart
+   * Runs it started or inherited on members in linked environments, followed until they end, so a restart
    * here still wakes it for them.
    */
   following: Schema.optionalKey(Schema.Array(SuperThreadMemberRun)),

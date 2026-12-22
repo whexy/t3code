@@ -1,4 +1,10 @@
 {
+  "0c5fa9d83697b2e2": "Convertir en superhilo",
+  "e53c6b1bae80bc06": "Convertir en hilo normal",
+  "da7725070f1de889": "Nuevo superhilo",
+  "8060cb34ad7a502b": "Instrucciones (opcionales)",
+  "b72e8f72cbb9e9b3": "Iniciar",
+  "0725c43dc4bcae21": "Primero vincula los demás equipos del grupo al equipo del superhilo.",
   "50b334d6f70f8d11": "Audio original",
   "e5b62c3f63ffccc9": "Adjunta la grabación sin transcribirla cuando el modelo admita audio.",
   "a412efdadf33bfca": "Este modelo admite audio. Puedes activar el audio original en los ajustes de voz.",

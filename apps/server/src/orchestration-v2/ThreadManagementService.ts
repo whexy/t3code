@@ -130,6 +130,8 @@ function existingThreadIdsForCommand(
   command: OrchestrationV2ServerCommand,
 ): ReadonlyArray<ThreadId> {
   switch (command.type) {
+    case "thread.group.coordinate":
+      return command.action.type === "create" ? [] : [command.threadId];
     case "thread.create":
       return [];
     // Read-state commands only rewrite the thread payload's visited/unread
@@ -858,18 +860,30 @@ const make = Effect.gen(function* () {
 
   const assertDispatchTargetEnabled = (command: OrchestrationV2ServerCommand) => {
     switch (command.type) {
+      case "thread.group.coordinate":
       case "thread.metadata.update":
-        return command.continuation === undefined
-          ? Effect.void
-          : orchestrator.getThreadRecords(command.threadId, []).pipe(
-              Effect.flatMap((projection) =>
-                assertProviderInstanceEnabled({
-                  projectId: projection.thread.projectId,
-                  commandId: command.commandId,
-                  instanceId: projection.thread.modelSelection.instanceId,
-                }),
-              ),
-            );
+        if (
+          command.type === "thread.metadata.update"
+            ? command.continuation === undefined
+            : command.action.type === "demote"
+        )
+          return Effect.void;
+        return orchestrator
+          .getThreadRecords(
+            command.type === "thread.group.coordinate" && command.action.type === "create"
+              ? command.action.templateId
+              : command.threadId,
+            [],
+          )
+          .pipe(
+            Effect.flatMap((projection) =>
+              assertProviderInstanceEnabled({
+                projectId: projection.thread.projectId,
+                commandId: command.commandId,
+                instanceId: projection.thread.modelSelection.instanceId,
+              }),
+            ),
+          );
       case "message.dispatch":
         return orchestrator.getThreadRecords(command.threadId, []).pipe(
           Effect.flatMap((projection) =>

@@ -196,6 +196,80 @@ const setup = Effect.gen(function* () {
 });
 
 it.effect(
+  "a group hands running work to an idle member, demotes it and hires a new coordinator",
+  () =>
+    Effect.gen(function* () {
+      const t = yield* setup;
+      const lead = ThreadId.make("planner");
+      const worker = ThreadId.make("worker");
+      const group = { id: "release", name: "Release" };
+      for (const threadId of [lead, worker]) {
+        yield* t.create(threadId);
+        yield* t.orchestrator.dispatch({
+          type: "thread.group.set",
+          threadId,
+          commandId: CommandId.make("group-" + threadId),
+          group,
+        });
+        yield* t.send(threadId, threadId);
+      }
+      const promote = {
+        type: "thread.group.coordinate",
+        expectedGroup: group,
+        threadId: lead,
+        action: { type: "promote" },
+      } as const;
+      yield* t.orchestrator
+        .dispatch({ ...promote, commandId: CommandId.make("busy") })
+        .pipe(Effect.flip);
+      yield* t.finish(yield* t.runOf(lead), "completed");
+      yield* t.orchestrator.dispatch({ ...promote, commandId: CommandId.make("promote") });
+      const promoted = yield* t.projections.getThreadProjection(lead);
+      assert.isDefined(promoted.thread.superThread);
+      assert.deepEqual(promoted.thread.group, { ...group, id: "super-planner" });
+      assert.equal(promoted.messages[0]?.text, lead);
+      assert.include(promoted.messages[1]!.text, worker);
+      yield* t.orchestrator
+        .dispatch({ ...promote, threadId: worker, commandId: CommandId.make("stale") })
+        .pipe(Effect.flip);
+      yield* t.finish(yield* t.runOf(lead), "completed");
+      yield* t.finish(yield* t.runOf(worker), "completed");
+      assert.lengthOf(yield* t.wakesOf(lead), 1);
+      yield* t.finish(yield* t.runOf(lead), "completed");
+      yield* t.orchestrator.dispatch({
+        ...promote,
+        expectedGroup: promoted.thread.group!,
+        commandId: CommandId.make("demote"),
+        action: { type: "demote", groupId: group.id },
+      });
+      assert.isUndefined((yield* t.projections.getThread(lead)).superThread);
+      assert.deepEqual((yield* t.projections.getThread(worker)).group, group);
+      const next = ThreadId.make("replacement");
+      yield* t.orchestrator.dispatch({
+        ...promote,
+        threadId: next,
+        commandId: CommandId.make("hire"),
+        linkedMembers: [
+          {
+            environmentId: box,
+            threadId: ThreadId.make("linked"),
+            runId: RunId.make("linked-run"),
+          },
+        ],
+        action: { type: "create", templateId: lead, instruction: "Prioritize the release." },
+      });
+      const hired = yield* t.projections.getThreadProjection(next);
+      assert.equal(hired.thread.superThread?.following?.[0]?.runId, "linked-run");
+      assert.include(hired.messages[0]!.text, box);
+      assert.include(hired.messages[0]!.text, "Prioritize the release.");
+      assert.deepEqual((yield* t.projections.getThread(lead)).group, {
+        ...group,
+        id: "super-replacement",
+      });
+    }).pipe(Effect.provide(layerWatch)),
+);
+
+it.effect(
   "a member's outcome wakes its super thread once, and outcomes behind a busy one join one wake",
   () =>
     Effect.gen(function* () {

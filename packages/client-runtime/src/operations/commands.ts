@@ -871,6 +871,35 @@ export const setThreadToolOverrides = Effect.fn("EnvironmentCommands.setThreadTo
   },
 );
 
+export const coordinateThreadGroup = Effect.fn("EnvironmentCommands.coordinateThreadGroup")(
+  function* (
+    input: Omit<
+      Extract<OrchestrationV2Command, { type: "thread.group.coordinate" }>,
+      "type" | "commandId"
+    > &
+      CommandMetadata,
+  ) {
+    if (input.action.type !== "demote" && input.linkedMembers?.length) {
+      const { links } = yield* request(WS_METHODS.peerLinksNames, {});
+      const linked = new Set(links.map((link) => link.environmentId));
+      if (input.linkedMembers.some((member) => !linked.has(member.environmentId))) {
+        const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
+        return yield* new EnvironmentRpcUnavailableError({
+          environmentId: supervisor.target.environmentId,
+          ...translatableMessage(
+            msg("Link the other machines in this group to the super thread’s machine first."),
+          ),
+        });
+      }
+    }
+    return yield* dispatch({
+      ...input,
+      type: "thread.group.coordinate",
+      commandId: yield* allocateCommandId(input),
+    });
+  },
+);
+
 export const setThreadGroup = Effect.fn("EnvironmentCommands.setThreadGroup")(function* (
   input: SetThreadGroupInput,
 ) {

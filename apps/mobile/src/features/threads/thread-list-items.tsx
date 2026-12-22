@@ -1,3 +1,5 @@
+import { coordinatorAction } from "@t3tools/client-runtime/state/super-threads";
+import { superThreadIdOfGroup } from "@t3tools/contracts";
 import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
@@ -125,7 +127,9 @@ import { canTurnThreadIntoProject, turnThreadIntoProject } from "./turnThreadInt
 import {
   addThreadToNewGroup,
   joinThreadGroup,
+  changeCoordinator,
   removeThreadFromGroup,
+  startGroupCoordinator,
   ungroupThreadGroup,
 } from "./threadGroupActions";
 import {
@@ -770,6 +774,16 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   const countLabel = `${heading.count}${heading.partial ? "+" : ""}`;
   const pullRequestLabel = `${heading.pullRequestCount}${heading.partial ? "+" : ""}`;
   const menuActions: MenuAction[] = [
+    ...(superThreadIdOfGroup(heading.group.id) === undefined
+      ? [
+          {
+            id: "group:coordinate",
+            title: gt`New super thread`,
+            image: "plus",
+            attributes: { disabled: !props.canEdit },
+          },
+        ]
+      : []),
     {
       id: GROUP_MENU_ACTION_IDS.edit,
       title: gt`Edit group`,
@@ -784,6 +798,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
     },
   ];
   const onMenuAction = ({ nativeEvent }: { readonly nativeEvent: { readonly event: string } }) => {
+    if (nativeEvent.event === "group:coordinate") void startGroupCoordinator(heading.group, m);
     if (nativeEvent.event === GROUP_MENU_ACTION_IDS.edit)
       navigation.navigate("ThreadGroupEdit", heading.group);
     if (nativeEvent.event === GROUP_MENU_ACTION_IDS.ungroup) ungroupThreadGroup(heading.group, m);
@@ -1709,6 +1724,15 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     if (props.canGroupThreads !== true) return [];
     const joinable = (props.threadGroups ?? []).filter((group) => group.id !== thread.group?.id);
     const grouped = thread.group != null;
+    const role = coordinatorAction(thread);
+    const roleItems = role
+      ? [
+          {
+            id: role,
+            title: role === "promote" ? gt`Promote to super thread` : gt`Demote to regular thread`,
+          },
+        ]
+      : [];
     // iOS menus hold three levels, so a grouped thread's moves and removal share one submenu.
     if (grouped && Platform.OS === "ios") {
       return [
@@ -1719,6 +1743,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           subactions: [
             ...joinable.map((group) => ({ id: `group:join:${group.id}`, title: group.name })),
             { id: "group:new", title: gt`New group…`, image: "plus" },
+            ...roleItems,
             { id: "group:remove", title: gt`Remove from group`, image: "minus" },
           ],
         },
@@ -1728,6 +1753,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       ? gt({ context: "submenu, moves a thread into another thread group" })`Move to group`
       : gt({ context: "submenu, adds a thread to a thread group" })`Add to group`;
     return [
+      ...roleItems,
       joinable.length === 0
         ? { id: "group:new", title: `${title}…`, image: "list.bullet.indent" }
         : {
@@ -1741,7 +1767,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           },
       ...(grouped ? [{ id: "group:remove", title: gt`Remove from group`, image: "minus" }] : []),
     ];
-  }, [gt, props.canGroupThreads, props.threadGroups, thread.group]);
+  }, [gt, props.canGroupThreads, props.threadGroups, thread]);
   const canMarkUnread = canMarkThreadUnread(thread);
   const secondaryMetaItems = useMemo<MenuAction[]>(
     () => [
@@ -1934,6 +1960,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       }
       if (nativeEvent.event === "new-thread-on-branch") onNewThreadOnBranch(thread);
       if (nativeEvent.event === "group:new") addThreadToNewGroup(thread, m);
+      if ((nativeEvent.event === "promote" || nativeEvent.event === "demote") && thread.group)
+        void changeCoordinator(thread.group, nativeEvent.event, thread, m);
       if (nativeEvent.event === "group:remove") removeThreadFromGroup(thread, m);
       if (nativeEvent.event.startsWith("group:join:")) {
         const id = nativeEvent.event.slice("group:join:".length);

@@ -140,7 +140,7 @@ it.layer(layerTest)("super threads", (it) => {
     });
 
   it.effect(
-    "a super thread is fixed at creation, its group holds its members and its map stays off the shell",
+    "a super thread can be created directly, its group holds its members and its map stays off the shell",
     () =>
       Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
