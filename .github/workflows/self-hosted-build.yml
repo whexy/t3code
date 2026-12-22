@@ -265,14 +265,16 @@ jobs:
 
   nix-darwin:
     if: github.event_name != 'pull_request'
-    runs-on: macos-15
+    runs-on: ${{ fromJSON(github.ref == 'refs/heads/self-hosted-nightly' && vars.DARWIN_RUNNER || '"macos-15"') }}
     timeout-minutes: 90
     outputs:
       out: ${{ steps.check.outputs.out }}
     steps:
       - uses: actions/checkout@v6
-      - uses: cachix/install-nix-action@v31
-      - uses: cachix/cachix-action@v17
+      - if: runner.environment == 'github-hosted'
+        uses: cachix/install-nix-action@v31
+      - if: runner.environment == 'github-hosted'
+        uses: cachix/cachix-action@v17
         with:
           name: whexy-t3code
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
@@ -283,6 +285,7 @@ jobs:
 
       - env:
           OUT: ${{ steps.check.outputs.out }}
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
         run: cachix push whexy-t3code "$OUT"
 
   # The desktop app takes the t3-server's version, upstream's nightly plus the
@@ -653,20 +656,15 @@ jobs:
   # Archiving signs with the Development identity and profiles Xcode makes
   # through the API key; the export re-signs with Distribution and the App
   # Store profiles that scripts/self-hosted/ios-profiles.ts installs. Without
-  # the signing secrets the job only says so and succeeds. The archive is the
-  # run's longest leg, so it starts with the run; only the upload waits for a
-  # successful gate.
-  #
-  # The repository variable IOS_RUNNER picks the runner as JSON, such as
-  # ["self-hosted","t3-testflight"] for sheridan (dotfiles'
-  # services.t3codeRunner, which keeps the build's caches); unset is GitHub's
-  # xcode-27.
+  # the signing secrets the job only says so and succeeds.
   ios-testflight:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/self-hosted-nightly'
+    # Darwin and TestFlight can share one runner. Waiting inside the iOS job
+    # would hold the runner that the gate needs for nix-darwin.
+    needs: gate
+    if: needs.gate.outputs.current == 'true'
     runs-on: ${{ fromJSON(vars.IOS_RUNNER || '"xcode-27"') }}
     timeout-minutes: 120
     permissions:
-      actions: read
       contents: read
     outputs:
       fingerprint: ${{ steps.upload.outputs.fingerprint }}
@@ -843,24 +841,8 @@ jobs:
             exit 1
           fi
 
-      - name: Wait for gate
-        id: gate
-        if: steps.secrets.outputs.present == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          while :; do
-            gate="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate \
-              --jq '.jobs[] | select(.name == "gate") | "\(.status) \(.conclusion)"')"
-            case "$gate" in
-              "completed success") echo passed=true >> "$GITHUB_OUTPUT"; break ;;
-              completed*) echo "state=IOS_HELD reason=gate $gate" | tee -a "$GITHUB_STEP_SUMMARY"; break ;;
-              *) sleep 20 ;;
-            esac
-          done
-
       - id: current
-        if: steps.gate.outputs.passed == 'true'
+        if: steps.secrets.outputs.present == 'true'
         uses: ./.github/actions/self-hosted-current
         with:
           allow-rerun: "true"
