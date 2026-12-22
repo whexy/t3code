@@ -769,23 +769,40 @@ jobs:
 
               key_path="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY_ID}.p8"
               profile_path="$RUNNER_TEMP/t3code.provisionprofile"
-              # security cms imports certificates into the default keychain.
-              # The launch daemon has no login keychain.
               job_keychain=""
+              job_keychain_default=false
               cleanup_signing() {
                 rm -f "$key_path" "$profile_path"
                 if [[ -n "$job_keychain" ]]; then
-                  security default-keychain -d user -s || true
+                  if [[ "$job_keychain_default" == true ]]; then
+                    security default-keychain -d user -s || true
+                  fi
                   security delete-keychain "$job_keychain"
                 fi
               }
               trap cleanup_signing EXIT
-              if [[ "$RUNNER_ENVIRONMENT" == self-hosted && -z "$(security default-keychain -d user 2>/dev/null)" ]]; then
+              if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
                 job_keychain="$RUNNER_TEMP/desktop.keychain-db"
                 password="$(openssl rand -hex 16)"
                 security create-keychain -p "$password" "$job_keychain"
                 security unlock-keychain -p "$password" "$job_keychain"
-                security default-keychain -d user -s "$job_keychain"
+                # Developer ID certificates chain through Developer ID G2, which
+                # GitHub's image preinstalls and a plain Mac does not; without it
+                # codesign fails with errSecInternalComponent.
+                ca_path="$RUNNER_TEMP/DeveloperIDG2CA.cer"
+                curl -fsSL -o "$ca_path" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+                echo "f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a  $ca_path" | shasum -a 256 -c -
+                security import "$ca_path" -k "$job_keychain"
+                rm "$ca_path"
+                search_list=("$job_keychain")
+                while read -r entry; do search_list+=("${entry//\"/}"); done < <(security list-keychains -d user)
+                security list-keychains -d user -s "${search_list[@]}"
+                # security cms imports certificates into the default keychain.
+                # The launch daemon has no login keychain.
+                if [[ -z "$(security default-keychain -d user 2>/dev/null)" ]]; then
+                  security default-keychain -d user -s "$job_keychain"
+                  job_keychain_default=true
+                fi
               fi
               (umask 077
                printf '%s' "$APPLE_API_KEY" > "$key_path"
