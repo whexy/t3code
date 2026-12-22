@@ -4,12 +4,21 @@ import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2Pe
 
 import { type EnvironmentThreadShell, threadRuntimeIsActive } from "./models.ts";
 
-export function coordinatorAction(thread: EnvironmentThreadShell) {
-  if (!thread.group || threadRuntimeIsActive(thread.runtime) || thread.source.activeRunId != null)
-    return undefined;
+export interface CoordinatorAction {
+  readonly id: "promote" | "demote";
+  /** The server refuses a role change until the thread is idle. */
+  readonly disabled: boolean;
+}
+
+export function coordinatorAction(thread: EnvironmentThreadShell): CoordinatorAction | undefined {
+  if (!thread.group) return undefined;
+  const disabled = threadRuntimeIsActive(thread.runtime) || thread.source.activeRunId != null;
   const coordinator = superThreadIdOfGroup(thread.group.id);
-  if (thread.source.superThread) return coordinator === thread.id ? "demote" : undefined;
-  return coordinator === undefined && superThreadGroupId(thread.id) ? "promote" : undefined;
+  if (thread.source.superThread)
+    return coordinator === thread.id ? { id: "demote", disabled } : undefined;
+  return coordinator === undefined && superThreadGroupId(thread.id)
+    ? { id: "promote", disabled }
+    : undefined;
 }
 
 type SuperThreadMemberStateInput = Pick<
