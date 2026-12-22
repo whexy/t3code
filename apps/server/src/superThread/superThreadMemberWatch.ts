@@ -73,7 +73,7 @@ const make = Effect.gen(function* () {
   // Followers live as long as this service, so shutting down stops them.
   const followers = yield* Scope.Scope;
 
-  const following = new Set<string>();
+  const following = new Map<string, { owner: ThreadId; fiber: Fiber.Fiber<void> }>();
   /** Each super thread's alarm timer, by the `setAt` of the alarm it serves. */
   const alarms = new Map<ThreadId, { readonly setAt: string; readonly fiber: Fiber.Fiber<void> }>();
 
@@ -179,10 +179,12 @@ const make = Effect.gen(function* () {
   ) => {
     const key = `${superThread.id} ${run.environmentId} ${run.threadId} ${run.runId}`;
     if (following.has(key)) return Effect.void;
-    following.add(key);
     return followRun(superThread, run).pipe(
       Effect.ensuring(Effect.sync(() => following.delete(key))),
       Effect.forkIn(followers),
+      Effect.tap((fiber) =>
+        Effect.sync(() => following.set(key, { owner: superThread.id, fiber })),
+      ),
       Effect.asVoid,
     );
   };
@@ -262,6 +264,12 @@ const make = Effect.gen(function* () {
         yield* syncAlarm(superThread);
         if (superThread.deletedAt === null) yield* followAll(superThread);
         return;
+      }
+      if (event.type === "thread.tags-updated") {
+        if (alarms.has(event.threadId)) yield* syncAlarm(event.payload);
+        for (const { owner, fiber } of following.values()) {
+          if (owner === event.threadId) yield* Fiber.interrupt(fiber);
+        }
       }
       if (event.type === "run.updated") {
         const status = event.payload.status;

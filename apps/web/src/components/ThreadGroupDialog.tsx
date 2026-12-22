@@ -2,12 +2,13 @@ import { useAtomValue } from "@effect/atom-react";
 import { randomUUID } from "../lib/utils";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { threadGroupName } from "@t3tools/client-runtime/state/thread-groups";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
-import type { ThreadGroup } from "@t3tools/contracts";
+import type { ScopedThreadRef, ThreadGroup } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, getMessages, msg } from "gt-react";
 import { ListTreeIcon } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { create } from "zustand";
@@ -28,6 +29,7 @@ import {
   DialogPanel,
   DialogFooter,
 } from "./ui/dialog";
+import { Select, SelectTrigger, SelectValue, SelectPopup, SelectItem } from "./ui/select";
 import { Input } from "./ui/input";
 import { toastManager } from "./ui/toast";
 import { ThreadGroupIcon } from "./ProjectFavicon";
@@ -38,7 +40,12 @@ const GroupIconEditor = lazy(() => import("./ThreadGroupIconEditor"));
 type Thread = EnvironmentThreadShell;
 type Request =
   | { kind: "add"; threads: readonly Thread[] }
-  | { kind: "rename" | "dissolve"; threads: readonly Thread[]; group: ThreadGroup };
+  | {
+      kind: "rename" | "dissolve" | "create";
+      onCreated?: (ref: ScopedThreadRef) => void;
+      threads: readonly Thread[];
+      group: ThreadGroup;
+    };
 
 const useRequest = create<{ request: (Request & { key: string }) | null }>(() => ({
   request: null,
@@ -111,6 +118,38 @@ export function useSetThreadGroups() {
   };
 }
 
+export async function changeCoordinator(
+  group: ThreadGroup,
+  target: Thread,
+  action: "create" | "promote" | "demote",
+  instruction?: string,
+) {
+  const result = await runAtomCommand(
+    appAtomRegistry,
+    threadEnvironment.changeCoordinator,
+    {
+      group,
+      target,
+      threads: readThreadShells(),
+      action,
+      uuid: randomUUID,
+      ...(instruction ? { instruction } : {}),
+    },
+    { reportFailure: false },
+  );
+  if (result._tag === "Success")
+    return scopeThreadRef(result.value.environmentId, result.value.threadId);
+  const m = await getMessages();
+  toastManager.add({
+    type: "error",
+    title: m(msg("Could not update group")),
+    description:
+      thrownErrorMessage(squashAtomCommandFailure(result), m) ??
+      m(msg("Check the connection and try again.")),
+  });
+  return null;
+}
+
 const EMPTY_THREAD_GROUPS_ATOM = Atom.make<ReadonlyArray<ThreadGroup>>(Object.freeze([]));
 const ZERO_MEMBER_COUNT_ATOM = Atom.make(0);
 
@@ -155,6 +194,14 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
     request.kind === "add" ? request.threads : [],
   );
   const setGroups = useSetThreadGroups();
+  const creating = request.kind === "create";
+  const [templateIndex, setTemplateIndex] = useState(0);
+  const templates = creating
+    ? request.threads.map((thread, index) => ({
+        value: index,
+        label: `${thread.title} · ${thread.modelSelection.model} · ${thread.runtimeMode}`,
+      }))
+    : [];
   const removing = request.kind === "dissolve";
   const groupName = threadGroupName(name);
   // Match only offered groups so typing a name cannot silently reopen a settled group.
@@ -179,10 +226,28 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
     setBusy(false);
   };
 
-  const title =
-    request.kind === "rename" ? gt`Edit group` : removing ? gt`Ungroup threads` : gt`Add to group`;
+  const title = creating
+    ? gt`New super thread`
+    : request.kind === "rename"
+      ? gt`Edit group`
+      : removing
+        ? gt`Ungroup threads`
+        : gt`Add to group`;
   const submit = () => {
     if (busy) return;
+    if (creating) {
+      const target = request.threads[templateIndex];
+      if (!target) return;
+      setBusy(true);
+      void changeCoordinator(request.group, target, "create", name).then((ref) => {
+        setBusy(false);
+        if (ref) {
+          close();
+          request.onCreated?.(ref);
+        }
+      });
+      return;
+    }
     if (removing) return void apply(null);
     if (groupName === null || icon === null) return;
     void apply(
@@ -235,6 +300,39 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
                   count={memberCount}
                 />
               </Suspense>
+            ) : creating ? (
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1">
+                  <span className="text-sm text-muted-foreground">
+                    <T>Use project, model and permissions from</T>
+                  </span>
+                  <Select
+                    items={templates}
+                    value={templateIndex}
+                    onValueChange={(value) => {
+                      if (value !== null) setTemplateIndex(value);
+                    }}
+                  >
+                    <SelectTrigger aria-label={gt`Thread`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectPopup>
+                      {templates.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectPopup>
+                  </Select>
+                </div>
+                <Input
+                  autoFocus
+                  aria-label={gt`Instructions (optional)`}
+                  placeholder={gt`Instructions (optional)`}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </div>
             ) : removing ? null : (
               <Input
                 aria-label={gt`Group name`}
@@ -280,15 +378,17 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
             </Button>
             <Button
               type="submit"
-              disabled={busy || (!removing && (groupName === null || icon === null))}
+              disabled={busy || (!creating && !removing && (groupName === null || icon === null))}
             >
-              {removing
-                ? title
-                : request.kind === "rename"
-                  ? gt`Save`
-                  : namedGroup
-                    ? gt`Add to group`
-                    : gt`Create group`}
+              {creating
+                ? gt`Start`
+                : removing
+                  ? title
+                  : request.kind === "rename"
+                    ? gt`Save`
+                    : namedGroup
+                      ? gt`Add to group`
+                      : gt`Create group`}
             </Button>
           </DialogFooter>
         </form>

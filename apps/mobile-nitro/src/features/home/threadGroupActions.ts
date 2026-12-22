@@ -151,3 +151,40 @@ export async function ungroupThreadGroup(group: ThreadGroup) {
   impactHaptic();
   await setThreadGroups(targets.map((thread) => ({ thread, group: null })));
 }
+
+export async function changeCoordinator(
+  group: ThreadGroup,
+  action: "create" | "promote" | "demote",
+  target: Thread,
+  instruction?: string,
+) {
+  const threads = liveThreads().filter((t) => t.group?.id === group.id);
+  if (!canChange(threads)) return;
+  const result = await runAtomCommand(
+    appAtomRegistry,
+    threadEnvironment.changeCoordinator,
+    { group, threads, target, action, uuid: randomUUID, ...(instruction ? { instruction } : {}) },
+    { reportFailure: false },
+  );
+  if (result._tag === "Failure") {
+    const error = Cause.squash(result.cause);
+    alert(
+      m(msg("Could not update group")),
+      (error instanceof Error ? errorDisplayMessage(error, m) : null) ??
+        m(msg("Check the connection and try again.")),
+    );
+  }
+}
+
+export async function startGroupCoordinator(group: ThreadGroup) {
+  const target = liveThreads().find((t) => t.group?.id === group.id && t.archivedAt === null);
+  if (!target) return;
+  const instruction = await prompt({
+    title: m(msg("New super thread")),
+    message: group.name,
+    placeholder: m(msg("Instructions (optional)")),
+    initialValue: "",
+    confirmText: m(msg("Start")),
+  });
+  if (instruction !== undefined) await changeCoordinator(group, "create", target, instruction);
+}

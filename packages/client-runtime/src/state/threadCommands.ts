@@ -1,4 +1,11 @@
-import { CommandId, type ModelSelection, type RunId, type ThreadId } from "@t3tools/contracts";
+import {
+  CommandId,
+  type ModelSelection,
+  type RunId,
+  ThreadId,
+  superThreadGroupId,
+  type ThreadGroup,
+} from "@t3tools/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
@@ -8,6 +15,7 @@ import {
   type OrchestrationV2ShellSnapshot,
 } from "@t3tools/contracts";
 
+import type { EnvironmentThreadShell } from "./models.ts";
 import { createOptimisticThreadLifecycle } from "./threadLifecycle.ts";
 import { type EnvironmentShellState, shellCommandHistoryInvalidated } from "./environmentShells.ts";
 
@@ -47,6 +55,7 @@ import {
   revertThreadCheckpoint,
   setThreadInteractionMode,
   setThreadRuntimeMode,
+  coordinateThreadGroup,
   setThreadGroup,
   setThreadToolOverrides,
   pinThread,
@@ -274,6 +283,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     ),
     linkIssue: threadCommand("link-issue", linkThreadIssue),
     unlinkIssue: threadCommand("unlink-issue", unlinkThreadIssue),
+    coordinateGroup: threadCommand("coordinate-group", coordinateThreadGroup),
     setGroup: threadCommand("set-group", setThreadGroup),
     setRuntimeMode: threadCommand("set-runtime-mode", setThreadRuntimeMode),
     setInteractionMode: threadCommand("set-interaction-mode", setThreadInteractionMode),
@@ -345,6 +355,60 @@ export function createThreadEnvironmentAtoms<R, E>(
         }),
     }),
   };
+  const changeCoordinator = Effect.fn("ThreadCommands.changeCoordinator")(function* (
+    registry: AtomRegistry.AtomRegistry,
+    input: {
+      readonly group: ThreadGroup;
+      readonly threads: readonly EnvironmentThreadShell[];
+      readonly target: EnvironmentThreadShell;
+      readonly action: "create" | "promote" | "demote";
+      readonly uuid: () => string;
+      readonly instruction?: string;
+    },
+  ) {
+    const { group, target, action, uuid } = input;
+    const environmentId = target.environmentId;
+    const threadId = action === "create" ? ThreadId.make(uuid()) : target.id;
+    const linked = input.threads.filter(
+      (t) => t.group?.id === group.id && t.environmentId !== environmentId,
+    );
+    const groupId = action === "demote" ? uuid() : superThreadGroupId(threadId);
+    const moveLinked = Effect.forEach(
+      linked,
+      (t) =>
+        sent.setGroup.run(registry, {
+          environmentId: t.environmentId,
+          input: {
+            threadId: t.id,
+            expectedGroup: t.group ?? null,
+            group: { ...group, id: groupId! },
+          },
+        }),
+      { discard: true },
+    );
+    // Only silence linked members after their coordinator exists. Restore their alerts before removing it.
+    if (action === "demote") yield* moveLinked;
+    yield* sent.coordinateGroup.run(registry, {
+      environmentId,
+      input: {
+        threadId,
+        expectedGroup: group,
+        action:
+          action === "create"
+            ? { type: action, templateId: target.id, instruction: input.instruction }
+            : action === "demote"
+              ? { type: action, groupId: groupId! }
+              : { type: action },
+        linkedMembers: linked.map((t) => ({
+          environmentId: t.environmentId,
+          threadId: t.id,
+          runId: t.source.activeRunId ?? undefined,
+        })),
+      },
+    });
+    if (action !== "demote") yield* moveLinked;
+    return { environmentId, threadId };
+  });
   const commands = {
     ...sent,
     delete: rowAction(sent.delete),
@@ -397,6 +461,7 @@ export function createThreadEnvironmentAtoms<R, E>(
   };
   return {
     ...commands,
+    changeCoordinator: { label: "change-coordinator", run: changeCoordinator },
     regenerateTitle,
     rowActionsAtom,
     mcpSignedInAtom,

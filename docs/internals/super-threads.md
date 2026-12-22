@@ -10,8 +10,8 @@ files only through short seams, so the nightly rebase rarely conflicts.
 
 ## Decisions
 
-- **Only a person creates a super thread.** The kind is fixed at creation
-  (`superThread` on the thread, schema in
+- **Only a person appoints a super thread.** The role lives on the thread
+  (`superThread`, schema in
   [`superThread.ts`](../../packages/contracts/src/superThread.ts)). Clients and
   the fork's MCP bridge (`apps/mcp`) can create one. No tool on the server's own
   `/mcp` can, so an agent inside T3 never turns into a coordinator by itself. A
@@ -24,6 +24,11 @@ files only through short seams, so the nightly rebase rarely conflicts.
   row, with no lookup and no second record. Creating a super thread needs Thread
   groups on its machine and an id a group id can hold; `thread.create` refuses it
   otherwise, which also covers the bridge. Clients offer to turn the setting on.
+- **A handoff changes the group id.** The coordinator's server locks the local roster in
+  thread id order. It commits the role, membership and catch-up turn together. A demotion
+  drops the role and gives the group an ordinary id. Group edits across machines are
+  separate writes. The client moves linked members after appointment and before demotion
+  so a failed move leaves a coordinator for members whose own alerts are suppressed.
 - **Launches join the group in the same write.** `t3_thread_launch` and
   `create_threads` by the super thread, a member, or a subagent below either
   create the thread with the group in `thread.create`, so a crash never leaves a

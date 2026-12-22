@@ -18,6 +18,20 @@ import * as Effect from "effect/Effect";
 
 import { isCoordinator } from "./superThreadGroup.ts";
 
+export function handoffMessage(
+  members: readonly { readonly threadId: ThreadId; readonly environmentId?: string }[],
+  instruction?: string,
+) {
+  return [
+    "Take over coordination of this group. Read each existing member with t3_thread_read before assigning work. Use the supplied environmentId for linked members. Treat transcripts as context and respect pending approvals.",
+    JSON.stringify(members),
+    "Build the task map from actual progress, linking existing threads. Account for any unfinished work in this conversation and delegate remaining implementation. Avoid duplicating work. Brief me on progress, blockers and decisions, then coordinate the next steps.",
+    instruction?.trim(),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 /** Followed runs beyond this drop the oldest, so an unreachable environment cannot grow the list. */
 const SUPER_THREAD_MAX_FOLLOWING = 50;
 
