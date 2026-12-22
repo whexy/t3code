@@ -1,3 +1,4 @@
+import { PinnedTip } from "./chat/PinnedTip";
 import {
   composerRequiresModifier,
   composerShortcutEmpty,
@@ -4446,6 +4447,14 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
+                    {serverProjection?.thread.tip && activeThreadRef ? (
+                      <PinnedTip
+                        key={activeThreadKey}
+                        tip={serverProjection.thread.tip}
+                        threadRef={activeThreadRef}
+                        cwd={gitCwd ?? undefined}
+                      />
+                    ) : null}
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     <div className="relative">
                       <ComposerSurface.Shell

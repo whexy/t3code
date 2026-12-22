@@ -1250,3 +1250,28 @@ it.effect("replays an attachment send after the client loses the reply", () => {
     ),
   );
 });
+
+it.effect("replaces and clears the calling thread's pinned reminder across MCP calls", () =>
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const call = (args: Record<string, unknown>) =>
+      server
+        .callTool({ name: "t3_thread_tip", arguments: args })
+        .pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+          Effect.provideService(McpSchema.McpServerClient, client),
+        );
+    const tip = { level: "warning", title: "Push changes", body: "Push **main**." };
+    expect((yield* call({ action: "set", tip })).isError).not.toBe(true);
+    expect((yield* call({ action: "read" })).structuredContent).toEqual({ tip });
+    const next = { ...tip, level: "important", title: "Merge", body: "Review #141" };
+    yield* call({ action: "set", tip: next });
+    expect((yield* call({ action: "read" })).structuredContent).toEqual({ tip: next });
+    yield* call({ action: "clear" });
+    expect((yield* call({ action: "read" })).structuredContent).toEqual({ tip: null });
+  }).pipe(
+    Effect.provide(
+      layerThreadServer({ seedThreads: [McpToolAccessTestkit.liveThreadShell(threadId)] }),
+    ),
+  ),
+);

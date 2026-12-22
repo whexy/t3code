@@ -1,3 +1,4 @@
+import { PinnedTip } from "./PinnedTip";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { FORK_UNAVAILABLE } from "@t3tools/client-runtime/state/composer-dispatch";
@@ -2065,6 +2066,13 @@ function ThreadDetailBody(
                       thread={props.selectedThread}
                       environmentId={props.environmentId}
                     />
+                    {props.selectedThreadDetailRef ? (
+                      <PinnedTip
+                        key={props.selectedThread.id}
+                        threadRef={props.selectedThreadDetailRef}
+                        workspaceRoot={props.threadCwd}
+                      />
+                    ) : null}
                     <ChildThreadApprovals
                       threadRef={props.selectedThreadDetailRef}
                       maxHeight={pendingUserInputMaxHeight}

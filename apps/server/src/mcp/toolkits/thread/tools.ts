@@ -16,6 +16,7 @@ import {
   OrchestratorMcpFailure,
   OrchestratorMcpModelSelection,
   OrchestrationV2DispatchCommandResult,
+  ThreadTip,
   ThreadGroup,
   ThreadId,
   RunId,
@@ -79,6 +80,25 @@ const commandTool = {
     SecureRandom.SecureRandom,
   ],
 };
+const ThreadTipTool = Tool.make("t3_thread_tip", {
+  ...commandTool,
+  description:
+    "Maintain one pinned reminder above the composer across turns. Omit threadId for this thread. Read before editing. Set replaces the whole tip (short title, Markdown body, level). Keep unrelated items in the body. Skip unchanged reminders in chat and clear when resolved.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    threadId: Schema.optional(ThreadId),
+    action: Schema.Literals(["read", "set", "clear"]),
+    tip: Schema.optional(ThreadTip),
+  }),
+  success: Schema.Union([
+    OrchestrationV2DispatchCommandResult,
+    Schema.Struct({ tip: Schema.NullOr(ThreadTip) }),
+  ]),
+})
+  .annotate(Tool.Title, "Manage a pinned reminder")
+  .annotate(Tool.Strict, true)
+  .annotate(Tool.Destructive, true);
+
 // Its own tool, so a machine with Labs → Thread groups off advertises nothing about groups.
 const ThreadGroupTool = Tool.make("t3_thread_group", {
   ...commandTool,
@@ -284,6 +304,7 @@ export const ThreadToolkit = Toolkit.make(
   ThreadConfigureTool,
   ThreadTransferTool,
   ThreadOrganizeTool,
+  ThreadTipTool,
   ThreadGroupTool,
   PendingRequestTool,
   QueueTool,
