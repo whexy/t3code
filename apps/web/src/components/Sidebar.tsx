@@ -1,3 +1,4 @@
+import { coordinatorAction } from "@t3tools/client-runtime/state/super-threads";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
@@ -264,6 +265,7 @@ import {
   joinableGroups,
   openThreadGroupDialog,
   ungrouped,
+  changeCoordinator,
   useSetThreadGroups,
 } from "./ThreadGroupDialog";
 import {
@@ -3434,7 +3436,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 ),
                 canTriage: threadTriagePermitted(threadRef.environmentId),
                 ...(readEnvironmentThreadGroupsEnabled(thread.environmentId)
-                  ? { grouped: !!thread.group }
+                  ? { coordinatorAction: coordinatorAction(thread), grouped: !!thread.group }
                   : {}),
                 branch: thread.branch ?? null,
                 isPinned,
@@ -3496,6 +3498,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         switch (clicked.value) {
+          case "promote":
+          case "demote":
+            if (thread.group) void changeCoordinator(thread.group, thread, clicked.value);
+            return;
           case "group":
             openThreadGroupDialog({ kind: "add", threads: [thread] });
             return;
@@ -4284,6 +4290,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                   kind,
                                   group: outline.group,
                                   threads: members,
+                                  onCreated: navigateToThread,
                                 });
                             }}
                           />,

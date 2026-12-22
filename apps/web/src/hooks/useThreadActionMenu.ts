@@ -1,7 +1,9 @@
+import { coordinatorAction } from "@t3tools/client-runtime/state/super-threads";
 import {
   joinableGroups,
   openThreadGroupDialog,
   ungrouped,
+  changeCoordinator,
   useSetThreadGroups,
 } from "../components/ThreadGroupDialog";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -157,7 +159,9 @@ export function useThreadActionMenu(input: {
         canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
         isPoppedOut: wasPoppedOut,
         canRename: onStartRename !== undefined,
-        ...(groups ? { grouped: !!thread.group, groups } : {}),
+        ...(groups
+          ? { coordinatorAction: coordinatorAction(thread), grouped: !!thread.group, groups }
+          : {}),
         branch: thread.branch ?? null,
         isPinned: thread.pinnedAt != null,
         isSettled: supports.settlement && thread.settledOverride === "settled",
@@ -228,6 +232,10 @@ export function useThreadActionMenu(input: {
         }
       };
       switch (action) {
+        case "promote":
+        case "demote":
+          if (thread.group) void changeCoordinator(thread.group, thread, action);
+          return;
         case "group":
           openThreadGroupDialog({ kind: "add", threads: [thread] });
           return;

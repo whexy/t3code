@@ -1,3 +1,5 @@
+import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
+import { superThreadIdOfGroup } from "@t3tools/contracts/superThread";
 import type { HomeProjectScope } from "@t3tools/client-runtime/state/home-project-scopes";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import {
@@ -12,7 +14,6 @@ import {
   threadGroupPinnable,
   type ThreadGroupDestination,
 } from "@t3tools/client-runtime/state/thread-groups";
-import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { flattenThemeColor, themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { msg, plural, part } from "gt-i18n";
 import { useNavigation, type StackNavigationProp } from "nitro-ui-navigation";
@@ -36,6 +37,7 @@ import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet.tsx";
 import {
   chooseNewThreadInGroup,
   runThreadGroupHeadingAction,
+  startGroupCoordinator,
   startNewThreadInGroup,
   ungroupThreadGroup,
 } from "./threadGroupActions.ts";
@@ -190,6 +192,16 @@ export function ThreadGroupHeader(props: {
     },
   ];
   const editEntries: ReadonlyArray<MenuEntry> = [
+    ...(superThreadIdOfGroup(heading.group.id) === undefined
+      ? [
+          {
+            id: "group:coordinate",
+            title: m(msg("New super thread")),
+            systemImage: "plus",
+            disabled: !props.canEdit,
+          },
+        ]
+      : []),
     {
       id: GROUP_MENU_ACTION_IDS.edit,
       title: m(msg("Edit group")),
@@ -291,6 +303,7 @@ export function ThreadGroupHeader(props: {
     ...(entry.destructive === undefined ? {} : { destructive: entry.destructive }),
   }));
   const handleMenuAction = (id: string) => {
+    if (id === "group:coordinate") void startGroupCoordinator(heading.group);
     if (id === GROUP_MENU_ACTION_IDS.newThread) {
       void chooseNewThreadInGroup(heading.group, props.newThreadDestinations);
       return;

@@ -13222,5 +13222,14 @@
   ],
   "5137e1a5b0b546eb": "Alertes de charge de la machine",
   "3119c6593ef09009": "Avertir dans la barre latérale lorsqu’une machine manque de mémoire ou d’espace disque, ou est surchargée.",
-  "430e769f44baf04f": "machine charge surchargée mémoire espace disque cpu e/s barre latérale alerte"
+  "430e769f44baf04f": "machine charge surchargée mémoire espace disque cpu e/s barre latérale alerte",
+  "da7725070f1de889": "Nouveau super fil",
+  "8060cb34ad7a502b": "Instructions (facultatif)",
+  "b72e8f72cbb9e9b3": "Démarrer",
+  "0c5fa9d83697b2e2": "Promouvoir en super fil",
+  "e53c6b1bae80bc06": "Repasser en fil normal",
+  "a65290b28738cfdc": "Impossible de mettre à jour le groupe",
+  "8af262f52631ff59": "Nouveau super fil",
+  "2899227c7d66f9dd": "Utiliser le projet, le modèle et les autorisations de",
+  "0725c43dc4bcae21": "Associez d’abord les autres machines du groupe à celle du super fil."
 }

@@ -13417,5 +13417,14 @@
   ],
   "5137e1a5b0b546eb": "Warnungen zur Rechnerauslastung",
   "3119c6593ef09009": "In der Seitenleiste warnen, wenn ein Rechner wenig Arbeitsspeicher oder Speicherplatz hat oder überlastet ist.",
-  "430e769f44baf04f": "rechner auslastung überlastet arbeitsspeicher speicherplatz cpu e/a seitenleiste hinweis"
+  "430e769f44baf04f": "rechner auslastung überlastet arbeitsspeicher speicherplatz cpu e/a seitenleiste hinweis",
+  "da7725070f1de889": "Neuer Super-Thread",
+  "8060cb34ad7a502b": "Anweisungen (optional)",
+  "b72e8f72cbb9e9b3": "Starten",
+  "0c5fa9d83697b2e2": "Zum Super-Thread machen",
+  "e53c6b1bae80bc06": "In normalen Thread umwandeln",
+  "a65290b28738cfdc": "Gruppe konnte nicht aktualisiert werden",
+  "8af262f52631ff59": "Neuer Super-Thread",
+  "2899227c7d66f9dd": "Projekt, Modell und Berechtigungen übernehmen von",
+  "0725c43dc4bcae21": "Verknüpfe zuerst die anderen Rechner dieser Gruppe mit dem Rechner des Super-Threads."
 }

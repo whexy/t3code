@@ -12629,5 +12629,14 @@
   ],
   "5137e1a5b0b546eb": "Machine load warnings",
   "3119c6593ef09009": "Warn in the sidebar when a machine is low on memory or disk space, or overloaded.",
-  "430e769f44baf04f": "host pressure overloaded memory disk space cpu io sidebar notice"
+  "430e769f44baf04f": "host pressure overloaded memory disk space cpu io sidebar notice",
+  "da7725070f1de889": "New super thread",
+  "8060cb34ad7a502b": "Instructions (optional)",
+  "b72e8f72cbb9e9b3": "Start",
+  "0c5fa9d83697b2e2": "Promote to super thread",
+  "e53c6b1bae80bc06": "Demote to regular thread",
+  "a65290b28738cfdc": "Could not update group",
+  "8af262f52631ff59": "New super thread",
+  "2899227c7d66f9dd": "Use project, model and permissions from",
+  "0725c43dc4bcae21": "Link the other machines in this group to the super thread’s machine first."
 }

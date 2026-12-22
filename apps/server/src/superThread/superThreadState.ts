@@ -1,22 +1,38 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import {
   SUPER_THREAD_MAP_MAX_CHANGES,
   SUPER_THREAD_MAP_MAX_EDGES,
   SUPER_THREAD_MAP_MAX_NODES,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ThreadShell,
+  superThreadGroupId,
   type SuperThreadInternalCommand,
   type SuperThreadLaunchKey,
   type SuperThreadMap,
   type SuperThreadMapEdgeRef,
   type SuperThreadMapUpdate,
   type SuperThreadMember,
-  superThreadGroupId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/superThread";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import { isCoordinator } from "./superThreadGroup.ts";
+
+export function handoffMessage(
+  members: readonly { readonly threadId: ThreadId; readonly environmentId?: string }[],
+  instruction?: string,
+) {
+  return [
+    "Take over coordination of this group. Read each existing member with t3_thread_read before assigning work. Use the supplied environmentId for linked members. Treat transcripts as context and respect pending approvals.",
+    JSON.stringify(members),
+    "Build the task map from actual progress, linking existing threads. Account for any unfinished work in this conversation and delegate remaining implementation. Avoid duplicating work. Brief me on progress, blockers and decisions, then coordinate the next steps.",
+    instruction?.trim(),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
 
 /** Followed runs beyond this drop the oldest, so an unreachable environment cannot grow the list. */
 const SUPER_THREAD_MAX_FOLLOWING = 50;

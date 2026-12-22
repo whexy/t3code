@@ -13123,5 +13123,14 @@
   ],
   "5137e1a5b0b546eb": "Avisos de carga da máquina",
   "3119c6593ef09009": "Avisar na barra lateral quando uma máquina estiver com pouca memória ou pouco espaço em disco, ou sobrecarregada.",
-  "430e769f44baf04f": "máquina carga sobrecarregada memória espaço disco cpu e/s barra lateral aviso"
+  "430e769f44baf04f": "máquina carga sobrecarregada memória espaço disco cpu e/s barra lateral aviso",
+  "da7725070f1de889": "Nova superconversa",
+  "8060cb34ad7a502b": "Instruções (opcional)",
+  "b72e8f72cbb9e9b3": "Iniciar",
+  "0c5fa9d83697b2e2": "Promover a superconversa",
+  "e53c6b1bae80bc06": "Converter em conversa normal",
+  "a65290b28738cfdc": "Não foi possível atualizar o grupo",
+  "8af262f52631ff59": "Nova superconversa",
+  "2899227c7d66f9dd": "Usar projeto, modelo e permissões de",
+  "0725c43dc4bcae21": "Primeiro, vincule as outras máquinas do grupo à máquina da superconversa."
 }

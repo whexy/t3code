@@ -13163,5 +13163,14 @@
   ],
   "5137e1a5b0b546eb": "Avisos de carga del equipo",
   "3119c6593ef09009": "Avisar en la barra lateral cuando un equipo tenga poca memoria o poco espacio en disco, o esté sobrecargado.",
-  "430e769f44baf04f": "equipo carga sobrecargado memoria espacio disco cpu e/s barra lateral aviso"
+  "430e769f44baf04f": "equipo carga sobrecargado memoria espacio disco cpu e/s barra lateral aviso",
+  "da7725070f1de889": "Nuevo superhilo",
+  "8060cb34ad7a502b": "Instrucciones (opcionales)",
+  "b72e8f72cbb9e9b3": "Iniciar",
+  "0c5fa9d83697b2e2": "Convertir en superhilo",
+  "e53c6b1bae80bc06": "Convertir en hilo normal",
+  "a65290b28738cfdc": "No se pudo actualizar el grupo",
+  "8af262f52631ff59": "Nuevo superhilo",
+  "2899227c7d66f9dd": "Usar el proyecto, el modelo y los permisos de",
+  "0725c43dc4bcae21": "Primero vincula los demás equipos del grupo al equipo del superhilo."
 }

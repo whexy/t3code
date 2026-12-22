@@ -1,4 +1,5 @@
 import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
+import { coordinatorAction } from "@t3tools/client-runtime/state/super-threads";
 import { ThreadGroupTint } from "./ThreadGroupEditSheet.tsx";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { issueChoiceLabels } from "@t3tools/client-runtime/issue-presentation";
@@ -98,6 +99,7 @@ import * as Actions from "./threadListActions.ts";
 import {
   addThreadToNewGroup,
   joinThreadGroup,
+  changeCoordinator,
   removeThreadFromGroup,
 } from "./threadGroupActions.ts";
 import { threadPrBadge } from "./threadPrBadge.ts";
@@ -1417,6 +1419,10 @@ function ThreadListRowView(props: ThreadRowData) {
       case "group:new":
         void addThreadToNewGroup(thread);
         return;
+      case "promote":
+      case "demote":
+        if (thread.group) void changeCoordinator(thread.group, id, thread);
+        return;
       case "group:remove":
         removeThreadFromGroup(thread);
         return;
@@ -2099,6 +2105,18 @@ function threadRowMenu(input: {
     if (!input.canGroupThreads) return [];
     const joinable = input.threadGroups.filter((group) => group.id !== thread.group?.id);
     const grouped = thread.group != null;
+    const role = coordinatorAction(thread);
+    const roleItems = role
+      ? [
+          {
+            id: role,
+            title:
+              role === "promote"
+                ? m(msg("Promote to super thread"))
+                : m(msg("Demote to regular thread")),
+          },
+        ]
+      : [];
     if (grouped && Platform.OS === "ios") {
       return [
         {
@@ -2108,6 +2126,7 @@ function threadRowMenu(input: {
           subactions: [
             ...joinable.map((group) => ({ id: `group:join:${group.id}`, title: group.name })),
             { id: "group:new", title: m(msg("New group…")), image: "plus" },
+            ...roleItems,
             { id: "group:remove", title: m(msg("Remove from group")), image: "minus" },
           ],
         },
@@ -2117,6 +2136,7 @@ function threadRowMenu(input: {
       ? m(msg({ context: "submenu, moves a thread into another thread group" })`Move to group`)
       : m(msg({ context: "submenu, adds a thread to a thread group" })`Add to group`);
     return [
+      ...roleItems,
       joinable.length === 0
         ? { id: "group:new", title: `${title}…`, image: "list.bullet.indent" }
         : {

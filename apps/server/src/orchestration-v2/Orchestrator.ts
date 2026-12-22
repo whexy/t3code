@@ -88,6 +88,7 @@ import {
   resolveProviderInstanceEnabled,
   resolveProjectProviderInstanceEnabled,
 } from "@t3tools/contracts/settings";
+import { superThreadGroupId, superThreadIdOfGroup } from "@t3tools/contracts/superThread";
 import {
   type ThreadPullRequestLink,
   type ThreadPullRequestWatch,
@@ -859,6 +860,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.pin.reorder":
     case "thread.active.reorder":
     case "thread.tag.set":
+    case "thread.group.coordinate":
     case "thread.group.set":
     case "thread.tool-overrides.set":
     case "thread.visit":
@@ -19190,6 +19192,127 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       | undefined;
     let updateDelegatedCompletionOnlyRunId: RunId | undefined;
     switch (command.type) {
+      case "thread.group.coordinate": {
+        const { threadId, action, expectedGroup, commandId } = command;
+        const refuse = (cause: string) =>
+          new OrchestratorDispatchError({ commandId, commandType: command.type, cause });
+        if (!(yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled)
+          return yield* refuse("Turn on Thread groups in Settings → Labs first.");
+        const demote = action.type === "demote";
+        const id = demote ? action.groupId : superThreadGroupId(threadId);
+        if (
+          !id ||
+          (demote
+            ? superThreadIdOfGroup(expectedGroup.id) !== threadId ||
+              superThreadIdOfGroup(id) !== undefined
+            : superThreadIdOfGroup(expectedGroup.id) !== undefined)
+        )
+          return yield* refuse("This group cannot change coordinators.");
+        const group = { ...expectedGroup, id };
+        const now = yield* DateTime.now;
+        const current = yield* projectionStore
+          .getShellSnapshot({ groupId: expectedGroup.id })
+          .pipe(mapDispatchError(command));
+        if (current.threads.filter(canShareGroup).length !== cascadeIds.length)
+          return yield* refuse("The thread group changed. Review its membership and try again.");
+        const members = yield* Effect.forEach(cascadeIds, (memberId) =>
+          projectionStore.getThread(memberId).pipe(mapDispatchError(command)),
+        );
+        const target = members.find(
+          (t) => t.id === (action.type === "create" ? action.templateId : threadId),
+        );
+        if (
+          !target ||
+          target.archivedAt !== null ||
+          members.some(
+            (t) =>
+              t.deletedAt !== null ||
+              !canShareGroup(t) ||
+              t.group?.id !== expectedGroup.id ||
+              (t.superThread !== undefined) !== (demote && t.id === threadId),
+          ) ||
+          !members.some((t) => sameThreadGroup(t.group, expectedGroup))
+        )
+          return yield* refuse("The thread group changed. Review its membership and try again.");
+        if (action.type !== "create") {
+          const { runs } = yield* projectionStore
+            .getThreadRecords(threadId, ["runs"])
+            .pipe(mapDispatchError(command));
+          if (
+            runs.some((run) => isActiveRun(run) || run.status === "queued") ||
+            target.superThread?.pendingLaunches?.length
+          )
+            return yield* refuse("Wait for this thread to finish before changing its role.");
+        }
+        const linked = command.linkedMembers ?? [];
+        const following = linked.flatMap((member) =>
+          member.runId === undefined ? [] : [{ ...member, runId: member.runId }],
+        );
+        const state = { members: [], ...(following.length ? { following } : {}) };
+        if (action.type === "create") {
+          yield* dispatchThreadCreate(
+            {
+              type: "thread.create",
+              commandId,
+              threadId,
+              createdBy: "user",
+              creationSource: "server",
+              projectId: target.projectId,
+              title: group.name,
+              titleRenamed: true,
+              modelSelection: target.modelSelection,
+              runtimeMode: target.runtimeMode,
+              interactionMode: "default",
+              branch: null,
+              worktreePath: null,
+              group,
+              superThread: true,
+            },
+            events,
+          );
+        }
+        for (const member of members) {
+          const { superThread: _role, ...ordinary } = member;
+          const next = {
+            ...ordinary,
+            group,
+            ...(member.id === threadId && !demote ? { superThread: state } : {}),
+          };
+          yield* emit(events, command)(SuperThreadState.superThreadUpdatedEvent(next, now));
+        }
+        if (action.type === "create" && following.length) {
+          const created = (yield* getProjectionWithPendingEvents(threadId, events)).thread;
+          yield* emit(
+            events,
+            command,
+          )(SuperThreadState.superThreadUpdatedEvent({ ...created, superThread: state }, now));
+        }
+        if (!demote) {
+          const roster = [
+            ...members.filter((t) => t.id !== threadId).map((t) => ({ threadId: t.id })),
+            ...linked,
+          ];
+          yield* dispatchMessage(
+            {
+              type: "message.dispatch",
+              commandId,
+              threadId,
+              messageId: MessageId.make(`message:${commandId}`),
+              createdBy: "user",
+              creationSource: "server",
+              attachments: [],
+              dispatchMode: { type: "start_immediately" },
+              text: SuperThreadState.handoffMessage(
+                roster,
+                action.type === "create" ? action.instruction : undefined,
+              ),
+            },
+            events,
+            effects,
+          );
+        }
+        break;
+      }
       case "super_thread.member.wake": {
         const { thread, runs } = yield* projectionStore
           .getThreadRecords(command.threadId, ["runs"])
@@ -20496,6 +20619,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         command.dispatchMode.type === "queue_after_active")
     ) {
       yield* ensureLaunchWorktree(command);
+    }
+    if (command.type === "thread.group.coordinate") {
+      // Lock the whole roster in stable order. Recheck membership under lock before emitting any changes.
+      const snapshot = yield* projectionStore
+        .getShellSnapshot({ groupId: command.expectedGroup.id })
+        .pipe(mapDispatchError(command));
+      const ids = snapshot.threads.filter(canShareGroup).map((t) => t.id);
+      return yield* [...new Set([...ids, command.threadId])]
+        .sort()
+        .reduceRight(
+          (locked, id) => threadDispatch.withLock(id, locked),
+          dispatchWithReceiptEffect(command, ids),
+        );
     }
     const dispatch = threadDispatch.withLock(
       commandThreadId(command),

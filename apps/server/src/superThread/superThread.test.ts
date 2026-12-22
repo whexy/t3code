@@ -9,21 +9,22 @@ import {
   CommandId,
   EnvironmentId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   ThreadId,
-  type SuperThreadMap,
-  type SuperThreadMapNode,
-  type SuperThreadMapUpdate,
-  OrchestratorMcpFailure,
-  type SuperThreadPendingLaunch,
-  type ThreadGroup,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type {
+  SuperThreadMap,
+  SuperThreadMapNode,
+  SuperThreadMapUpdate,
+  SuperThreadPendingLaunch,
+} from "@t3tools/contracts/superThread";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -140,7 +141,7 @@ it.layer(layerTest)("super threads", (it) => {
     });
 
   it.effect(
-    "a super thread is fixed at creation, its group holds its members and its map stays off the shell",
+    "a super thread can be created directly, its group holds its members and its map stays off the shell",
     () =>
       Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;

@@ -19,12 +19,27 @@ The super thread's agent hands the work to the threads it starts instead of doin
 own agent instructions or skills say how a super thread should coordinate, for example that it may
 make small changes itself, the agent follows them.
 
+## Hand off an existing group
+
+Choose **New super thread** from the group menu. On web and desktop, choose a member
+whose project, model and permissions the new thread should use. On mobile it uses the
+first available member. For a group spanning machines, link the other machines to the
+coordinator's machine first. Add instructions if you like, then choose **Start**.
+
+If a member already knows the plan, open its menu when it's idle and choose
+**Promote to super thread**. It keeps its conversation and workspace. In either case,
+the coordinator reads the other threads, builds a task map and reports back to you.
+
+To take over again, choose **Demote to regular thread** on the idle coordinator.
+The group and conversations stay together. The task map and alarms go away, and
+members notify you directly again. You can now appoint another coordinator.
+
 ## Its group
 
-The super thread's group is named after the super thread, which is the group's first thread. It
-works like any other thread group: pin, settle, snooze or reopen the whole group from its heading,
-or act on one thread with its own menu. Settling the group settles every thread in it; settling the
-super thread's own row settles only the super thread.
+An existing group keeps its name. A new group takes the super thread's name.
+Like any other thread group, you can pin, settle, snooze or reopen it from its heading.
+Settling the group settles every thread in it. Settling the super thread's own row
+settles only the super thread.
 
 A thread belongs to the super thread while it's in that group. Threads the super thread starts join
 it, and so do threads that those threads or their subagents start. Subagents and delegated tasks
@@ -38,8 +53,8 @@ ends.
 
 When a thread in the group finishes, fails, or needs your answer, the super thread's agent picks it
 up on its own. Several that change while the agent is busy reach it together. For a thread on a
-linked machine, the agent hears when a run it started there ends, but not when that thread waits
-for you; the sidebar shows that. A settled super thread is not woken when one of its threads
+linked machine, the agent hears when a run it started or inherited ends. Check the
+sidebar for requests from those threads. A settled super thread is not woken when one of its threads
 finishes later.
 
 A thread can finish its turn while it still waits on something it started, such as a background

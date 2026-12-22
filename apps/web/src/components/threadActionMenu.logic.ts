@@ -7,6 +7,8 @@ import { mSource, msg } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 
 export type ThreadActionMenuId =
+  | "promote"
+  | "demote"
   | "find"
   | "popout"
   | "new-thread-on-branch"
@@ -48,6 +50,23 @@ export type DraftActionMenuId =
   | "copy-branch"
   | "project-settings"
   | "discard";
+
+function coordinatorItems(
+  action: ThreadActionMenuState["coordinatorAction"],
+  resolve: MessageResolver,
+): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
+  return action
+    ? [
+        {
+          id: action,
+          label:
+            action === "promote"
+              ? resolve(msg("Promote to super thread"))
+              : resolve(msg("Demote to regular thread")),
+        },
+      ]
+    : [];
+}
 
 export function buildDraftActionMenuItems(
   options: {
@@ -113,6 +132,7 @@ export interface ThreadActionMenuState {
   readonly isPoppedOut?: boolean;
   /** False where no inline title editor is rendered, such as sidebar search results. */
   readonly canRename?: boolean;
+  readonly coordinatorAction?: "promote" | "demote" | undefined;
   readonly grouped?: boolean;
   /** The groups this thread can join. */
   readonly groups?: ReadonlyArray<ThreadGroup>;
@@ -419,6 +439,7 @@ export function buildSidebarThreadMenuItems(
       : []),
   ];
   const organize: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
+    ...coordinatorItems(state.coordinatorAction, resolve),
     ...(state.grouped !== undefined
       ? [
           {
@@ -602,6 +623,7 @@ export function buildThreadActionMenuItems(
               },
         ]
       : []),
+    ...coordinatorItems(state.coordinatorAction, resolve),
     ...(state.grouped !== undefined
       ? buildGroupMenuItems({ grouped: state.grouped, groups: state.groups ?? [] }, resolve)
       : []),

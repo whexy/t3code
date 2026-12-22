@@ -3818,6 +3818,30 @@ export const OrchestrationV2Command = Schema.Union([
     tagged: Schema.Boolean,
   }),
   Schema.Struct({
+    type: Schema.Literal("thread.group.coordinate"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    expectedGroup: ThreadGroup,
+    action: Schema.Union([
+      Schema.Struct({
+        type: Schema.Literal("create"),
+        templateId: ThreadId,
+        instruction: Schema.optional(Schema.String),
+      }),
+      Schema.Struct({ type: Schema.Literal("promote") }),
+      Schema.Struct({ type: Schema.Literal("demote"), groupId: ThreadGroup.fields.id }),
+    ]),
+    linkedMembers: Schema.optional(
+      Schema.Array(
+        Schema.Struct({
+          environmentId: EnvironmentId,
+          threadId: ThreadId,
+          runId: Schema.optional(RunId),
+        }),
+      ),
+    ),
+  }),
+  Schema.Struct({
     /** Joins a group (object) or leaves it (null). Rejected when the thread is not in `expectedGroup`. */
     type: Schema.Literal("thread.group.set"),
     commandId: CommandId,

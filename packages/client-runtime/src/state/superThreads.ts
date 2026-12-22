@@ -1,7 +1,16 @@
+import { superThreadIdOfGroup, superThreadGroupId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
 import { type EnvironmentThreadShell, threadRuntimeIsActive } from "./models.ts";
+
+export function coordinatorAction(thread: EnvironmentThreadShell) {
+  if (!thread.group || threadRuntimeIsActive(thread.runtime) || thread.source.activeRunId != null)
+    return undefined;
+  const coordinator = superThreadIdOfGroup(thread.group.id);
+  if (thread.source.superThread) return coordinator === thread.id ? "demote" : undefined;
+  return coordinator === undefined && superThreadGroupId(thread.id) ? "promote" : undefined;
+}
 
 type SuperThreadMemberStateInput = Pick<
   EnvironmentThreadShell,
