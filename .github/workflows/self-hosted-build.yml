@@ -281,7 +281,9 @@ jobs:
           skipPush: true
 
       - id: check
-        run: scripts/self-hosted/nix-check.sh aarch64-darwin
+        # A reused sparse checkout can omit .repos license files from the
+        # Nix source. Build the same GitHub flake the dotfiles pin consumes.
+        run: scripts/self-hosted/nix-check.sh aarch64-darwin "github:$GITHUB_REPOSITORY/$GITHUB_SHA"
 
       - env:
           OUT: ${{ steps.check.outputs.out }}

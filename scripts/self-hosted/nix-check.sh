@@ -2,10 +2,10 @@
 # Builds one system's `t3-server` and checks the result runs and honors the
 # per-user managed policy path. In GitHub Actions it outputs `out`, the store
 # path, and writes the closure size to the step summary.
-#   scripts/self-hosted/nix-check.sh <system>
+#   scripts/self-hosted/nix-check.sh <system> [flake]
 set -euo pipefail
 
-installable=".#packages.${1:?usage: nix-check.sh <system>}.t3-server"
+installable="${2:-.}#packages.${1:?usage: nix-check.sh <system> [flake]}.t3-server"
 out="$(nix build -L --no-link --print-out-paths "$installable")"
 version="$(nix eval --raw "$installable.version")"
 "$out/bin/t3" --version | grep -Fx "t3 v$version"
