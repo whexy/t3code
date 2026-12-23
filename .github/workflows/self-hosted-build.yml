@@ -240,6 +240,35 @@ jobs:
           dockerfile: apps/push/Dockerfile
           context: ${{ runner.temp }}/context
 
+  # ci.yml, which runs this check upstream, is disabled on the fork. Pull requests
+  # only and outside the gate, so stale catalogs never hold back a publish.
+  i18n:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install: "false"
+
+      - name: Install
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          vp install --lockfile-only
+          vp install --frozen-lockfile --ignore-scripts --filter=@t3tools/scripts... --filter=@t3tools/web... --filter=@t3tools/mobile... --filter=@t3tools/desktop...
+
+      - name: Check i18n catalogs
+        run: vp run i18n:check
+
   nix-linux:
     runs-on: ubuntu-latest
     timeout-minutes: 90
