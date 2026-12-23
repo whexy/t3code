@@ -1,4 +1,4 @@
-// @effect-diagnostics globalFetch:off globalDate:off - Plain browser requests, outside any Effect program.
+// oxlint-disable effecttsgo/global-fetch, effecttsgo/global-date -- Plain browser requests, outside any Effect program.
 /** The named policies `serve.ts` keeps at `/api/policies`, beside the editor. */
 const API_URL = "./api/policies";
 const LOAD_TIMEOUT_MS = 10_000;

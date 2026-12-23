@@ -5,6 +5,7 @@ import {
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -50,9 +51,12 @@ export function isAgentActivityPublishingEnabledValue(value: string | null): boo
 /** The fork's self-hosted push service; when set it replaces the T3 Connect relay link. */
 export const readSelfHostedPushTarget = Config.all({
   url: Config.NonEmptyString("T3CODE_PUSH_URL"),
-  environmentCredential: Config.NonEmptyString("T3CODE_PUSH_TOKEN"),
+  token: Config.Redacted("T3CODE_PUSH_TOKEN"),
 }).pipe(
-  Effect.map(({ url, environmentCredential }) => ({ url, issuer: url, environmentCredential })),
+  Effect.map(({ url, token }) => {
+    const environmentCredential = Redacted.value(token);
+    return environmentCredential === "" ? null : { url, issuer: url, environmentCredential };
+  }),
   Effect.orElseSucceed(() => null),
 );
 

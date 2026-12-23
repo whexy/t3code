@@ -95,15 +95,12 @@ export const make = Effect.fn("RexSessions.make")(function* () {
   const reapOnce = Effect.fn("RexSessions.reap")(function* (cwd: string) {
     const rec = yield* store.get(cwd);
     if (rec?.st !== "pending" || rec.holders.length > 0) return;
-    const outcome = yield* Effect.gen(function* () {
-      if (!(yield* isAlive(rec.sessionId))) return undefined;
-      if (rec.saw || (yield* cli.takenOver(rec.sessionId))) {
-        return { st: "confirmed", sessionId: rec.sessionId } as const;
-      }
-      yield* cli.kill(rec.sessionId);
-      return undefined;
-    });
-    yield* store.set(cwd, outcome);
+    if (!(yield* isAlive(rec.sessionId))) return yield* store.set(cwd, undefined);
+    if (rec.saw || (yield* cli.takenOver(rec.sessionId))) {
+      return yield* store.set(cwd, { st: "confirmed", sessionId: rec.sessionId });
+    }
+    yield* cli.kill(rec.sessionId);
+    yield* store.set(cwd, undefined);
   });
 
   // A failed read is never "gone" and never "unowned": try again after another lease.

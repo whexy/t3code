@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The fixture is a real HTTP/2 server.
 import * as NodeHttp2 from "node:http2";
 import type * as NodeNet from "node:net";
 

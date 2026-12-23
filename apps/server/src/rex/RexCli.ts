@@ -12,6 +12,7 @@ import * as ProcessRunner from "../processRunner.ts";
 export class RexCliError extends Schema.TaggedError<RexCliError>()("RexCliError", {
   operation: Schema.String,
   message: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 export interface RexSessionRef {
@@ -117,7 +118,8 @@ const make = Effect.fn("RexCli.make")(function* () {
     (stdout: string) =>
       Schema.decodeEffect(schema)(stdout).pipe(
         Effect.mapError(
-          () => new RexCliError({ operation, message: "Rex answered something unexpected" }),
+          (cause) =>
+            new RexCliError({ operation, message: "Rex answered something unexpected", cause }),
         ),
       );
 

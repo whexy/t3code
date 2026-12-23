@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Tests sign with a generated RSA key and read the shipped certificates.
+// oxlint-disable effecttsgo/node-builtin-import -- Tests sign with a generated RSA key and read the shipped certificates.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 

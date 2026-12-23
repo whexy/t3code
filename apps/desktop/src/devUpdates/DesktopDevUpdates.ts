@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- zlib inflates the bundle archive; Effect has no gzip codec.
 import * as NodeZlib from "node:zlib";
 
 import {

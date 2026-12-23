@@ -28,6 +28,7 @@ import type {
   ThreadWaitAnyResult,
 } from "../mcp/toolkits/threadWaitAny/tools.ts";
 import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
@@ -36,6 +37,7 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import { cursorKey, waitForAnyThread } from "./threadWaitAny.ts";
 
 const instanceId = ProviderInstanceId.make("codex");
@@ -59,16 +61,9 @@ const layerOrchestration = Layer.mergeAll(
     { databaseLayer: layerDatabase, runEffectWorker: false },
   ),
 );
-const layerThreads = Layer.unwrap(
-  Effect.gen(function* () {
-    const orchestrator = yield* Orchestrator.OrchestratorV2;
-    return Layer.mock(ThreadManagementService.ThreadManagementService)({
-      getThreadShell: orchestrator.getThreadShell,
-      getThreadRecords: orchestrator.getThreadRecords,
-      getThreadEventSequence: orchestrator.getThreadEventSequence,
-      streamStoredEventsFrom: orchestrator.streamStoredEventsFrom,
-    });
-  }),
+const layerThreads = ThreadManagementService.layer.pipe(
+  Layer.provide(ServerSettings.layerTest()),
+  Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
 );
 const scope: McpInvocationContext.McpInvocationScope = {
   environmentId: here,
@@ -86,6 +81,7 @@ const layerTest = (answers: Array<ThreadWaitAnyResult> = [], forwarded: Array<Fo
   Layer.mergeAll(
     layerThreads,
     Layer.succeed(McpInvocationContext.McpInvocationContext, scope),
+    // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- the peer link reaches another machine; the orchestrator, projections and thread service here are real
     Layer.mock(PeerForwarding.PeerForwarding)({
       call: (_scope, _tool, environmentId, params) =>
         Effect.sync(() => {

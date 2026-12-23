@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - Fixed timestamps for the reducer, outside any Effect program.
+// oxlint-disable effecttsgo/global-date -- Fixed timestamps for the reducer, outside any Effect program.
 import { describe, expect, it } from "vite-plus/test";
 
 import type { PolicyFileHandle } from "./files.ts";

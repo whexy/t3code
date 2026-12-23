@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- APNs requires HTTP/2, which only node:http2 provides here.
 import * as NodeHttp2 from "node:http2";
 
 import * as Effect from "effect/Effect";
