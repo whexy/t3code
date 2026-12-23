@@ -1306,7 +1306,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           />
         ) : null}
         {projection?.thread.tip ? (
-          <PinnedTip tip={projection.thread.tip} threadRef={threadRef} />
+          <PinnedTip key={threadRef.threadId} tip={projection.thread.tip} threadRef={threadRef} />
         ) : null}
         <ChildThreadApprovals threadRef={threadRef} />
         {guestShare !== null ? (

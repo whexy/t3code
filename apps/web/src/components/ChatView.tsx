@@ -1,4 +1,4 @@
-import { PinnedTip } from "./chat/PinnedTip";
+import { PinnedTip, RailPinnedTip } from "./chat/PinnedTip";
 import {
   composerRequiresModifier,
   composerShortcutEmpty,
@@ -4839,6 +4839,14 @@ export default function ChatView(props: ChatViewProps) {
               />
             ) : null}
 
+            {!embedded && serverProjection?.thread.tip && activeThreadRef ? (
+              <RailPinnedTip
+                key={activeThreadKey}
+                tip={serverProjection.thread.tip}
+                threadRef={activeThreadRef}
+                cwd={gitCwd ?? undefined}
+              />
+            ) : null}
             {embedded ? null : (
               <>
                 <BranchRestoreConfirmHost

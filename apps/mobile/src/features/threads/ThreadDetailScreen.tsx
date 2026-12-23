@@ -2116,6 +2116,7 @@ function ThreadDetailBody(
                         key={props.selectedThread.id}
                         threadRef={props.selectedThreadDetailRef}
                         workspaceRoot={props.threadCwd}
+                        maxHeight={pendingUserInputMaxHeight}
                       />
                     ) : null}
                     <ChildThreadApprovals
