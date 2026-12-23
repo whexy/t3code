@@ -64,8 +64,6 @@ import {
 const ADD_PROJECT_VALUE = "add-project";
 const NO_PROJECT_VALUE = "no-project";
 const SUPER_THREAD_VALUE = "super-thread";
-// Fork-only super thread UI, English until translated.
-const SUPER_THREAD_LABEL = "Super thread";
 
 interface PickerItem {
   readonly value: string;
@@ -165,7 +163,7 @@ export function DraftProjectPicker({
         ? []
         : [
             { value: NO_PROJECT_VALUE, label: gt`No project` },
-            { value: SUPER_THREAD_VALUE, label: SUPER_THREAD_LABEL },
+            { value: SUPER_THREAD_VALUE, label: gt`Super thread` },
           ]),
       { value: ADD_PROJECT_VALUE, label: gt`Add project` },
     ],
@@ -280,7 +278,7 @@ export function DraftProjectPicker({
   };
 
   const triggerName = isSuperDraft
-    ? SUPER_THREAD_LABEL
+    ? gt`Super thread`
     : isScratchDraft
       ? gt`No project`
       : (activeProjectTitle ?? gt`Choose a project`);
