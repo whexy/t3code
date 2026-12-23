@@ -2086,6 +2086,7 @@ function threadRowMenu(input: {
               role.id === "promote"
                 ? m(msg("Promote to super thread"))
                 : m(msg("Demote to regular thread")),
+            image: "point.3.connected.trianglepath.dotted",
             disabled: role.disabled,
           },
         ]
