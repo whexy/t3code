@@ -240,8 +240,8 @@ jobs:
           dockerfile: apps/push/Dockerfile
           context: ${{ runner.temp }}/context
 
-  # ci.yml, which runs both checks upstream, is disabled on the fork. Pull requests
-  # only and outside the gate, so stale catalogs never hold back a publish.
+  # ci.yml, which runs i18n and lint upstream, is disabled on the fork. Both run on
+  # pull requests only and outside the gate, so neither ever holds back a publish.
   i18n:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -269,8 +269,33 @@ jobs:
       - name: Check i18n catalogs
         run: vp run i18n:check
 
-      - name: Check for untranslated copy
-        run: vp lint --config vite.i18n-audit.config.ts apps/web/src apps/mobile/src apps/mobile-nitro/src packages/client-runtime/src
+  # Formatting, lint and types for the whole workspace, untranslated copy included.
+  lint:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install: "false"
+
+      - name: Install
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          vp install --lockfile-only
+          vp install --frozen-lockfile --ignore-scripts
+
+      - name: Check format, lint and types
+        run: vp run check
 
   nix-linux:
     runs-on: ubuntu-latest
