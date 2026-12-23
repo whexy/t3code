@@ -1,9 +1,11 @@
 import { FleetPairing } from "@t3tools/client-runtime/connection";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
+import { part, plural, useGT, useMessages } from "gt-react";
 
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { requestConfirmDialog } from "../confirmDialog";
@@ -25,16 +27,18 @@ function readFleetBundle(value: string): ReadonlyArray<string> | null {
 }
 
 function useRedeemAll() {
+  const gt = useGT();
+  const messages = useMessages();
   const redeem = useAtomCommand(redeemFleetPairing, { reportFailure: false });
   return async (pairingUrls: ReadonlyArray<string>): Promise<RedeemSummary | null> => {
     const result = await redeem(pairingUrls);
-    if (result._tag === "Success") return FleetPairing.summarizeFleetRedeem(result.value);
+    if (result._tag === "Success") return FleetPairing.summarizeFleetRedeem(result.value, messages);
     if (isAtomCommandInterrupted(result)) return null;
     const error = squashAtomCommandFailure(result);
     return {
       outcome: "failed",
-      title: "Could not add environments",
-      details: [error instanceof Error ? error.message : "Pairing failed."],
+      title: gt`Could not add environments`,
+      details: [thrownErrorMessage(error, messages) ?? gt`Pairing failed.`],
     };
   };
 }
@@ -63,6 +67,7 @@ function toastSummary(summary: RedeemSummary) {
  * not one, so the dialog reads it as a single host. `onPaired` runs unless every host failed.
  */
 export function useRedeemPastedPairingBundle() {
+  const gt = useGT();
   const redeemAll = useRedeemAll();
   return async (
     value: string,
@@ -78,7 +83,7 @@ export function useRedeemPastedPairingBundle() {
     if (pairingUrls === null) return false;
     if (dialog.addingRoute) {
       dialog.onError(
-        "This link pairs several environments. To add a route, use one environment's own pairing link.",
+        gt`This link pairs several environments. To add a route, use one environment's own pairing link.`,
       );
       return true;
     }
@@ -88,7 +93,7 @@ export function useRedeemPastedPairingBundle() {
     dialog.setBusy(false);
     if (summary === null) return true;
     if (summary.outcome === "failed") {
-      dialog.onError([`${summary.title}.`, ...summary.details].join(" "));
+      dialog.onError([gt`${{ outcome: summary.title }}.`, ...summary.details].join(" "));
       return true;
     }
     dialog.onPaired();
@@ -110,6 +115,7 @@ function originOf(pairingUrl: string): string {
  * caller pairs on its own path.
  */
 export function useOpenPairingBundleLink() {
+  const gt = useGT();
   const redeemAll = useRedeemAll();
   return async (url: string): Promise<boolean> => {
     const pairingUrls = readFleetBundle(url);
@@ -117,7 +123,16 @@ export function useOpenPairingBundleLink() {
     // Any page can open this link, so the user confirms the hosts before their one-time tokens are spent.
     const confirmed =
       (await requestConfirmDialog(
-        `Add ${pairingUrls.length === 1 ? "1 environment" : `${pairingUrls.length} environments`}?\n${pairingUrls.map(originOf).join("\n")}`,
+        [
+          gt`${plural(
+            { count: pairingUrls.length },
+            {
+              one: part`Add ${{ count: pairingUrls.length }} environment?`,
+              other: part`Add ${{ count: pairingUrls.length }} environments?`,
+            },
+          )}`,
+          ...pairingUrls.map(originOf),
+        ].join("\n"),
       )) ?? false;
     if (!confirmed) return true;
     const summary = await redeemAll(pairingUrls);

@@ -4,9 +4,11 @@ import {
   type DevUpdatesBridge,
   type DevUpdatesState,
 } from "@t3tools/shared/devUpdates";
+import { translatableError } from "@t3tools/client-runtime/errors";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
+import { msg } from "gt-react";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 
@@ -56,7 +58,7 @@ const hubBackend: DevUpdatesBackend = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ enabled }),
     });
-    if (state === null) throw new Error("This server has no dev updates.");
+    if (state === null) throw translatableError(msg("This server has no dev updates."));
     return state;
   },
   reload: async () => window.location.reload(),

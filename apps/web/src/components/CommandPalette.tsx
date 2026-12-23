@@ -1162,7 +1162,7 @@ function OpenCommandPaletteDialog(props: {
             shortcutCommand: "chat.newWithoutProject",
             run: () => startScratchThread(scratchTargetEnvironmentId),
           },
-          superThreadPickerPaletteAction(scratchTargetEnvironmentId, handleNewThread),
+          superThreadPickerPaletteAction(scratchTargetEnvironmentId, handleNewThread, messages),
         ];
   const newThreadInGroups = (
     extraPinnedItems: ReadonlyArray<CommandPaletteActionItem>,
@@ -1651,9 +1651,11 @@ function OpenCommandPaletteDialog(props: {
       shortcutCommand: "chat.newWithoutProject",
       run: () => startScratchThread(scratchTargetEnvironmentId),
     });
-    actionItems.push(newSuperThreadPaletteAction(scratchTargetEnvironmentId, handleNewThread));
+    actionItems.push(
+      newSuperThreadPaletteAction(scratchTargetEnvironmentId, handleNewThread, messages),
+    );
   }
-  actionItems.push(...superThreadPanelPaletteActions(activeThread));
+  actionItems.push(...superThreadPanelPaletteActions(activeThread, messages));
 
   if (triageEnvironmentId !== null && canTriage) {
     actionItems.push({

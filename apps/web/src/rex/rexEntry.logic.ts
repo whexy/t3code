@@ -1,3 +1,4 @@
+import { msg } from "gt-react";
 import type { RexSelectOutcome, RexStatus } from "@t3tools/contracts/rex";
 
 export type RexEntry =
@@ -5,11 +6,11 @@ export type RexEntry =
   | { readonly kind: "disabled"; readonly reason: string }
   | { readonly kind: "enabled" };
 
-export const OPEN_FROM_DESKTOP = "Open from the T3 desktop app";
-export const MAC_SIDE_FAILURE = "Couldn't open in Rex";
-export const NOT_LISTED_YET = "Rex didn't find the session in time. It may still open there.";
-export const REMOTE_CONTROL_OFF = "Turn on Remote Control in Rex's Settings under General.";
-export const NO_OPERATE_SCOPE = "This connection can't open Rex here";
+export const OPEN_FROM_DESKTOP = msg("Open from the T3 desktop app");
+export const MAC_SIDE_FAILURE = msg("Couldn't open in Rex");
+export const NOT_LISTED_YET = msg("Rex didn't find the session in time. It may still open there.");
+export const REMOTE_CONTROL_OFF = msg("Turn on Remote Control in Rex's Settings under General.");
+export const NO_OPERATE_SCOPE = msg("This connection can't open Rex here");
 
 /**
  * `macRex` is null outside the desktop app, and undefined while the desktop is still looking for

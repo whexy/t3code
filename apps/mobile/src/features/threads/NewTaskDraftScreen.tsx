@@ -1099,8 +1099,7 @@ export function NewTaskDraftScreen(props: {
             thread={thread}
             project={selectedProject}
             cwd={flow.workspaceCwd}
-            // oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only super thread UI, English until translated
-            {...(isSuperThreadDraft ? { title: "New super thread" } : {})}
+            {...(isSuperThreadDraft ? { title: gt`New super thread` } : {})}
           />
         }
         draftMode={{

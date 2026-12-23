@@ -38,13 +38,13 @@ export function ThreadSideChatsPane(props: {
   return (
     <SheetPane>
       <AppBar
-        title="Side chats"
+        title={gt`Side chats`}
         actions={
           isEmpty
             ? []
             : [
                 {
-                  accessibilityLabel: "New side chat",
+                  accessibilityLabel: gt`New side chat`,
                   icon: "plus",
                   disabled: !canStart,
                   onPress: props.onNewSideChat,
@@ -61,12 +61,14 @@ export function ThreadSideChatsPane(props: {
           {isEmpty ? (
             <EmptyState
               variant="plain"
-              title="No side chats yet"
+              title={gt`No side chats yet`}
               detail={
                 props.newSideChatUnavailableReason ??
-                "Ask a side question while this thread keeps working."
+                gt`Ask a side question while this thread keeps working.`
               }
-              {...(canStart ? { actionLabel: "New side chat", onAction: props.onNewSideChat } : {})}
+              {...(canStart
+                ? { actionLabel: gt`New side chat`, onAction: props.onNewSideChat }
+                : {})}
             />
           ) : (
             <>

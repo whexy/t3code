@@ -1,10 +1,10 @@
-/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   hasUnseenCompletion,
   resolveThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
+import { msg, useMessages, type Msg } from "gt-react";
 import {
   CircleAlertIcon,
   CircleCheckIcon,
@@ -62,34 +62,89 @@ function resolveSuperThreadRowStatus(
 // The sidebar row's status words, icons and colors, without its motion.
 const STATUS_PRESENTATION: Record<
   NonNullable<SuperThreadRowStatus>,
-  { readonly label: string; readonly icon: typeof CircleCheckIcon; readonly className: string }
+  {
+    readonly label: string | Msg;
+    readonly icon: typeof CircleCheckIcon;
+    readonly className: string;
+  }
 > = {
-  connecting: { label: "Connecting", icon: UnplugIcon, className: "text-muted-foreground" },
-  reconnecting: { label: "Reconnecting", icon: UnplugIcon, className: "text-muted-foreground" },
-  offline: { label: "Offline", icon: UnplugIcon, className: "text-muted-foreground" },
-  "setting-up": { label: "Setting up", icon: CircleDashedIcon, className: "text-info-foreground" },
-  goal: { label: "Goal", icon: CircleDashedIcon, className: "text-info-foreground" },
-  working: { label: "Working", icon: CircleDashedIcon, className: "text-info-foreground" },
-  waiting: { label: "Waiting", icon: CircleDotDashedIcon, className: "text-muted-foreground" },
-  approval: { label: "Approval", icon: ShieldQuestionIcon, className: "text-warning-foreground" },
+  connecting: {
+    label: msg({ context: "connection status" })`Connecting`,
+    icon: UnplugIcon,
+    className: "text-muted-foreground",
+  },
+  reconnecting: {
+    label: msg({ context: "connection status" })`Reconnecting`,
+    icon: UnplugIcon,
+    className: "text-muted-foreground",
+  },
+  offline: {
+    label: msg({ context: "connection status" })`Offline`,
+    icon: UnplugIcon,
+    className: "text-muted-foreground",
+  },
+  "setting-up": {
+    label: msg({ context: "thread status, its workspace is being set up" })`Setting up`,
+    icon: CircleDashedIcon,
+    className: "text-info-foreground",
+  },
+  goal: {
+    label: msg({ context: "thread status: working on a goal" })`Goal`,
+    icon: CircleDashedIcon,
+    className: "text-info-foreground",
+  },
+  working: {
+    label: msg({ context: "thread status" })`Working`,
+    icon: CircleDashedIcon,
+    className: "text-info-foreground",
+  },
+  waiting: {
+    label: msg({ context: "thread status" })`Waiting`,
+    icon: CircleDotDashedIcon,
+    className: "text-muted-foreground",
+  },
+  approval: {
+    label: msg({ context: "thread status: needs approval" })`Approval`,
+    icon: ShieldQuestionIcon,
+    className: "text-warning-foreground",
+  },
   input: {
-    label: "Input",
+    label: msg({ context: "thread status: needs user input" })`Input`,
     icon: MessageCircleQuestionIcon,
     className: "text-indigo-600 dark:text-indigo-300",
   },
   action: {
-    label: "Needs you",
+    label: msg({
+      context: "thread status, the agent waits until the user does something outside the thread",
+    })`Needs you`,
     icon: HandIcon,
     className: "text-indigo-600 dark:text-indigo-300",
   },
-  request: { label: "Request", icon: UserRoundIcon, className: "text-guest-foreground" },
-  limited: { label: "Limited", icon: CircleAlertIcon, className: "text-warning-foreground" },
-  failed: { label: "Failed", icon: CircleAlertIcon, className: "text-error-foreground" },
-  done: { label: "Done", icon: CircleCheckIcon, className: "text-success-foreground" },
+  request: {
+    label: msg({ context: "thread status: guest request" })`Request`,
+    icon: UserRoundIcon,
+    className: "text-guest-foreground",
+  },
+  limited: {
+    label: msg({ context: "thread status: usage limited" })`Limited`,
+    icon: CircleAlertIcon,
+    className: "text-warning-foreground",
+  },
+  failed: {
+    label: msg({ context: "thread status" })`Failed`,
+    icon: CircleAlertIcon,
+    className: "text-error-foreground",
+  },
+  done: {
+    label: msg({ context: "thread status" })`Done`,
+    icon: CircleCheckIcon,
+    className: "text-success-foreground",
+  },
 };
 
 /** A member's status, read the way the sidebar's own row reads it. */
 export function SuperThreadStatus(props: { readonly thread: EnvironmentThreadShell }) {
+  const m = useMessages();
   const key = scopedThreadKey(scopeThreadRef(props.thread.environmentId, props.thread.id));
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[key]);
   const isUnread = hasUnseenCompletion({
@@ -102,7 +157,7 @@ export function SuperThreadStatus(props: { readonly thread: EnvironmentThreadShe
   return (
     <span className={cn("inline-flex shrink-0 items-center gap-1 text-xs font-medium", className)}>
       <Icon aria-hidden className="size-3 shrink-0" />
-      {label}
+      {m(label)}
     </span>
   );
 }

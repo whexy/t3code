@@ -87,7 +87,9 @@ it("fails on audio it cannot stream", async () => {
   capture.recorder.record();
   emit(buffer([0.1], 48_000));
   expect(onError).toHaveBeenCalledWith(
-    "This microphone can’t stream audio for live transcription.",
+    expect.objectContaining({
+      message: "This microphone can’t stream audio for live transcription.",
+    }),
   );
   expect(stream.release).toHaveBeenCalledOnce();
   expect(feed).not.toHaveBeenCalled();

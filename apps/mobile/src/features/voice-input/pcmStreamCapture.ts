@@ -1,8 +1,10 @@
+import { translatableError, translatableMessage } from "@t3tools/client-runtime/errors";
 import {
   throwIfVoiceTranscriptionAborted,
   type VoiceRecorder,
   type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
+import { msg } from "gt-react-native";
 
 import type { LazyVoiceRecorder } from "./lazyVoiceRecorder";
 
@@ -38,7 +40,7 @@ export type CaptureStatus = {
 export function createPcmStreamCapture<TState extends CaptureStatus>(input: {
   readonly fileRecorder: LazyVoiceRecorder<TState>;
   readonly createStream: () => NativePcmStream;
-  readonly onError: (message: string) => void;
+  readonly onError: (failure: ReturnType<typeof translatableMessage>) => void;
 }) {
   let feed: ((pcm: Float32Array) => void) | undefined;
   // Taken by the next recording, so one that skips transcription (raw audio) records to a file.
@@ -63,9 +65,9 @@ export function createPcmStreamCapture<TState extends CaptureStatus>(input: {
     }
   };
 
-  const fail = (message: string) => {
+  const fail = (failure: ReturnType<typeof translatableMessage>) => {
     releaseStream();
-    input.onError(message);
+    input.onError(failure);
   };
 
   const recorder: VoiceRecorder & {
@@ -88,7 +90,9 @@ export function createPcmStreamCapture<TState extends CaptureStatus>(input: {
       subscription = next.addListener("audioStreamBuffer", (buffer) => {
         if (stream !== next || !capturing) return;
         if (buffer.sampleRate !== SAMPLE_RATE || buffer.channels !== 1) {
-          fail("This microphone can’t stream audio for live transcription.");
+          fail(
+            translatableMessage(msg("This microphone can’t stream audio for live transcription.")),
+          );
           return;
         }
         const pcm = new Float32Array(buffer.data);
@@ -108,7 +112,7 @@ export function createPcmStreamCapture<TState extends CaptureStatus>(input: {
     },
     record() {
       if (!live) return input.fileRecorder.record();
-      if (!stream) throw new Error("The voice recorder isn’t ready. Try again.");
+      if (!stream) throw translatableError(msg("The voice recorder isn’t ready. Try again."));
       capturing = true;
     },
     async stop() {

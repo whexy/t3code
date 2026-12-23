@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { useMessages } from "gt-react-native";
+import { msg, useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -9,14 +9,14 @@ import { STATUS_LABEL_BY_STATUS } from "../threads/thread-list-items";
 import { resolveThreadListStatus, threadHasUnseenCompletion } from "../threads/threadList";
 
 const DONE = {
-  label: "Done",
+  label: msg({ context: "thread status, turn finished" })`Done`,
   icon: "checkmark.circle",
   className: "text-adaptive-emerald-700-300",
   iconTintClassName: "accent-adaptive-emerald-700-300",
 } as const;
 
 const SETTLED = {
-  label: "Settled",
+  label: msg({ context: "thread state" })`Settled`,
   icon: "checkmark",
   className: "text-foreground-muted",
   iconTintClassName: "accent-foreground-muted",
@@ -28,6 +28,7 @@ export function SuperThreadStatus(props: {
   readonly className?: string;
 }) {
   const { thread } = props;
+  const gt = useGT();
   const m = useMessages();
   const status = resolveThreadListStatus(thread);
   const presentation =
@@ -42,8 +43,8 @@ export function SuperThreadStatus(props: {
   const label =
     presentation.label === null
       ? status === "waiting"
-        ? "Waiting"
-        : "Working"
+        ? gt({ context: "thread status" })`Waiting`
+        : gt({ context: "thread status" })`Working`
       : m(presentation.label);
   return (
     <View className={cn("shrink-0 flex-row items-center gap-1", props.className)}>

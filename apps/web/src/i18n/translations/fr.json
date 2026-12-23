@@ -3630,6 +3630,25 @@
       }
     ]
   ],
+  "8e00706c54db167f": "Vous attend",
+  "e74b79e5aacbcf63": "Échec",
+  "424bdfd9228304c4": "Abandonné",
+  "cfc1b9bbb3705d4c": "En cours",
+  "5688edfd37cf53fe": "Bloqué",
+  "7df199da73218550": "Terminé",
+  "6297256aa23e6fc6": "Actif",
+  "7ddb943026850fb4": "Prévu",
+  "8072ecc27c10f2a8": [["count"], " en attente de vous"],
+  "7f8197d64f1c635a": [["count"], " en échec"],
+  "56cf6361b22d48c5": [["count"], " abandonnés"],
+  "0196c4440e8c7380": [["count"], " en cours"],
+  "1ff3e65591af2ee8": [["count"], " bloqués"],
+  "0ee01105e9dd390a": [["count"], " terminés"],
+  "7293ee8fb3ac982a": [["count"], " actifs"],
+  "9e85da1551fc0bc0": [["count"], " prévus"],
+  "3020b53b06a5cc76": [["minutes"], " min"],
+  "c22558627b440595": [["hours"], " h"],
+  "9dde4fb8575e231b": [["hours"], " h ", ["minutes"], " min"],
   "f5655e9e3559a718": "En cours",
   "8f87dd57633cf866": "Approbation requise",
   "775c4a4f12684201": "Attend votre réponse",
@@ -3972,6 +3991,56 @@
     ]
   ],
   "db330a304b3c7a17": "Non connecté",
+  "2b2a670d42a82cb0": "Désactivé",
+  "130aaa8b4d3e57fa": [["label"], " : ", ["reason"]],
+  "093378f74a6c3b35": [["label"], " : ", ["reason"], "."],
+  "714e9c166d9547fe": ["Déjà appairés : ", ["environments"], "."],
+  "ee0d9b6cfc3e87ae": [["environment"], " appairé"],
+  "1a2300b4b33302fa": ["Déjà appairé avec ", ["environment"]],
+  "6947b92915a76e0b": ["Impossible d’appairer ", ["environment"]],
+  "b7e9789b3e82d134": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Impossible d’appairer ", ["count"], " environnement"],
+        "other": ["Impossible d’appairer ", ["count"], " environnements"]
+      }
+    ]
+  ],
+  "e598ad466d4ac807": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["paired"], " environnement sur ", ["count"], " appairé"],
+        "other": [["paired"], " environnements sur ", ["count"], " appairés"]
+      }
+    ]
+  ],
+  "8f1646e377e72360": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Déjà appairé avec ", ["count"], " environnement"],
+        "other": ["Déjà appairé avec les ", ["count"], " environnements"]
+      }
+    ]
+  ],
+  "ab175f4aae371674": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " environnement appairé"],
+        "other": [["count"], " environnements appairés"]
+      }
+    ]
+  ],
+  "b0680bebd1272442": "Ce n’est pas un lien d’appairage",
+  "e3adf1c688ee28f6": "Impossible de joindre cet environnement",
+  "9a514fe6cb81f5ba": "Ce lien d’appairage a déjà été utilisé ou a expiré",
   "5bd53cc3c8ecec50": "Chargement des environnements",
   "06a6837ef2355d03": "Vérification des environnements enregistrés sur cet appareil.",
   "476fd625ccf17b09": "Aucun environnement connecté",
@@ -8997,6 +9066,20 @@
     " Il apparaîtra dans la barre latérale une fois ce client synchronisé."
   ],
   "d2c9a067a5175e4c": "T3 Code n’a pas pu ajouter le projet.",
+  "6500258dbe8b0a01": "Impossible d’ajouter les environnements",
+  "fd6eabcb3815f0f7": "Échec de l’appairage.",
+  "ce80edb6b918a5ab": "Ce lien appaire plusieurs environnements. Pour ajouter une route, utilisez le lien d’appairage propre à un environnement.",
+  "b77e2de0823e91ec": [["outcome"], "."],
+  "9a8a6132eeddde9e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ajouter ", ["count"], " environnement ?"],
+        "other": ["Ajouter ", ["count"], " environnements ?"]
+      }
+    ]
+  ],
   "fb68ae7ea4686b5e": "Connectez l’environnement sélectionné et réessayez.",
   "12c17fc60b42a941": ["Connectez ", ["environment"], " et réessayez."],
   "03a98c96b3759e56": [["title"], " sur l’environnement actuel"],
@@ -9225,6 +9308,12 @@
   "3c508acf751e65ff": "Contenu enregistré après",
   "d3d4906c67de01ee": "Explorateur de fichiers",
   "3a046338454e5d36": "Fichiers",
+  "68781fb20c69e5b5": ["Rex : ", ["reason"]],
+  "f6304058816ed362": "Ouvrez depuis l’app desktop T3",
+  "541277974d1466ff": "Impossible d’ouvrir dans Rex",
+  "5c1d8118eb5424c0": "Rex n’a pas trouvé la session à temps. Elle peut encore s’y ouvrir.",
+  "0ce3946ab85200e0": "Activez Remote Control dans les réglages de Rex, sous General.",
+  "0cab81444647f2e4": "Cette connexion ne permet pas d’ouvrir Rex ici",
   "76711c22a3f59fcb": "L’API Presse-papiers n’est pas disponible pour copier le rapport d’erreur.",
   "7a679c7892b828b7": "Impossible de copier le rapport d’erreur dans le presse-papiers.",
   "207c38a9d85f6d9a": "Une erreur de routage inattendue s’est produite.",
@@ -9321,6 +9410,7 @@
   ],
   "8911e168161fd65e": "L’état WSL de l’app desktop n’est pas disponible.",
   "540fd44cfe628730": "Échec du chargement de l’état WSL.",
+  "eb8b54f1dc89b231": "Ce serveur n’a pas de mises à jour dev.",
   "857a246a038cdef7": "Le projet n’est pas apparu dans l’app desktop.",
   "408c27891222a45e": [["organization"], " a désactivé les données d’utilisation du produit."],
   "004b2b37fbbf025e": ["Géré par ", ["organization"], "."],
@@ -9961,6 +10051,7 @@
   "99c183d2407cd36d": "Ajoutez un projet pour commencer",
   "90f531e74be9f1ea": ["Que devons-nous construire dans ", ["project"], " ?"],
   "e89f7d6b263386e0": "Que construit-on ?",
+  "1be7ec199d635d16": "Super fil",
   "2c283e575bd29741": "Médias",
   "b03fcaabf3fbb5a4": "Afficher la capture d’écran",
   "f25f86888fdd2484": "Afficher le JSON d’accessibilité",
@@ -16872,6 +16963,9 @@
     " min. Les agents en cours s’arrêtent au redémarrage."
   ],
   "c56b618d212bf018": "Redémarrer et récupérer",
+  "6c79c9dfe766943e": "Impossible de modifier les mises à jour dev",
+  "b734cf364e905a5b": "Mises à jour dev",
+  "f8d224986f791235": "Impossible de recharger",
   "2f712bd044f73b7d": "Vérification des environnements…",
   "3da1c6c4ef6f1238": [["failed"], " sur ", ["total"], " en échec"],
   "9687446be04c134d": "Vérifications de connexion réussies",
@@ -18051,6 +18145,24 @@
   "a6f0345697704afa": "Chargement des mentions open source…",
   "63c413a1d389645f": "L’API Presse-papiers n’est pas disponible pour copier le lien d’appairage.",
   "1aa131cb2d227297": "Impossible de copier le lien d’appairage dans le presse-papiers.",
+  "27d42ac90bfc2feb": "Impossible de copier le lien d’appairage",
+  "62bb0f7abc28bead": "Impossible de créer les liens d’appairage.",
+  "25b93acb997e0268": "Appairer un appareil",
+  "4de4220a384d0aa0": "Scannez ce code avec l’app T3 Code sur iPhone ou iPad, ou collez le lien dans « Ajouter un environnement » sur un autre ordinateur.",
+  "a7fa46c1b642b9e2": "Création des liens d’appairage…",
+  "66853eaf81faef10": "Ce code a expiré. Créez-en un nouveau.",
+  "37250c55ccf37ede": "Scannez chaque code tour à tour pour ajouter tous les environnements.",
+  "91d14d72475c13db": "Code précédent",
+  "bf1c2e857c86eafa": ["Code d’appairage ", ["number"], " sur ", ["total"]],
+  "d9d0971027092e54": "Code d’appairage pour tous les environnements listés",
+  "f63576632439aa2a": "Code suivant",
+  "c924fb68635ba767": ["Code ", ["number"], " sur ", ["total"]],
+  "8be864434e6ab443": ["Usage unique. Expire à ", ["time"], "."],
+  "166418f2e99ea329": "Toute personne qui l’a peut utiliser tous les environnements listés.",
+  "54087d3fd4baad4e": "Aucun environnement n’a pu créer de lien d’appairage.",
+  "d3187ae126cdfa1e": ["Inclus (", ["count"], ")"],
+  "b84f01af6c846daa": ["Exclus (", ["count"], ")"],
+  "716914810e1620b8": "Nouveau lien",
   "b52370a0dcac31a2": "Rejouer l’aperçu de l’animation du panneau",
   "1ecf552066a9867c": ["Envoyer ", ["signal"]],
   "7048eb1a797cac72": [
@@ -19230,6 +19342,7 @@
   "52057c74d550af7f": "Licences open source",
   "473ea76fac6331f3": "Fil d’Ariane des paramètres",
   "57943d12141efe5b": "Aperçu de la police du prompt",
+  "2e90146a23faa738": "Demandez ce que vous voulez. @ fichiers, $ skills, / commandes",
   "854fe94fefc3a156": "Aperçu de la police du terminal",
   "be28117a8a56a863": "Police de l’interface",
   "75824e151ce4baeb": "Police du prompt",
@@ -21232,6 +21345,62 @@
   ],
   "625f25278bc683ba": "Environnement choisi (indisponible)",
   "e69e34d4f44d4136": "Intégrées",
+  "75815a45e1ec17a5": "Supprimer le point de terminaison compatible avec Whisper ?",
+  "8a33d5dee0618e42": "Supprimer la clé d’API du point de terminaison Whisper ?",
+  "532025cf28c2d98f": "Gérer le point de terminaison compatible avec Whisper",
+  "fb1d7af7e209da5a": "Utiliser un point de terminaison compatible avec Whisper pour la dictée ?",
+  "21d95436be799385": [
+    "Toutes les personnes qui l’utilisent pour dicter sur ",
+    ["environment"],
+    " perdront l’accès."
+  ],
+  "ef20a3bc31d4636a": [
+    "La dictée sur ",
+    ["environment"],
+    " contactera le point de terminaison sans clé."
+  ],
+  "4cdd96830536db7c": [
+    "Connectez-vous à ",
+    ["environment"],
+    " avec l’accès à la dictée pour continuer."
+  ],
+  "b0117f0a0834286c": "Réessayer de charger le point de terminaison",
+  "f9973ee0d0126560": "Vérification du point de terminaison…",
+  "0a30c7d5e40f33e0": [
+    "Mettez à jour ",
+    ["environment"],
+    " pour utiliser un point de terminaison compatible avec Whisper."
+  ],
+  "f5b1b8a844c0bd76": "URL du point de terminaison",
+  "1e15b6eeec0bbc55": "Saisissez une URL http(s) complète sans identifiants.",
+  "59de15638c7bf5ac": "Les enregistrements sont envoyés à cette URL exacte.",
+  "28bc9f82aec92d9b": "URL de streaming (facultatif)",
+  "23b2abbe4608a29c": "Saisissez une URL wss:// complète sans identifiants.",
+  "c233f0a91ba13cf3": "Si elle est définie, l’audio est diffusé pendant que vous parlez et le texte est prêt peu après l’arrêt.",
+  "5b0a41a3a0a0caba": "Remplacer la clé d’API",
+  "c7ec163ddf52506e": "Clé d’API du point de terminaison Whisper",
+  "8adcc8493475dda0": "Laissez vide pour conserver la clé enregistrée. Elle est envoyée comme jeton Bearer.",
+  "d410ba6ddb428c8c": [
+    "Uniquement pour un point de terminaison qui en demande une. Elle est envoyée comme jeton Bearer, et toute personne ayant accès à la dictée sur ",
+    ["environment"],
+    " peut l’utiliser."
+  ],
+  "c4c64bfb74fc3ff4": [
+    "Envoie les enregistrements à ",
+    ["url"],
+    ". Ce choix ne s’applique qu’à cet appareil. Choisissez Désactivé pour arrêter le partage."
+  ],
+  "3407c0dbf86fd43b": "Envoie les enregistrements au point de terminaison configuré. Ce choix ne s’applique qu’à cet appareil. Choisissez Désactivé pour arrêter le partage.",
+  "25675b394847d018": [
+    "Demandez à un administrateur de ",
+    ["environment"],
+    " de configurer le point de terminaison."
+  ],
+  "4ada80ec93a7f516": "Supprimer le point de terminaison…",
+  "53f68440a02aa3ed": "Supprimer la clé d’API…",
+  "6c7c9c53aa995d17": "Supprimer le point de terminaison",
+  "dbdc6724e0998dd7": "Supprimer la clé d’API",
+  "a7ac11ee4915026f": "Utiliser le service compatible avec Whisper",
   "cddc988a3dec56bf": "Utilise le dernier commit de la branche distante suivie par la branche de base, même si son nom diffère. Sinon, utilise la branche du même nom sur origin. Utilise votre branche locale si cette branche distante n’existe pas.",
   "16c4d5f3c37666d0": "Réinitialiser le démarrage des nouveaux worktrees depuis le remote à la valeur par défaut",
   "d013fecdabd3c75f": "Faire partir les nouveaux worktrees du distant par défaut",
@@ -21274,6 +21443,30 @@
     ["choiceId"],
     " » est utilisé deux fois."
   ],
+  "0bd8a75359f1d0c2": [
+    "Ce navigateur reçoit la version ",
+    ["version"],
+    ". Activez l’option pour recevoir chaque build de dev."
+  ],
+  "1e3291b2934c59ad": [
+    "Ce navigateur reçoit dev ",
+    ["build"],
+    ", compilé pour la version ",
+    ["version"],
+    "."
+  ],
+  "f71ef2791be81f72": [
+    "Il n’y a pas encore de build dev pour la version ",
+    ["version"],
+    ", donc ce navigateur reçoit la version publiée."
+  ],
+  "6e5cb6a3789d04d8": "Rechargez pour appliquer.",
+  "bcabbc36456648a5": ["Exécution de dev ", ["build"], " sur la version ", ["version"], "."],
+  "b7ecd86dbb6ca119": ["Exécution de la version ", ["version"], "."],
+  "479af865ab0f5096": ["Le prochain lancement exécutera la version ", ["version"], "."],
+  "165d3442eb162eb0": "Activez l’option pour recevoir chaque build de dev.",
+  "37ed4a6982a1d6fc": ["Le prochain lancement exécutera dev ", ["build"], "."],
+  "5405e6da13633bc5": "Les builds dev se téléchargent en arrière-plan et s’appliquent au prochain lancement.",
   "5f56e603cfa1d39e": "Plusieurs hôtes correspondent à cette destination SSH. Sélectionnez l’environnement pour modifier ses hôtes.",
   "95718a00df63ac3d": "Expo Simulators",
   "7d2a93d7aab29b08": [
@@ -22277,6 +22470,56 @@
     ["version"],
     " depuis le bouton de mise à jour."
   ],
+  "c62281071bf89bcb": ["toutes les ", ["interval"]],
+  "9466e35d7128cbdd": "Le compte à rebours démarre à la fin de ce tour",
+  "4341435efee84463": ["Prochaine vérification avant ", ["time"]],
+  "6a07e0ea67de7faa": "Alarme",
+  "0e8c0a7e0751eed0": "Masquer l’objectif et la carte des tâches",
+  "f50086f70ef96a6e": "Afficher l’objectif et la carte des tâches",
+  "dd6316c05ad584a6": "Carte des tâches",
+  "62f862ca86904c9f": [["done"], "/", ["total"], " terminés"],
+  "f315f0bbff4f106f": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " tâche vous attend"], "other": [["count"], " tâches vous attendent"] }
+    ]
+  ],
+  "a65327f4ddcbaafc": "Les super fils nécessitent les groupes de fils sur cette machine.",
+  "f85b72acf9997fab": "Décrivez l’objectif. Il lance des fils dans vos projets et cartographie le plan.",
+  "4bee410927b9b65c": "Activer les groupes de fils",
+  "d95855c349d15cb6": [
+    ["count", "plural", { "one": [["count"], " fil"], "other": [["count"], " fils"] }]
+  ],
+  "b459d501e20c5197": "Un fil est injoignable",
+  "a45d57442e991305": "Nouveau depuis votre dernière visite",
+  "3fe3c10aa2ead015": ["Lié à ", ["title"], " : ", ["label"]],
+  "0624f2051a202ce2": ["Lié à ", ["title"]],
+  "f287d3238e727755": "Un fil que ce client ne peut pas joindre pour le moment",
+  "95aa1b0b979fe3c0": "Modifié depuis votre dernière visite",
+  "f097daf27e5e928f": [["reason"], " · supprimé : ", ["items"]],
+  "68abaaf9a43c335b": "L’agent n’a encore tracé aucune tâche.",
+  "9d570d79b9035770": "Autres",
+  "044ccc42667e5060": "Un fil d’un autre environnement que ce client ne peut pas joindre pour le moment",
+  "4cbf407b2a191262": [
+    "Un fil de ",
+    ["environment"],
+    " que ce client ne peut pas joindre pour le moment"
+  ],
+  "454dfdd24f00b8f2": "Un fil supprimé",
+  "c8d9c14603c36316": "Hors de la carte",
+  "65c8a6ad3967a16e": "Les fils lancés par l’agent rejoignent son groupe et s’affichent ici.",
+  "e9b7b38917b433ed": "Afficher l’objectif complet",
+  "e48b1e2333194fdc": [["count"], " sur la carte"],
+  "c14e5e4a50ac8532": "Ce n’est pas un super fil",
+  "20874316a52ebb6b": "Seul un super fil a un objectif et une carte des tâches.",
+  "bf5053d6faabe4d0": "Objectif",
+  "09ddee29724ace1f": "Pas encore d’objectif. L’agent l’écrira dès qu’il aura un plan.",
+  "9f6b439458af058c": "Connexion",
+  "6709f3d2bb833134": "Reconnexion",
+  "a7c7e020c4e22e3b": "Configuration",
+  "3e1325a7c4923f84": "Attend ton action",
+  "ec995772023006bb": "Impossible de démarrer un super fil",
   "9e415f0ae5ad30e1": "Mise à jour du fournisseur interrompue",
   "aed147971ae54e39": "Échec de la copie",
   "6f1987ad33d55517": ["Saturation et luminosité de ", ["label"]],

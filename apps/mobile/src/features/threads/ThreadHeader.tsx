@@ -245,8 +245,9 @@ const NO_SIDE_CHATS_ATOM = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]).
 );
 
 function useSideChatsStatus(ref: ScopedThreadRef | null): string | null {
+  const m = useMessages();
   const sideChats = useAtomValue(
     ref === null ? NO_SIDE_CHATS_ATOM : environmentThreadShells.sideChatsAtom(ref),
   );
-  return describeSideChatsAwaitingUser(sideChats);
+  return describeSideChatsAwaitingUser(sideChats, m);
 }
