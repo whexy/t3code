@@ -6265,6 +6265,46 @@
       }
     ]
   ],
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Updated the task map ", ["count"], " time"],
+        "other": ["Updated the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to update the task map ", ["count"], " time"],
+        "other": ["Tried to update the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read the task map ", ["count"], " time"],
+        "other": ["Read the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read the task map ", ["count"], " time"],
+        "other": ["Tried to read the task map ", ["count"], " times"]
+      }
+    ]
+  ],
   "53f35f1717b3e5fa": [
     [
       "count",
@@ -10109,6 +10149,12 @@
   "5ce2e1997e265e92": "This link names a pull request T3 Code cannot read.",
   "7e2a2a42f64ae9aa": "This link has no prompt.",
   "a1c2c8fb58478ef7": "This link names a repository T3 Code cannot read.",
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " sends your audio and vocabulary hints, including project names, to the Whisper-compatible endpoint configured on ",
+    ["environment"],
+    ": while you speak when it has a streaming URL, otherwise after you stop."
+  ],
   "f6dd82054d2c8b75": [
     "After you stop, ",
     ["environment"],
@@ -10369,6 +10415,7 @@
   "5a9071da109c45cb": "That theme file is not valid JSON.",
   "891e0ec4c7b45484": "VS Code theme",
   "a7bcc4ed3e4e3383": "That VS Code theme has no \"editor.background\" color, so there is nothing to build a palette from.",
+  "5ba182767f475b66": "Pair another device",
   "816a5b426cba009e": "Archive",
   "16da8b4d8924a6a2": "Chat",
   "e16a5f04ad34bea6": "Edit scheduled task",
@@ -11322,6 +11369,9 @@
   "c4664e872a13bbbb": "Filter threads by environment",
   "52df2c66071357de": "Filter threads by project",
   "e0b74d6b4e32d3af": "Reset thread filters",
+  "0397436821f30f0f": "Settled super thread",
+  "7909b8cf69c66c4e": "Snoozed super thread",
+  "dfd991723ba9c130": "Unpinned super thread",
   "f046283284b14165": "Opens environment settings",
   "c9490daa2b447b64": "Discard draft?",
   "002002033d8524aa": ["“", ["title"], "” will be removed."],
@@ -11371,10 +11421,13 @@
   "051acc34eaf9d1df": "Activity",
   "a315f1af55e1949b": "Comments could not be loaded.",
   "9d82ebf35bfb4043": "Nothing has happened here yet.",
+  "d37f0a047715718a": "Hide upstream",
+  "567b7b3faacf25e6": "Upstream only",
   "352b007b8041ec80": "Labels…",
   "57d8ca854c22553f": ["Labels (", ["count"], ")…"],
   "94cfaf9b5d917194": "Assignee…",
   "17aa68259c0c3649": ["Assignee: ", ["name"], "…"],
+  "ec1f615c2a8302a1": "Upstream",
   "6fe4f3dc8564a2e4": "Loading more issues",
   "916ef61df1b2381a": "Retry loading more issues",
   "ceb3277ddbff1866": "Load more issues",
@@ -11910,6 +11963,10 @@
   "9c239cd8bbce4799": "Account name",
   "58e26374ba52ebca": [["provider"], " config folder"],
   "2ba0f280f63fb82d": ["Search ", ["provider"], " models"],
+  "b204bdc3fd6cfece": "Tap to manage endpoint",
+  "4e776b6c3a9f60b9": "Endpoint set up",
+  "9f44e0ce0cd885bb": "Set up an endpoint to use this provider",
+  "7e13160df3640aad": "Ask an environment administrator to set up an endpoint",
   "37f9b68c26ad0411": [["provider"], " API key reference"],
   "3f8f50ccfe32de0f": "Saved key · enter a new one to replace",
   "b42f1e77c4462130": "Everyone using it for dictation will lose access.",
@@ -12727,7 +12784,7 @@
   "f174b5d3c91658f9": "The thread moves with its conversation and its code, including commits you have not pushed and uncommitted changes. This copy becomes read-only.",
   "a87c05459518cd4a": "A message is still waiting to send from this device. Send or discard it first.",
   "7fa8a4d836b4d075": "This machine has no linked machines. Link one in Settings on desktop or web.",
-  "195408eb265c7db4": "Close files",
+  "cc818b9c04ff70a3": "Panels",
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",
   "86fd51626c947328": "Pause audio",
@@ -13217,12 +13274,14 @@
   "a3edb5a4f8bb2dce": "Dismiss voice input error",
   "e530f384a0d19632": "Cancel dictation",
   "27462e1470f4846e": "Preparing voice input",
+  "9aeb601a0c4445ad": "Skip cleanup",
   "af3f008d527296eb": "Stop voice input",
   "90a904efa41ed1d8": "Open microphone settings",
   "7b24d6356be51736": "Start dictation",
   "6cd19936ba9f9f89": "Retry dictation",
   "136e886dfbe5951a": "The voice recorder isn’t ready. Try again.",
   "8aa3e3ac3bbc5255": "Update T3 Code to transcribe on an environment.",
+  "938f5efb7e51aab1": "Cleaning up",
   "60fbd9ca94b40a70": ["Reason for ", ["title"]],
   "5609160185fd6322": [
     "asked",

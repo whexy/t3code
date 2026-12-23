@@ -1877,6 +1877,46 @@
       }
     ]
   ],
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Atualizou o mapa de tarefas ", ["count"], " vez"],
+        "other": ["Atualizou o mapa de tarefas ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou atualizar o mapa de tarefas ", ["count"], " vez"],
+        "other": ["Tentou atualizar o mapa de tarefas ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Leu o mapa de tarefas ", ["count"], " vez"],
+        "other": ["Leu o mapa de tarefas ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou ler o mapa de tarefas ", ["count"], " vez"],
+        "other": ["Tentou ler o mapa de tarefas ", ["count"], " vezes"]
+      }
+    ]
+  ],
   "53f35f1717b3e5fa": [
     [
       "count",
@@ -5785,6 +5825,12 @@
   "5ce2e1997e265e92": "Este link aponta para um pull request que o T3 Code não consegue ler.",
   "7e2a2a42f64ae9aa": "Este link não tem prompt.",
   "a1c2c8fb58478ef7": "Este link aponta para um repositório que o T3 Code não consegue ler.",
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " envia seu áudio e as dicas de vocabulário, incluindo nomes de projetos, para o endpoint compatível com Whisper configurado em ",
+    ["environment"],
+    ": enquanto você fala, se ele tiver uma URL de streaming; caso contrário, depois que você parar."
+  ],
   "f6dd82054d2c8b75": [
     "Depois que você parar, ",
     ["environment"],
@@ -6028,7 +6074,6 @@
   "cae675e4fe1f0bae": ["renova em ", ["duration"]],
   "57b9b005b24f55c5": "Texto simples",
   "d09775b3946ffc98": "Assembly",
-  "2e90146a23faa738": "Pergunte qualquer coisa. @ arquivos, $ skills, / comandos",
   "33d049d4935616a6": "Menu de contexto",
   "e692e031f82cd6d3": "Editor",
   "9cabf6351248fa9d": "Abrir no editor",
@@ -9542,7 +9587,6 @@
   "e2255e49d1938b75": "Este servidor não aceita anexos de arquivo.",
   "986d460ef539bde2": "Expandir o editor de mensagens",
   "8c0b1d41a7ce30df": "Ative um provedor nas Configurações",
-  "409d88c5c6a1eabc": "Pergunte qualquer coisa...",
   "5f51a8d065816bd0": "Procurando o pull request...",
   "c1f54d3646d691c0": "Pesquisando skills do workspace...",
   "162c2231ff3c1679": "Pesquisando arquivos do workspace...",
@@ -9553,7 +9597,7 @@
   "a3bbbf319e38df99": "Escolha uma opção acima",
   "f0974c4ebb196184": "Digite sua resposta",
   "5ab6871c01dee1db": "Digite sua própria resposta ou deixe em branco para usar a opção selecionada",
-  "dda50387fe076103": "Escolha um projeto acima para iniciar uma thread",
+  "1136ac40b47b66ed": "Escolha um projeto abaixo para iniciar uma thread",
   "94722bcbd8fb621e": "Ative um provedor nas Configurações para enviar uma mensagem",
   "aa043d5d3cbc027c": "Usar prompt sugerido",
   "6f4555929091e289": "Proteger chave",
@@ -12884,6 +12928,7 @@
   "72676bb6ee0259c2": "Estado",
   "b41dac24853bef0c": "Envolvimento",
   "5bcb1854d06fdb27": [["hidden"], " ocultos"],
+  "ec1f615c2a8302a1": "Upstream",
   "e339f34bb2e4ad66": "Qualquer",
   "2b234896c0ffea22": [
     [
@@ -12971,7 +13016,6 @@
   "e97ae06dbdd1bb66": "Acesso",
   "11940688ec3a7047": "Conectar",
   "f5ccb1b5c018dcf4": "Conecte-se a um ambiente primeiro.",
-  "035b7343f23df8b2": "O T3 Connect não está disponível nesta versão.",
   "3086b6040d9dca6a": "O que o app pode fazer?",
   "b3ef59c48894e675": ["O que ", ["app"], " pode fazer?"],
   "d3be0244005cb3ff": "Executa comandos e edita arquivos sem perguntar",
@@ -12995,6 +13039,10 @@
     ". Cada app ainda precisa da sua aprovação."
   ],
   "0433d09e488ada99": ["Conecte-se a ", ["environment"], " primeiro."],
+  "50c4f62343135ad0": [
+    ["environment"],
+    " não tem um endereço público. Inicie o servidor com um endereço público em T3CODE_PUBLIC_URL."
+  ],
   "dfeb121b3d5b58c6": ["Atualize o T3 Code em ", ["environment"]],
   "77270e69fabec88c": ["Este dispositivo precisa da permissão Ver relay em ", ["environment"], "."],
   "a9698336bd4db2c3": ["Correção: ", ["fix"]],
@@ -14608,6 +14656,8 @@
   "dc7b9a7105f8a050": "Sem revisões",
   "7b3f43b0c3409434": "Passando",
   "b2343e2cb2022cae": "Falhando",
+  "d37f0a047715718a": "Ocultar upstream",
+  "567b7b3faacf25e6": "Somente upstream",
   "6160bfe9a5c803d3": "Indisponível",
   "301b6a247f93d3b3": "Pesquisar autores",
   "1361771d4805f012": [
@@ -17946,6 +17996,8 @@
   "c25215fb0fe7b236": "Os avisos de código aberto não estão disponíveis",
   "dfabc4c20ab78d41": "Nenhuma licença corresponde a essa pesquisa.",
   "a6f0345697704afa": "Carregando avisos de código aberto…",
+  "63c413a1d389645f": "A API da área de transferência não está disponível ao copiar o link de pareamento.",
+  "1aa131cb2d227297": "Falha ao copiar o link de pareamento para a área de transferência.",
   "b52370a0dcac31a2": "Repetir a pré-visualização da animação do painel",
   "1ecf552066a9867c": ["Enviar ", ["signal"]],
   "7048eb1a797cac72": [
@@ -21002,6 +21054,7 @@
   "8315d9aff8b15b04": "Nenhuma fala reconhecida. Tente novamente.",
   "170505c0489f4421": "Fechar teste do modelo",
   "a836a4f621b15434": "Apple Speech (indisponível)",
+  "361b316b31b4a775": "Gerenciar endpoint",
   "f08f50f15e5fb4d4": "Gerenciar chave",
   "a00f790f49e96b07": "Não baixado",
   "5d91deb6e6c5cb88": "Pronto",
@@ -21034,6 +21087,7 @@
   "a80be162a9d3b484": "Filtragem de silêncio",
   "8a0ee30310422da0": "O Apple Speech lida com o silêncio por conta própria.",
   "faa84e2e7a110a61": "A OpenAI trata o silêncio por conta própria.",
+  "b8410fad137129cf": "O endpoint lida com o silêncio por conta própria.",
   "3483526c02430954": "Ignora o silêncio e o ruído de fundo antes de transcrever.",
   "668fb6a958fc31ba": "Remover palavras de preenchimento",
   "0d6a19b554e8592c": "Indisponível com o Apple Speech.",
@@ -21512,7 +21566,7 @@
   "5d79960ab601b701": "Escolher atalho",
   "2fbd421139ce3c29": "Voltar",
   "c4828c33d09ed09c": "Avançar",
-  "18600b36873c0a35": "Início do T3 Code",
+  "01ec80685c3c94fa": "Início do W4 Code",
   "aba2fe3ecdb4e1ed": [
     [
       "count",

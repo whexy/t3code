@@ -6396,6 +6396,46 @@
       }
     ]
   ],
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Carte des tâches mise à jour ", ["count"], " fois"],
+        "other": ["Carte des tâches mise à jour ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de mettre à jour la carte des tâches ", ["count"], " fois"],
+        "other": ["Tentative de mettre à jour la carte des tâches ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Carte des tâches lue ", ["count"], " fois"],
+        "other": ["Carte des tâches lue ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de lire la carte des tâches ", ["count"], " fois"],
+        "other": ["Tentative de lire la carte des tâches ", ["count"], " fois"]
+      }
+    ]
+  ],
   "53f35f1717b3e5fa": [
     [
       "count",
@@ -10325,6 +10365,12 @@
   "5ce2e1997e265e92": "Ce lien désigne une pull request que T3 Code ne peut pas lire.",
   "7e2a2a42f64ae9aa": "Ce lien ne contient aucun prompt.",
   "a1c2c8fb58478ef7": "Ce lien désigne un dépôt que T3 Code ne peut pas lire.",
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " envoie votre audio et des indications de vocabulaire, y compris les noms de projets, au point de terminaison compatible avec Whisper configuré sur ",
+    ["environment"],
+    " : pendant que vous parlez s’il a une URL de streaming, sinon une fois l’enregistrement arrêté."
+  ],
   "f6dd82054d2c8b75": [
     "Une fois l’enregistrement arrêté, ",
     ["environment"],
@@ -10600,6 +10646,7 @@
   "5a9071da109c45cb": "Ce fichier de thème n’est pas un JSON valide.",
   "891e0ec4c7b45484": "Thème VS Code",
   "a7bcc4ed3e4e3383": "Ce thème VS Code n’a pas de couleur « editor.background » ; impossible d’en dériver une palette.",
+  "5ba182767f475b66": "Appairer un autre appareil",
   "816a5b426cba009e": "Archives",
   "16da8b4d8924a6a2": "Discussion",
   "e16a5f04ad34bea6": "Modifier la tâche planifiée",
@@ -11579,6 +11626,9 @@
   "c4664e872a13bbbb": "Filtrer les fils par environnement",
   "52df2c66071357de": "Filtrer les fils par projet",
   "e0b74d6b4e32d3af": "Réinitialiser les filtres de fils",
+  "0397436821f30f0f": "Super fil clos",
+  "7909b8cf69c66c4e": "Super fil reporté",
+  "dfd991723ba9c130": "Super fil désépinglé",
   "f046283284b14165": "Ouvre les paramètres de l’environnement",
   "c9490daa2b447b64": "Supprimer le brouillon ?",
   "002002033d8524aa": ["« ", ["title"], " » sera supprimé."],
@@ -11624,10 +11674,13 @@
   "051acc34eaf9d1df": "Activité",
   "a315f1af55e1949b": "Impossible de charger les commentaires.",
   "9d82ebf35bfb4043": "Rien ne s’est encore passé ici.",
+  "d37f0a047715718a": "Masquer l’upstream",
+  "567b7b3faacf25e6": "Upstream uniquement",
   "352b007b8041ec80": "Libellés…",
   "57d8ca854c22553f": ["Libellés (", ["count"], ")…"],
   "94cfaf9b5d917194": "Assigné…",
   "17aa68259c0c3649": ["Assigné : ", ["name"], "…"],
+  "ec1f615c2a8302a1": "Upstream",
   "6fe4f3dc8564a2e4": "Chargement de tickets supplémentaires",
   "916ef61df1b2381a": "Réessayer de charger plus de tickets",
   "ceb3277ddbff1866": "Charger plus de tickets",
@@ -12160,6 +12213,10 @@
   "9c239cd8bbce4799": "Nom du compte",
   "58e26374ba52ebca": ["Dossier de configuration ", ["provider"]],
   "2ba0f280f63fb82d": ["Rechercher des modèles ", ["provider"]],
+  "b204bdc3fd6cfece": "Touchez pour gérer le point de terminaison",
+  "4e776b6c3a9f60b9": "Point de terminaison configuré",
+  "9f44e0ce0cd885bb": "Configurez un point de terminaison pour utiliser ce fournisseur",
+  "7e13160df3640aad": "Demandez à un administrateur de l’environnement de configurer un point de terminaison",
   "37f9b68c26ad0411": ["Référence de la clé d’API ", ["provider"]],
   "3f8f50ccfe32de0f": "Clé enregistrée · saisissez-en une nouvelle pour la remplacer",
   "b42f1e77c4462130": "Toutes les personnes qui l’utilisent pour la dictée perdront l’accès.",
@@ -12986,7 +13043,7 @@
   "f174b5d3c91658f9": "Le fil est déplacé avec sa conversation et son code, y compris les commits non poussés et les modifications non commitées. Cette copie passe en lecture seule.",
   "a87c05459518cd4a": "Un message attend encore d’être envoyé depuis cet appareil. Envoyez-le ou supprimez-le d’abord.",
   "7fa8a4d836b4d075": "Cette machine n’a aucune machine associée. Associez-en une dans les Paramètres de l’app de bureau ou du web.",
-  "195408eb265c7db4": "Fermer les fichiers",
+  "cc818b9c04ff70a3": "Panneaux",
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",
   "86fd51626c947328": "Mettre l’audio en pause",
@@ -13483,12 +13540,14 @@
   "a3edb5a4f8bb2dce": "Ignorer l’erreur de saisie vocale",
   "e530f384a0d19632": "Annuler la dictée",
   "27462e1470f4846e": "Préparation de la saisie vocale",
+  "9aeb601a0c4445ad": "Ignorer le nettoyage",
   "af3f008d527296eb": "Arrêter la saisie vocale",
   "90a904efa41ed1d8": "Ouvrir les paramètres du microphone",
   "7b24d6356be51736": "Démarrer la dictée",
   "6cd19936ba9f9f89": "Relancer la dictée",
   "136e886dfbe5951a": "L’enregistreur vocal n’est pas prêt. Réessayez.",
   "8aa3e3ac3bbc5255": "Mettez à jour T3 Code pour transcrire dans un environnement.",
+  "938f5efb7e51aab1": "Nettoyage",
   "60fbd9ca94b40a70": ["Raison pour ", ["title"]],
   "5609160185fd6322": [
     "question posée",
