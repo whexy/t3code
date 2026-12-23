@@ -1,5 +1,10 @@
 import { coordinatorAction } from "@t3tools/client-runtime/state/super-threads";
-import { superThreadIdOfGroup } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedProjectRef } from "@t3tools/contracts/environment";
+import type { ThreadIssueLink } from "@t3tools/contracts/issue";
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
+import { superThreadIdOfGroup } from "@t3tools/contracts/superThread";
 import {
   threadGroupRowLayout,
   type ThreadGroupDestination,
@@ -39,15 +44,10 @@ import {
   resolveThreadWorkingStartedAt,
   workingDurationShownMs,
 } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentMachineKind, ScopedProjectRef } from "@t3tools/contracts/environment";
-import type { ThreadIssueLink } from "@t3tools/contracts/issue";
-import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { issueChoiceLabels } from "@t3tools/client-runtime/issue-presentation";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { canMarkThreadUnread } from "@t3tools/client-runtime/state/thread-selection";
 import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
@@ -1944,6 +1944,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             id: role.id,
             title:
               role.id === "promote" ? gt`Promote to super thread` : gt`Demote to regular thread`,
+            image: "point.3.connected.trianglepath.dotted",
             attributes: { disabled: role.disabled },
           },
         ]

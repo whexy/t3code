@@ -64,6 +64,7 @@ function coordinatorItems(
             action.id === "promote"
               ? resolve(msg("Promote to super thread"))
               : resolve(msg("Demote to regular thread")),
+          icon: "network",
           disabled: action.disabled,
         },
       ]
@@ -441,7 +442,7 @@ export function buildSidebarThreadMenuItems(
       : []),
   ];
   const organize: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
-    ...coordinatorItems(state.coordinatorAction, resolve),
+    ...coordinatorItems(state.coordinatorAction, resolve).map(({ icon: _icon, ...item }) => item),
     ...(state.grouped !== undefined
       ? [
           {
