@@ -1872,6 +1872,46 @@
       }
     ]
   ],
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Uppdaterade uppgiftskartan ", ["count"], " gång"],
+        "other": ["Uppdaterade uppgiftskartan ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte uppdatera uppgiftskartan ", ["count"], " gång"],
+        "other": ["Försökte uppdatera uppgiftskartan ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Läste uppgiftskartan ", ["count"], " gång"],
+        "other": ["Läste uppgiftskartan ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte läsa uppgiftskartan ", ["count"], " gång"],
+        "other": ["Försökte läsa uppgiftskartan ", ["count"], " gånger"]
+      }
+    ]
+  ],
   "53f35f1717b3e5fa": [
     [
       "count",
@@ -5750,6 +5790,12 @@
   "5ce2e1997e265e92": "Den här länken pekar på en pull request som T3 Code inte kan läsa.",
   "7e2a2a42f64ae9aa": "Den här länken har ingen prompt.",
   "a1c2c8fb58478ef7": "Den här länken pekar på ett repo som T3 Code inte kan läsa.",
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " skickar ditt ljud och dina ordförrådstips, inklusive projektnamn, till den Whisper-kompatibla slutpunkten som är konfigurerad på ",
+    ["environment"],
+    ": medan du talar om den har en strömnings-URL, annars när du har stoppat."
+  ],
   "f6dd82054d2c8b75": [
     "När du stoppar skickar ",
     ["environment"],
@@ -5989,7 +6035,6 @@
   "cae675e4fe1f0bae": ["återställs om ", ["duration"]],
   "57b9b005b24f55c5": "Oformaterad text",
   "d09775b3946ffc98": "Assembly",
-  "2e90146a23faa738": "Fråga vad som helst. @ filer, $ färdigheter, / kommandon",
   "33d049d4935616a6": "Snabbmeny",
   "e692e031f82cd6d3": "Redigerare",
   "9cabf6351248fa9d": "Öppna i redigerare",
@@ -9458,7 +9503,6 @@
   "e2255e49d1938b75": "Den här servern stöder inte filbilagor.",
   "986d460ef539bde2": "Expandera inmatningsfältet",
   "8c0b1d41a7ce30df": "Aktivera en leverantör i Inställningar",
-  "409d88c5c6a1eabc": "Fråga vad som helst...",
   "5f51a8d065816bd0": "Hittar pull request...",
   "c1f54d3646d691c0": "Söker färdigheter i arbetsytan...",
   "162c2231ff3c1679": "Söker filer i arbetsytan...",
@@ -9469,7 +9513,7 @@
   "a3bbbf319e38df99": "Välj ett alternativ ovan",
   "f0974c4ebb196184": "Skriv ditt svar",
   "5ab6871c01dee1db": "Skriv ditt eget svar eller lämna tomt för att använda det valda alternativet",
-  "dda50387fe076103": "Välj ett projekt ovan för att starta en tråd",
+  "1136ac40b47b66ed": "Välj ett projekt nedan för att starta en tråd",
   "94722bcbd8fb621e": "Aktivera en leverantör i Inställningar för att skicka ett meddelande",
   "aa043d5d3cbc027c": "Använd föreslagen prompt",
   "6f4555929091e289": "Skydda nyckel",
@@ -12796,6 +12840,7 @@
   "72676bb6ee0259c2": "Status",
   "b41dac24853bef0c": "Inblandning",
   "5bcb1854d06fdb27": [["hidden"], " dolda"],
+  "ec1f615c2a8302a1": "Upstream",
   "e339f34bb2e4ad66": "Alla",
   "2b234896c0ffea22": [
     [
@@ -12883,7 +12928,6 @@
   "e97ae06dbdd1bb66": "Åtkomst",
   "11940688ec3a7047": "Anslut",
   "f5ccb1b5c018dcf4": "Anslut till en miljö först.",
-  "035b7343f23df8b2": "T3 Connect är inte tillgängligt i den här versionen.",
   "3086b6040d9dca6a": "Vad får appen göra?",
   "b3ef59c48894e675": ["Vad kan ", ["app"], " göra?"],
   "d3be0244005cb3ff": "Kör kommandon och redigerar filer utan att fråga",
@@ -12907,6 +12951,10 @@
     " den adressen. Varje app behöver fortfarande ditt godkännande."
   ],
   "0433d09e488ada99": ["Anslut till ", ["environment"], " först."],
+  "50c4f62343135ad0": [
+    ["environment"],
+    " har ingen publik adress. Starta servern med en publik adress i T3CODE_PUBLIC_URL."
+  ],
   "dfeb121b3d5b58c6": ["Uppdatera T3 Code på ", ["environment"]],
   "77270e69fabec88c": ["Den här enheten behöver behörigheten Visa relä på ", ["environment"], "."],
   "a9698336bd4db2c3": ["Åtgärd: ", ["fix"]],
@@ -14502,6 +14550,8 @@
   "dc7b9a7105f8a050": "Inga granskningar",
   "7b3f43b0c3409434": "Godkända",
   "b2343e2cb2022cae": "Misslyckade",
+  "d37f0a047715718a": "Dölj upstream",
+  "567b7b3faacf25e6": "Endast upstream",
   "6160bfe9a5c803d3": "Inte tillgängligt",
   "301b6a247f93d3b3": "Sök författare",
   "1361771d4805f012": [
@@ -17804,6 +17854,8 @@
   "c25215fb0fe7b236": "Meddelanden om öppen källkod är inte tillgängliga",
   "dfabc4c20ab78d41": "Inga licenser matchar sökningen.",
   "a6f0345697704afa": "Läser in meddelanden om öppen källkod…",
+  "63c413a1d389645f": "Urklipps-API:t är inte tillgängligt vid kopiering av parkopplingslänken.",
+  "1aa131cb2d227297": "Kunde inte kopiera parkopplingslänken till urklipp.",
   "b52370a0dcac31a2": "Spela upp förhandsvisningen av panelanimeringen igen",
   "1ecf552066a9867c": ["Skicka ", ["signal"]],
   "7048eb1a797cac72": [
@@ -20873,6 +20925,7 @@
   "8315d9aff8b15b04": "Inget tal kändes igen. Försök igen.",
   "170505c0489f4421": "Stäng modelltestet",
   "a836a4f621b15434": "Apple Speech (inte tillgängligt)",
+  "361b316b31b4a775": "Hantera slutpunkt",
   "f08f50f15e5fb4d4": "Hantera nyckel",
   "a00f790f49e96b07": "Inte nedladdad",
   "5d91deb6e6c5cb88": "Klar",
@@ -20902,6 +20955,7 @@
   "a80be162a9d3b484": "Tystnadsfiltrering",
   "8a0ee30310422da0": "Apple Speech hanterar tystnad på egen hand.",
   "faa84e2e7a110a61": "OpenAI hanterar tystnad själv.",
+  "b8410fad137129cf": "Slutpunkten hanterar tystnad på egen hand.",
   "3483526c02430954": "Hoppa över tystnad och bakgrundsljud före transkriberingen.",
   "668fb6a958fc31ba": "Ta bort utfyllnadsord",
   "0d6a19b554e8592c": "Inte tillgängligt med Apple Speech.",
@@ -21376,7 +21430,7 @@
   "5d79960ab601b701": "Välj kortkommando",
   "2fbd421139ce3c29": "Gå tillbaka",
   "c4828c33d09ed09c": "Gå framåt",
-  "18600b36873c0a35": "T3 Code start",
+  "01ec80685c3c94fa": "W4 Code start",
   "aba2fe3ecdb4e1ed": [
     [
       "count",

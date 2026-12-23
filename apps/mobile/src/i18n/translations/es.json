@@ -6365,6 +6365,46 @@
       }
     ]
   ],
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Actualizó el mapa de tareas ", ["count"], " vez"],
+        "other": ["Actualizó el mapa de tareas ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó actualizar el mapa de tareas ", ["count"], " vez"],
+        "other": ["Intentó actualizar el mapa de tareas ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Leyó el mapa de tareas ", ["count"], " vez"],
+        "other": ["Leyó el mapa de tareas ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó leer el mapa de tareas ", ["count"], " vez"],
+        "other": ["Intentó leer el mapa de tareas ", ["count"], " veces"]
+      }
+    ]
+  ],
   "53f35f1717b3e5fa": [
     [
       "count",
@@ -10278,6 +10318,12 @@
   "5ce2e1997e265e92": "Este enlace apunta a una pull request que T3 Code no puede leer.",
   "7e2a2a42f64ae9aa": "Este enlace no tiene prompt.",
   "a1c2c8fb58478ef7": "Este enlace apunta a un repositorio que T3 Code no puede leer.",
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " envía tu audio y las pistas de vocabulario, incluidos los nombres de proyecto, al endpoint compatible con Whisper configurado en ",
+    ["environment"],
+    ": mientras hablas si tiene una URL de streaming; si no, cuando te detengas."
+  ],
   "f6dd82054d2c8b75": [
     "Cuando te detengas, ",
     ["environment"],
@@ -10555,6 +10601,7 @@
   "5a9071da109c45cb": "Ese archivo de tema no es un JSON válido.",
   "891e0ec4c7b45484": "Tema de VS Code",
   "a7bcc4ed3e4e3383": "Ese tema de VS Code no tiene el color \"editor.background\", así que no hay nada a partir de lo que crear una paleta.",
+  "5ba182767f475b66": "Emparejar otro dispositivo",
   "816a5b426cba009e": "Archivados",
   "16da8b4d8924a6a2": "Chat",
   "e16a5f04ad34bea6": "Editar tarea programada",
@@ -11529,6 +11576,9 @@
   "c4664e872a13bbbb": "Filtrar hilos por entorno",
   "52df2c66071357de": "Filtrar hilos por proyecto",
   "e0b74d6b4e32d3af": "Restablecer filtros de hilos",
+  "0397436821f30f0f": "Superhilo resuelto",
+  "7909b8cf69c66c4e": "Superhilo pospuesto",
+  "dfd991723ba9c130": "Superhilo desfijado",
   "f046283284b14165": "Abre los ajustes del entorno",
   "c9490daa2b447b64": "¿Descartar borrador?",
   "002002033d8524aa": ["Se quitará «", ["title"], "»."],
@@ -11574,10 +11624,13 @@
   "051acc34eaf9d1df": "Actividad",
   "a315f1af55e1949b": "No se pudieron cargar los comentarios.",
   "9d82ebf35bfb4043": "Aquí no ha pasado nada todavía.",
+  "d37f0a047715718a": "Ocultar upstream",
+  "567b7b3faacf25e6": "Solo upstream",
   "352b007b8041ec80": "Etiquetas…",
   "57d8ca854c22553f": ["Etiquetas (", ["count"], ")…"],
   "94cfaf9b5d917194": "Asignado…",
   "17aa68259c0c3649": ["Asignado: ", ["name"], "…"],
+  "ec1f615c2a8302a1": "Upstream",
   "6fe4f3dc8564a2e4": "Cargando más issues",
   "916ef61df1b2381a": "Reintentar cargar más issues",
   "ceb3277ddbff1866": "Cargar más issues",
@@ -12110,6 +12163,10 @@
   "9c239cd8bbce4799": "Nombre de la cuenta",
   "58e26374ba52ebca": ["Carpeta de configuración de ", ["provider"]],
   "2ba0f280f63fb82d": ["Buscar modelos de ", ["provider"]],
+  "b204bdc3fd6cfece": "Toca para gestionar el endpoint",
+  "4e776b6c3a9f60b9": "Endpoint configurado",
+  "9f44e0ce0cd885bb": "Configura un endpoint para usar este proveedor",
+  "7e13160df3640aad": "Pide a un administrador del entorno que configure un endpoint",
   "37f9b68c26ad0411": ["Referencia de la clave de API de ", ["provider"]],
   "3f8f50ccfe32de0f": "Clave guardada · introduce una nueva para reemplazarla",
   "b42f1e77c4462130": "Todos los que la usen para el dictado perderán el acceso.",
@@ -12939,7 +12996,7 @@
   "f174b5d3c91658f9": "El hilo se mueve con su conversación y su código, incluidos los commits que no has enviado y los cambios sin confirmar. Esta copia pasa a ser de solo lectura.",
   "a87c05459518cd4a": "Aún hay un mensaje pendiente de envío en este dispositivo. Envíalo o descártalo primero.",
   "7fa8a4d836b4d075": "Esta máquina no tiene máquinas vinculadas. Vincula una en Ajustes desde la app de escritorio o la web.",
-  "195408eb265c7db4": "Cerrar archivos",
+  "cc818b9c04ff70a3": "Paneles",
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",
   "86fd51626c947328": "Pausar audio",
@@ -13442,12 +13499,14 @@
   "a3edb5a4f8bb2dce": "Descartar el error de entrada de voz",
   "e530f384a0d19632": "Cancelar dictado",
   "27462e1470f4846e": "Preparando la entrada de voz",
+  "9aeb601a0c4445ad": "Omitir limpieza",
   "af3f008d527296eb": "Detener la entrada de voz",
   "90a904efa41ed1d8": "Abrir ajustes del micrófono",
   "7b24d6356be51736": "Iniciar dictado",
   "6cd19936ba9f9f89": "Reintentar dictado",
   "136e886dfbe5951a": "La grabadora de voz no está lista. Inténtalo de nuevo.",
   "8aa3e3ac3bbc5255": "Actualiza T3 Code para transcribir en un entorno.",
+  "938f5efb7e51aab1": "Limpiando",
   "60fbd9ca94b40a70": ["Motivo de ", ["title"]],
   "5609160185fd6322": [
     "preguntó",

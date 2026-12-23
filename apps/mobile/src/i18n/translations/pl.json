@@ -6785,6 +6785,54 @@
       }
     ]
   ],
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Zaktualizowano mapę zadań ", ["count"], " razy"],
+        "many": ["Zaktualizowano mapę zadań ", ["count"], " razy"],
+        "one": ["Zaktualizowano mapę zadań ", ["count"], " raz"],
+        "other": ["Zaktualizowano mapę zadań ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano zaktualizować mapę zadań ", ["count"], " razy"],
+        "many": ["Próbowano zaktualizować mapę zadań ", ["count"], " razy"],
+        "one": ["Próbowano zaktualizować mapę zadań ", ["count"], " raz"],
+        "other": ["Próbowano zaktualizować mapę zadań ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Odczytano mapę zadań ", ["count"], " razy"],
+        "many": ["Odczytano mapę zadań ", ["count"], " razy"],
+        "one": ["Odczytano mapę zadań ", ["count"], " raz"],
+        "other": ["Odczytano mapę zadań ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano odczytać mapę zadań ", ["count"], " razy"],
+        "many": ["Próbowano odczytać mapę zadań ", ["count"], " razy"],
+        "one": ["Próbowano odczytać mapę zadań ", ["count"], " raz"],
+        "other": ["Próbowano odczytać mapę zadań ", ["count"], " razy"]
+      }
+    ]
+  ],
   "53f35f1717b3e5fa": [
     [
       "count",
@@ -11058,6 +11106,12 @@
   "5ce2e1997e265e92": "Ten link wskazuje pull request, którego T3 Code nie może odczytać.",
   "7e2a2a42f64ae9aa": "Ten link nie ma promptu.",
   "a1c2c8fb58478ef7": "Ten link wskazuje repozytorium, którego T3 Code nie może odczytać.",
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " wysyła Twoje audio i podpowiedzi słownictwa, w tym nazwy projektów, do punktu końcowego zgodnego z Whisper skonfigurowanego w ",
+    ["environment"],
+    ": w trakcie mówienia, jeśli ma adres URL do streamingu, a w przeciwnym razie po zatrzymaniu."
+  ],
   "f6dd82054d2c8b75": [
     "Po zatrzymaniu ",
     ["environment"],
@@ -11338,6 +11392,7 @@
   "5a9071da109c45cb": "Ten plik motywu nie jest prawidłowym formatem JSON.",
   "891e0ec4c7b45484": "Motyw VS Code",
   "a7bcc4ed3e4e3383": "Ten motyw VS Code nie ma koloru \"editor.background\", więc nie ma z czego zbudować palety.",
+  "5ba182767f475b66": "Sparuj inne urządzenie",
   "816a5b426cba009e": "Archiwum",
   "16da8b4d8924a6a2": "Czat",
   "e16a5f04ad34bea6": "Edytuj zaplanowane zadanie",
@@ -12510,6 +12565,9 @@
   "c4664e872a13bbbb": "Filtruj wątki według środowiska",
   "52df2c66071357de": "Filtruj wątki według projektu",
   "e0b74d6b4e32d3af": "Resetuj filtry wątków",
+  "0397436821f30f0f": "Superwątek dokończony",
+  "7909b8cf69c66c4e": "Superwątek uśpiony",
+  "dfd991723ba9c130": "Superwątek odpięty",
   "f046283284b14165": "Otwiera ustawienia środowiska",
   "c9490daa2b447b64": "Odrzucić szkic?",
   "002002033d8524aa": ["“", ["title"], "” zostanie usunięty."],
@@ -12559,10 +12617,13 @@
   "051acc34eaf9d1df": "Aktywność",
   "a315f1af55e1949b": "Nie udało się wczytać komentarzy.",
   "9d82ebf35bfb4043": "Nic się tu jeszcze nie wydarzyło.",
+  "d37f0a047715718a": "Ukryj upstream",
+  "567b7b3faacf25e6": "Tylko upstream",
   "352b007b8041ec80": "Etykiety…",
   "57d8ca854c22553f": ["Etykiety (", ["count"], ")…"],
   "94cfaf9b5d917194": "Przydzielony…",
   "17aa68259c0c3649": ["Przydzielony: ", ["name"], "…"],
+  "ec1f615c2a8302a1": "Upstream",
   "6fe4f3dc8564a2e4": "Wczytywanie kolejnych zgłoszeń",
   "916ef61df1b2381a": "Ponów wczytywanie kolejnych zgłoszeń",
   "ceb3277ddbff1866": "Wczytaj więcej zgłoszeń",
@@ -13122,6 +13183,10 @@
   "9c239cd8bbce4799": "Nazwa konta",
   "58e26374ba52ebca": ["Folder konfiguracji ", ["provider"]],
   "2ba0f280f63fb82d": ["Szukaj modeli ", ["provider"]],
+  "b204bdc3fd6cfece": "Dotknij, aby zarządzać punktem końcowym",
+  "4e776b6c3a9f60b9": "Punkt końcowy skonfigurowany",
+  "9f44e0ce0cd885bb": "Skonfiguruj punkt końcowy, aby używać tego dostawcy",
+  "7e13160df3640aad": "Poproś administratora środowiska o skonfigurowanie punktu końcowego",
   "37f9b68c26ad0411": ["Nazwa klucza API ", ["provider"]],
   "3f8f50ccfe32de0f": "Zapisany klucz · wprowadź nowy, aby zastąpić",
   "b42f1e77c4462130": "Wszyscy, którzy używają go do dyktowania, stracą dostęp.",
@@ -13977,7 +14042,7 @@
   "f174b5d3c91658f9": "Wątek przenosi się z rozmową i kodem, łącznie z niewypchniętymi commitami i niezatwierdzonymi zmianami. Ta kopia staje się tylko do odczytu.",
   "a87c05459518cd4a": "Wiadomość z tego urządzenia nadal czeka na wysłanie. Najpierw ją wyślij lub odrzuć.",
   "7fa8a4d836b4d075": "Ten komputer nie ma powiązanych komputerów. Powiąż jeden w Ustawieniach w aplikacji na komputer lub w przeglądarce.",
-  "195408eb265c7db4": "Zamknij pliki",
+  "cc818b9c04ff70a3": "Panele",
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",
   "86fd51626c947328": "Wstrzymaj audio",
@@ -14500,12 +14565,14 @@
   "a3edb5a4f8bb2dce": "Odrzuć błąd wejścia głosowego",
   "e530f384a0d19632": "Anuluj dyktowanie",
   "27462e1470f4846e": "Przygotowywanie wejścia głosowego",
+  "9aeb601a0c4445ad": "Pomiń czyszczenie",
   "af3f008d527296eb": "Zatrzymaj wejście głosowe",
   "90a904efa41ed1d8": "Otwórz ustawienia mikrofonu",
   "7b24d6356be51736": "Rozpocznij dyktowanie",
   "6cd19936ba9f9f89": "Ponów dyktowanie",
   "136e886dfbe5951a": "Rejestrator głosu nie jest gotowy. Spróbuj ponownie.",
   "8aa3e3ac3bbc5255": "Zaktualizuj T3 Code, aby transkrybować na środowisku.",
+  "938f5efb7e51aab1": "Czyszczenie",
   "60fbd9ca94b40a70": ["Powód dla ", ["title"]],
   "5609160185fd6322": [
     "zapytano",

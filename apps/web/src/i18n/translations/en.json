@@ -1847,6 +1847,46 @@
       }
     ]
   ],
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Updated the task map ", ["count"], " time"],
+        "other": ["Updated the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to update the task map ", ["count"], " time"],
+        "other": ["Tried to update the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read the task map ", ["count"], " time"],
+        "other": ["Read the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read the task map ", ["count"], " time"],
+        "other": ["Tried to read the task map ", ["count"], " times"]
+      }
+    ]
+  ],
   "53f35f1717b3e5fa": [
     [
       "count",
@@ -5680,6 +5720,12 @@
   "5ce2e1997e265e92": "This link names a pull request T3 Code cannot read.",
   "7e2a2a42f64ae9aa": "This link has no prompt.",
   "a1c2c8fb58478ef7": "This link names a repository T3 Code cannot read.",
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " sends your audio and vocabulary hints, including project names, to the Whisper-compatible endpoint configured on ",
+    ["environment"],
+    ": while you speak when it has a streaming URL, otherwise after you stop."
+  ],
   "f6dd82054d2c8b75": [
     "After you stop, ",
     ["environment"],
@@ -5916,7 +5962,6 @@
   "cae675e4fe1f0bae": ["resets in ", ["duration"]],
   "57b9b005b24f55c5": "Plain text",
   "d09775b3946ffc98": "Assembly",
-  "2e90146a23faa738": "Ask anything. @ files, $ skills, / commands",
   "33d049d4935616a6": "Context menu",
   "e692e031f82cd6d3": "Editor",
   "9cabf6351248fa9d": "Open in editor",
@@ -9359,7 +9404,6 @@
   "e2255e49d1938b75": "This server does not support file attachments.",
   "986d460ef539bde2": "Expand composer",
   "8c0b1d41a7ce30df": "Enable a provider in Settings",
-  "409d88c5c6a1eabc": "Ask anything...",
   "5f51a8d065816bd0": "Finding pull request...",
   "c1f54d3646d691c0": "Searching workspace skills...",
   "162c2231ff3c1679": "Searching workspace files...",
@@ -9370,7 +9414,7 @@
   "a3bbbf319e38df99": "Choose an option above",
   "f0974c4ebb196184": "Type your answer",
   "5ab6871c01dee1db": "Type your own answer, or leave this blank to use the selected option",
-  "dda50387fe076103": "Choose a project above to start a thread",
+  "1136ac40b47b66ed": "Choose a project below to start a thread",
   "94722bcbd8fb621e": "Enable a provider in Settings to send a message",
   "aa043d5d3cbc027c": "Use suggested prompt",
   "6f4555929091e289": "Secure key",
@@ -12649,6 +12693,7 @@
   "72676bb6ee0259c2": "State",
   "b41dac24853bef0c": "Involvement",
   "5bcb1854d06fdb27": [["hidden"], " hidden"],
+  "ec1f615c2a8302a1": "Upstream",
   "e339f34bb2e4ad66": "Any",
   "2b234896c0ffea22": [
     [
@@ -12736,7 +12781,6 @@
   "e97ae06dbdd1bb66": "Access",
   "11940688ec3a7047": "Connect",
   "f5ccb1b5c018dcf4": "Connect to an environment first.",
-  "035b7343f23df8b2": "T3 Connect is not available in this build.",
   "3086b6040d9dca6a": "What can the app do?",
   "b3ef59c48894e675": ["What can ", ["app"], " do?"],
   "d3be0244005cb3ff": "Runs commands and edits files without asking",
@@ -12756,6 +12800,10 @@
     " that address. Each app still needs your approval."
   ],
   "0433d09e488ada99": ["Connect to ", ["environment"], " first."],
+  "50c4f62343135ad0": [
+    ["environment"],
+    " has no public address. Start its server with T3CODE_PUBLIC_URL set to one."
+  ],
   "dfeb121b3d5b58c6": ["Update T3 Code on ", ["environment"]],
   "77270e69fabec88c": ["This device needs the View relay permission on ", ["environment"], "."],
   "a9698336bd4db2c3": ["Fix: ", ["fix"]],
@@ -14377,6 +14425,8 @@
   "dc7b9a7105f8a050": "No reviews",
   "7b3f43b0c3409434": "Passing",
   "b2343e2cb2022cae": "Failing",
+  "d37f0a047715718a": "Hide upstream",
+  "567b7b3faacf25e6": "Upstream only",
   "6160bfe9a5c803d3": "Unavailable",
   "301b6a247f93d3b3": "Search authors",
   "1361771d4805f012": [
@@ -17693,6 +17743,8 @@
   "c25215fb0fe7b236": "Open-source notices are unavailable",
   "dfabc4c20ab78d41": "No licenses match that search.",
   "a6f0345697704afa": "Loading open-source notices…",
+  "63c413a1d389645f": "Clipboard API is unavailable while copying the pairing link.",
+  "1aa131cb2d227297": "Failed to copy the pairing link to the clipboard.",
   "b52370a0dcac31a2": "Replay panel animation preview",
   "1ecf552066a9867c": ["Send ", ["signal"]],
   "7048eb1a797cac72": [
@@ -20729,6 +20781,7 @@
   "8315d9aff8b15b04": "No speech recognized. Try again.",
   "170505c0489f4421": "Close model test",
   "a836a4f621b15434": "Apple Speech (unavailable)",
+  "361b316b31b4a775": "Manage endpoint",
   "f08f50f15e5fb4d4": "Manage key",
   "a00f790f49e96b07": "Not downloaded",
   "5d91deb6e6c5cb88": "Ready",
@@ -20758,6 +20811,7 @@
   "a80be162a9d3b484": "Silence filtering",
   "8a0ee30310422da0": "Apple Speech handles silence itself.",
   "faa84e2e7a110a61": "OpenAI handles silence itself.",
+  "b8410fad137129cf": "The endpoint handles silence itself.",
   "3483526c02430954": "Skip silence and background noise before transcribing.",
   "668fb6a958fc31ba": "Remove filler words",
   "0d6a19b554e8592c": "Not available with Apple Speech.",
@@ -21220,7 +21274,7 @@
   "5d79960ab601b701": "Choose shortcut",
   "2fbd421139ce3c29": "Go back",
   "c4828c33d09ed09c": "Go forward",
-  "18600b36873c0a35": "T3 Code home",
+  "01ec80685c3c94fa": "W4 Code home",
   "aba2fe3ecdb4e1ed": [
     [
       "count",

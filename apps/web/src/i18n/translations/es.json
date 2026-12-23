@@ -1877,6 +1877,46 @@
       }
     ]
   ],
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Actualizó el mapa de tareas ", ["count"], " vez"],
+        "other": ["Actualizó el mapa de tareas ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó actualizar el mapa de tareas ", ["count"], " vez"],
+        "other": ["Intentó actualizar el mapa de tareas ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Leyó el mapa de tareas ", ["count"], " vez"],
+        "other": ["Leyó el mapa de tareas ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó leer el mapa de tareas ", ["count"], " vez"],
+        "other": ["Intentó leer el mapa de tareas ", ["count"], " veces"]
+      }
+    ]
+  ],
   "53f35f1717b3e5fa": [
     [
       "count",
@@ -5779,6 +5819,12 @@
   "5ce2e1997e265e92": "Este enlace apunta a una pull request que T3 Code no puede leer.",
   "7e2a2a42f64ae9aa": "Este enlace no tiene prompt.",
   "a1c2c8fb58478ef7": "Este enlace apunta a un repositorio que T3 Code no puede leer.",
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " envía tu audio y las pistas de vocabulario, incluidos los nombres de proyecto, al endpoint compatible con Whisper configurado en ",
+    ["environment"],
+    ": mientras hablas si tiene una URL de streaming; si no, cuando te detengas."
+  ],
   "f6dd82054d2c8b75": [
     "Cuando te detengas, ",
     ["environment"],
@@ -6028,7 +6074,6 @@
   "cae675e4fe1f0bae": ["se restablece en ", ["duration"]],
   "57b9b005b24f55c5": "Texto sin formato",
   "d09775b3946ffc98": "Assembly",
-  "2e90146a23faa738": "Pregunta lo que quieras. @ archivos, $ skills, / comandos",
   "33d049d4935616a6": "Menú contextual",
   "e692e031f82cd6d3": "Editor",
   "9cabf6351248fa9d": "Abrir en el editor",
@@ -9502,7 +9547,6 @@
   "e2255e49d1938b75": "Este servidor no admite archivos adjuntos.",
   "986d460ef539bde2": "Expandir el cuadro de mensaje",
   "8c0b1d41a7ce30df": "Activa un proveedor en Ajustes",
-  "409d88c5c6a1eabc": "Pregunta lo que quieras...",
   "5f51a8d065816bd0": "Buscando la pull request...",
   "c1f54d3646d691c0": "Buscando skills del espacio de trabajo...",
   "162c2231ff3c1679": "Buscando archivos del espacio de trabajo...",
@@ -9513,7 +9557,7 @@
   "a3bbbf319e38df99": "Elige una opción de arriba",
   "f0974c4ebb196184": "Escribe tu respuesta",
   "5ab6871c01dee1db": "Escribe tu propia respuesta o déjalo en blanco para usar la opción seleccionada",
-  "dda50387fe076103": "Elige un proyecto arriba para iniciar un hilo",
+  "1136ac40b47b66ed": "Elige un proyecto abajo para iniciar un hilo",
   "94722bcbd8fb621e": "Activa un proveedor en Ajustes para enviar un mensaje",
   "aa043d5d3cbc027c": "Usar el prompt sugerido",
   "6f4555929091e289": "Proteger clave",
@@ -12842,6 +12886,7 @@
   "72676bb6ee0259c2": "Estado",
   "b41dac24853bef0c": "Participación",
   "5bcb1854d06fdb27": [["hidden"], " ocultos"],
+  "ec1f615c2a8302a1": "Upstream",
   "e339f34bb2e4ad66": "Cualquiera",
   "2b234896c0ffea22": [
     [
@@ -12929,7 +12974,6 @@
   "e97ae06dbdd1bb66": "Acceso",
   "11940688ec3a7047": "Conectar",
   "f5ccb1b5c018dcf4": "Conéctate primero a un entorno.",
-  "035b7343f23df8b2": "T3 Connect no está disponible en esta compilación.",
   "3086b6040d9dca6a": "¿Qué puede hacer la app?",
   "b3ef59c48894e675": ["¿Qué puede hacer ", ["app"], "?"],
   "d3be0244005cb3ff": "Ejecuta comandos y edita archivos sin preguntar",
@@ -12953,6 +12997,10 @@
     ". Cada app sigue necesitando tu aprobación."
   ],
   "0433d09e488ada99": ["Conéctate primero a ", ["environment"], "."],
+  "50c4f62343135ad0": [
+    ["environment"],
+    " no tiene una dirección pública. Inicia su servidor con una dirección pública en T3CODE_PUBLIC_URL."
+  ],
   "dfeb121b3d5b58c6": ["Actualiza T3 Code en ", ["environment"]],
   "77270e69fabec88c": ["Este dispositivo necesita el permiso Ver relay en ", ["environment"], "."],
   "a9698336bd4db2c3": ["Solución: ", ["fix"]],
@@ -14565,6 +14613,8 @@
   "dc7b9a7105f8a050": "Sin revisiones",
   "7b3f43b0c3409434": "Superadas",
   "b2343e2cb2022cae": "Fallidas",
+  "d37f0a047715718a": "Ocultar upstream",
+  "567b7b3faacf25e6": "Solo upstream",
   "6160bfe9a5c803d3": "No disponible",
   "301b6a247f93d3b3": "Buscar autores",
   "1361771d4805f012": [
@@ -17908,6 +17958,8 @@
   "c25215fb0fe7b236": "Los avisos de código abierto no están disponibles",
   "dfabc4c20ab78d41": "Ninguna licencia coincide con esa búsqueda.",
   "a6f0345697704afa": "Cargando avisos de código abierto…",
+  "63c413a1d389645f": "La API del portapapeles no está disponible al copiar el enlace de emparejamiento.",
+  "1aa131cb2d227297": "No se pudo copiar el enlace de emparejamiento al portapapeles.",
   "b52370a0dcac31a2": "Repetir la vista previa de la animación del panel",
   "1ecf552066a9867c": ["Enviar ", ["signal"]],
   "7048eb1a797cac72": [
@@ -20972,6 +21024,7 @@
   "8315d9aff8b15b04": "No se reconoció voz. Inténtalo de nuevo.",
   "170505c0489f4421": "Cerrar prueba del modelo",
   "a836a4f621b15434": "Apple Speech (no disponible)",
+  "361b316b31b4a775": "Gestionar endpoint",
   "f08f50f15e5fb4d4": "Gestionar clave",
   "a00f790f49e96b07": "No descargado",
   "5d91deb6e6c5cb88": "Listo",
@@ -21001,6 +21054,7 @@
   "a80be162a9d3b484": "Filtrado de silencios",
   "8a0ee30310422da0": "Apple Speech gestiona el silencio por sí mismo.",
   "faa84e2e7a110a61": "OpenAI gestiona los silencios por sí mismo.",
+  "b8410fad137129cf": "El endpoint gestiona el silencio por sí mismo.",
   "3483526c02430954": "Omite los silencios y el ruido de fondo antes de transcribir.",
   "668fb6a958fc31ba": "Quitar muletillas",
   "0d6a19b554e8592c": "No disponible con Apple Speech.",
@@ -21483,7 +21537,7 @@
   "5d79960ab601b701": "Elegir atajo",
   "2fbd421139ce3c29": "Atrás",
   "c4828c33d09ed09c": "Adelante",
-  "18600b36873c0a35": "Inicio de T3 Code",
+  "01ec80685c3c94fa": "Inicio de W4 Code",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
