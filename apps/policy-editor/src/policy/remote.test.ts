@@ -1,4 +1,4 @@
-// @effect-diagnostics globalFetch:off globalDate:off - Stubs the browser's fetch that remote.ts calls.
+// oxlint-disable effecttsgo/global-date -- Fixed timestamps, outside any Effect program.
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { listPolicies, loadPolicy, type RemoteList, type RemoteLoad } from "./remote.ts";

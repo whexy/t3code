@@ -1,6 +1,8 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { DEFAULT_SERVER_SETTINGS, DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS } from "@t3tools/contracts";
+import { DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS } from "@t3tools/contracts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -8,6 +10,7 @@ import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "e
 import type * as NetAddress from "effect/net/NetAddress";
 import * as Socket from "effect/socket/Socket";
 import { expect } from "vite-plus/test";
+import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
   applyUpstreamPreview,
@@ -75,6 +78,32 @@ const serveUpstream = Effect.fn("test.whisperStream.serveUpstream")(function* (
 });
 
 // Settings accept only wss://; the fixture serves plain ws:// on loopback.
+const layerSettings = (streamingUrl: string, key: string) =>
+  Layer.effect(
+    ServerSettings.ServerSettingsService,
+    Effect.map(ServerSettings.ServerSettingsService, (real) =>
+      ServerSettings.ServerSettingsService.of({
+        ...real,
+        getSettings: real.getSettings.pipe(
+          Effect.map((settings) => ({
+            ...settings,
+            cloudSpeechWhisper: { ...settings.cloudSpeechWhisper, streamingUrl },
+          })),
+        ),
+      }),
+    ),
+  ).pipe(
+    Layer.provide(
+      ServerSettings.layerTest({
+        cloudSpeechWhisper: {
+          url: "https://asr.test/v1/audio/transcriptions",
+          model: "whisper-1",
+        },
+        cloudSpeechCredentials: { whisper: key },
+      }),
+    ),
+  );
+
 const startStream = (streamingUrl: string, key: string, options = {}) =>
   Effect.gen(function* () {
     return yield* makeWhisperSpeechStream(
@@ -84,22 +113,9 @@ const startStream = (streamingUrl: string, key: string, options = {}) =>
     );
   }).pipe(
     Effect.provide(
-      Layer.mergeAll(
-        Layer.mock(ServerSettings.ServerSettingsService)({
-          getSettings: Effect.succeed({
-            ...DEFAULT_SERVER_SETTINGS,
-            cloudSpeechWhisper: {
-              url: "https://asr.test/v1/audio/transcriptions",
-              model: "whisper-1",
-              streamingUrl,
-            },
-            cloudSpeechCredentials: {
-              ...DEFAULT_SERVER_SETTINGS.cloudSpeechCredentials,
-              whisper: key,
-            },
-          }),
-        }),
-        Layer.mock(SecretResolver.SecretResolver)({ invalidate: () => Effect.void }),
+      SecretResolverLayer.layer.pipe(
+        Layer.provideMerge(layerSettings(streamingUrl, key)),
+        Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
       ),
     ),
   );

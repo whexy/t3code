@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- node:sqlite is the store; Effect has no synchronous SQLite client.
 import * as NodeSqlite from "node:sqlite";
 
 import type {

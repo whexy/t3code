@@ -193,6 +193,7 @@ describe("minting on a connected host", () => {
         ),
         Effect.provideService(
           RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
+          // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- the real service needs the relay, cloud session and token stores; minting asks it only to renew the direct session, and any other call must fail
           RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization.of({
             authorizeBearer: () => Effect.die("unexpected"),
             authorizeDpop: () => Effect.die("unexpected"),

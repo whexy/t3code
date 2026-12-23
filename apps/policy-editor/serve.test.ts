@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off - Exercises the Node-only server over real HTTP, as hosts and the editor do.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch -- Exercises the Node-only server over real HTTP, as hosts and the editor do.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeHttp from "node:http";

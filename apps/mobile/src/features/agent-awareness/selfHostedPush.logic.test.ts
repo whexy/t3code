@@ -1,10 +1,8 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
-import { resolveSelfHostedPushConfig } from "./selfHostedPush";
+import { parseSelfHostedPushConfig } from "./selfHostedPush.logic";
 
-vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
-
-describe("resolveSelfHostedPushConfig", () => {
+describe("parseSelfHostedPushConfig", () => {
   it.each([
     ["no native module", null, null],
     ["no Info.plist keys", { url: null, token: null }, null],
@@ -17,6 +15,6 @@ describe("resolveSelfHostedPushConfig", () => {
       { url: "https://push.example.test", token: "phone-token" },
     ],
   ])("resolves %s", (_case, native, expected) => {
-    expect(resolveSelfHostedPushConfig(native)).toEqual(expected);
+    expect(parseSelfHostedPushConfig(native)).toEqual(expected);
   });
 });
