@@ -7523,7 +7523,6 @@
   "f174b5d3c91658f9": "Wątek przenosi się z rozmową i kodem, łącznie z niewypchniętymi commitami i niezatwierdzonymi zmianami. Ta kopia staje się tylko do odczytu.",
   "a87c05459518cd4a": "Wiadomość z tego urządzenia nadal czeka na wysłanie. Najpierw ją wyślij lub odrzuć.",
   "7fa8a4d836b4d075": "Ten komputer nie ma powiązanych komputerów. Powiąż jeden w Ustawieniach w aplikacji na komputer lub w przeglądarce.",
-  "195408eb265c7db4": "Zamknij pliki",
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",
   "86fd51626c947328": "Wstrzymaj audio",
@@ -8938,5 +8937,73 @@
   ],
   "6db1a671fe0d556c": "Obciążenie maszyny",
   "5137e1a5b0b546eb": "Ostrzeżenia o obciążeniu maszyny",
-  "bd99ddae719015ef": "Ostrzegaj, gdy maszynie brakuje pamięci lub miejsca na dysku albo gdy jest przeciążona."
+  "bd99ddae719015ef": "Ostrzegaj, gdy maszynie brakuje pamięci lub miejsca na dysku albo gdy jest przeciążona.",
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Zaktualizowano mapę zadań ", ["count"], " razy"],
+        "many": ["Zaktualizowano mapę zadań ", ["count"], " razy"],
+        "one": ["Zaktualizowano mapę zadań ", ["count"], " raz"],
+        "other": ["Zaktualizowano mapę zadań ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano zaktualizować mapę zadań ", ["count"], " razy"],
+        "many": ["Próbowano zaktualizować mapę zadań ", ["count"], " razy"],
+        "one": ["Próbowano zaktualizować mapę zadań ", ["count"], " raz"],
+        "other": ["Próbowano zaktualizować mapę zadań ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Odczytano mapę zadań ", ["count"], " razy"],
+        "many": ["Odczytano mapę zadań ", ["count"], " razy"],
+        "one": ["Odczytano mapę zadań ", ["count"], " raz"],
+        "other": ["Odczytano mapę zadań ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano odczytać mapę zadań ", ["count"], " razy"],
+        "many": ["Próbowano odczytać mapę zadań ", ["count"], " razy"],
+        "one": ["Próbowano odczytać mapę zadań ", ["count"], " raz"],
+        "other": ["Próbowano odczytać mapę zadań ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " wysyła Twoje audio i podpowiedzi słownictwa, w tym nazwy projektów, do punktu końcowego zgodnego z Whisper skonfigurowanego w ",
+    ["environment"],
+    ": w trakcie mówienia, jeśli ma adres URL do streamingu, a w przeciwnym razie po zatrzymaniu."
+  ],
+  "5ba182767f475b66": "Sparuj inne urządzenie",
+  "0397436821f30f0f": "Superwątek dokończony",
+  "7909b8cf69c66c4e": "Superwątek uśpiony",
+  "dfd991723ba9c130": "Superwątek odpięty",
+  "d37f0a047715718a": "Ukryj upstream",
+  "567b7b3faacf25e6": "Tylko upstream",
+  "ec1f615c2a8302a1": "Upstream",
+  "b204bdc3fd6cfece": "Dotknij, aby zarządzać punktem końcowym",
+  "4e776b6c3a9f60b9": "Punkt końcowy skonfigurowany",
+  "9f44e0ce0cd885bb": "Skonfiguruj punkt końcowy, aby używać tego dostawcy",
+  "7e13160df3640aad": "Poproś administratora środowiska o skonfigurowanie punktu końcowego",
+  "cc818b9c04ff70a3": "Panele",
+  "9aeb601a0c4445ad": "Pomiń czyszczenie",
+  "938f5efb7e51aab1": "Czyszczenie"
 }

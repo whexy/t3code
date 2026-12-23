@@ -2499,7 +2499,6 @@
   "cae675e4fe1f0bae": ["renova em ", ["duration"]],
   "57b9b005b24f55c5": "Texto simples",
   "d09775b3946ffc98": "Assembly",
-  "2e90146a23faa738": "Pergunte qualquer coisa. @ arquivos, $ skills, / comandos",
   "33d049d4935616a6": "Menu de contexto",
   "e692e031f82cd6d3": "Editor",
   "9cabf6351248fa9d": "Abrir no editor",
@@ -4397,7 +4396,6 @@
   "e2255e49d1938b75": "Este servidor não aceita anexos de arquivo.",
   "986d460ef539bde2": "Expandir o editor de mensagens",
   "8c0b1d41a7ce30df": "Ative um provedor nas Configurações",
-  "409d88c5c6a1eabc": "Pergunte qualquer coisa...",
   "5f51a8d065816bd0": "Procurando o pull request...",
   "c1f54d3646d691c0": "Pesquisando skills do workspace...",
   "162c2231ff3c1679": "Pesquisando arquivos do workspace...",
@@ -4408,7 +4406,6 @@
   "a3bbbf319e38df99": "Escolha uma opção acima",
   "f0974c4ebb196184": "Digite sua resposta",
   "5ab6871c01dee1db": "Digite sua própria resposta ou deixe em branco para usar a opção selecionada",
-  "dda50387fe076103": "Escolha um projeto acima para iniciar uma thread",
   "94722bcbd8fb621e": "Ative um provedor nas Configurações para enviar uma mensagem",
   "aa043d5d3cbc027c": "Usar prompt sugerido",
   "6f4555929091e289": "Proteger chave",
@@ -6670,7 +6667,6 @@
   "e97ae06dbdd1bb66": "Acesso",
   "11940688ec3a7047": "Conectar",
   "f5ccb1b5c018dcf4": "Conecte-se a um ambiente primeiro.",
-  "035b7343f23df8b2": "O T3 Connect não está disponível nesta versão.",
   "3086b6040d9dca6a": "O que o app pode fazer?",
   "b3ef59c48894e675": ["O que ", ["app"], " pode fazer?"],
   "d3be0244005cb3ff": "Executa comandos e edita arquivos sem perguntar",
@@ -11791,7 +11787,6 @@
   "5d79960ab601b701": "Escolher atalho",
   "2fbd421139ce3c29": "Voltar",
   "c4828c33d09ed09c": "Avançar",
-  "18600b36873c0a35": "Início do T3 Code",
   "5afc832c2b411877": "Wrapped 2026",
   "aba2fe3ecdb4e1ed": [["count", "plural", { "one": [["count"], " anexo"], "other": [["count"], " anexos"] }]],
   "edb38fdc9f7c97fa": "Rascunho não enviado",
@@ -13132,5 +13127,64 @@
   "a65290b28738cfdc": "Não foi possível atualizar o grupo",
   "8af262f52631ff59": "Nova superconversa",
   "2899227c7d66f9dd": "Usar projeto, modelo e permissões de",
-  "0725c43dc4bcae21": "Primeiro, vincule as outras máquinas do grupo à máquina da superconversa."
+  "0725c43dc4bcae21": "Primeiro, vincule as outras máquinas do grupo à máquina da superconversa.",
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Atualizou o mapa de tarefas ", ["count"], " vez"],
+        "other": ["Atualizou o mapa de tarefas ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou atualizar o mapa de tarefas ", ["count"], " vez"],
+        "other": ["Tentou atualizar o mapa de tarefas ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Leu o mapa de tarefas ", ["count"], " vez"],
+        "other": ["Leu o mapa de tarefas ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou ler o mapa de tarefas ", ["count"], " vez"],
+        "other": ["Tentou ler o mapa de tarefas ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " envia seu áudio e as dicas de vocabulário, incluindo nomes de projetos, para o endpoint compatível com Whisper configurado em ",
+    ["environment"],
+    ": enquanto você fala, se ele tiver uma URL de streaming; caso contrário, depois que você parar."
+  ],
+  "1136ac40b47b66ed": "Escolha um projeto abaixo para iniciar uma thread",
+  "ec1f615c2a8302a1": "Upstream",
+  "50c4f62343135ad0": [
+    ["environment"],
+    " não tem um endereço público. Inicie o servidor com um endereço público em T3CODE_PUBLIC_URL."
+  ],
+  "d37f0a047715718a": "Ocultar upstream",
+  "567b7b3faacf25e6": "Somente upstream",
+  "63c413a1d389645f": "A API da área de transferência não está disponível ao copiar o link de pareamento.",
+  "1aa131cb2d227297": "Falha ao copiar o link de pareamento para a área de transferência.",
+  "361b316b31b4a775": "Gerenciar endpoint",
+  "b8410fad137129cf": "O endpoint lida com o silêncio por conta própria.",
+  "01ec80685c3c94fa": "Início do W4 Code"
 }

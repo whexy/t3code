@@ -6822,7 +6822,6 @@
   "f174b5d3c91658f9": "Tråden flyttas med sin konversation och sin kod, inklusive commits som du inte har pushat och ändringar som inte är committade. Den här kopian blir skrivskyddad.",
   "a87c05459518cd4a": "Ett meddelande väntar fortfarande på att skickas från den här enheten. Skicka eller ta bort det först.",
   "7fa8a4d836b4d075": "Den här datorn har inga länkade datorer. Länka en i Inställningar på datorn eller webben.",
-  "195408eb265c7db4": "Stäng filer",
   "895fa5806e9d7771": ["Ljud · ", ["size"]],
   "b25c8e5689b78802": "Ljud",
   "86fd51626c947328": "Pausa ljudet",
@@ -8065,5 +8064,65 @@
   ],
   "6db1a671fe0d556c": "Datorbelastning",
   "5137e1a5b0b546eb": "Varningar om datorbelastning",
-  "bd99ddae719015ef": "Varna när en dator har ont om minne eller diskutrymme, eller är överbelastad."
+  "bd99ddae719015ef": "Varna när en dator har ont om minne eller diskutrymme, eller är överbelastad.",
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Uppdaterade uppgiftskartan ", ["count"], " gång"],
+        "other": ["Uppdaterade uppgiftskartan ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte uppdatera uppgiftskartan ", ["count"], " gång"],
+        "other": ["Försökte uppdatera uppgiftskartan ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Läste uppgiftskartan ", ["count"], " gång"],
+        "other": ["Läste uppgiftskartan ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte läsa uppgiftskartan ", ["count"], " gång"],
+        "other": ["Försökte läsa uppgiftskartan ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " skickar ditt ljud och dina ordförrådstips, inklusive projektnamn, till den Whisper-kompatibla slutpunkten som är konfigurerad på ",
+    ["environment"],
+    ": medan du talar om den har en strömnings-URL, annars när du har stoppat."
+  ],
+  "5ba182767f475b66": "Parkoppla en annan enhet",
+  "0397436821f30f0f": "Klar supertråd",
+  "7909b8cf69c66c4e": "Snoozad supertråd",
+  "dfd991723ba9c130": "Lossad supertråd",
+  "d37f0a047715718a": "Dölj upstream",
+  "567b7b3faacf25e6": "Endast upstream",
+  "ec1f615c2a8302a1": "Upstream",
+  "b204bdc3fd6cfece": "Tryck för att hantera slutpunkten",
+  "4e776b6c3a9f60b9": "Slutpunkten är konfigurerad",
+  "9f44e0ce0cd885bb": "Konfigurera en slutpunkt för att använda den här leverantören",
+  "7e13160df3640aad": "Be en miljöadministratör att konfigurera en slutpunkt",
+  "cc818b9c04ff70a3": "Paneler",
+  "9aeb601a0c4445ad": "Hoppa över städning",
+  "938f5efb7e51aab1": "Städar upp"
 }

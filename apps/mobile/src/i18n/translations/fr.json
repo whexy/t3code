@@ -7080,7 +7080,6 @@
   "f174b5d3c91658f9": "Le fil est déplacé avec sa conversation et son code, y compris les commits non poussés et les modifications non commitées. Cette copie passe en lecture seule.",
   "a87c05459518cd4a": "Un message attend encore d’être envoyé depuis cet appareil. Envoyez-le ou supprimez-le d’abord.",
   "7fa8a4d836b4d075": "Cette machine n’a aucune machine associée. Associez-en une dans les Paramètres de l’app de bureau ou du web.",
-  "195408eb265c7db4": "Fermer les fichiers",
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",
   "86fd51626c947328": "Mettre l’audio en pause",
@@ -8325,5 +8324,65 @@
   ],
   "6db1a671fe0d556c": "Charge de la machine",
   "5137e1a5b0b546eb": "Alertes de charge de la machine",
-  "bd99ddae719015ef": "Avertir lorsqu’une machine manque de mémoire ou d’espace disque, ou est surchargée."
+  "bd99ddae719015ef": "Avertir lorsqu’une machine manque de mémoire ou d’espace disque, ou est surchargée.",
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Carte des tâches mise à jour ", ["count"], " fois"],
+        "other": ["Carte des tâches mise à jour ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de mettre à jour la carte des tâches ", ["count"], " fois"],
+        "other": ["Tentative de mettre à jour la carte des tâches ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Carte des tâches lue ", ["count"], " fois"],
+        "other": ["Carte des tâches lue ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de lire la carte des tâches ", ["count"], " fois"],
+        "other": ["Tentative de lire la carte des tâches ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " envoie votre audio et des indications de vocabulaire, y compris les noms de projets, au point de terminaison compatible avec Whisper configuré sur ",
+    ["environment"],
+    " : pendant que vous parlez s’il a une URL de streaming, sinon une fois l’enregistrement arrêté."
+  ],
+  "5ba182767f475b66": "Appairer un autre appareil",
+  "0397436821f30f0f": "Super fil clos",
+  "7909b8cf69c66c4e": "Super fil reporté",
+  "dfd991723ba9c130": "Super fil désépinglé",
+  "d37f0a047715718a": "Masquer l’upstream",
+  "567b7b3faacf25e6": "Upstream uniquement",
+  "ec1f615c2a8302a1": "Upstream",
+  "b204bdc3fd6cfece": "Touchez pour gérer le point de terminaison",
+  "4e776b6c3a9f60b9": "Point de terminaison configuré",
+  "9f44e0ce0cd885bb": "Configurez un point de terminaison pour utiliser ce fournisseur",
+  "7e13160df3640aad": "Demandez à un administrateur de l’environnement de configurer un point de terminaison",
+  "cc818b9c04ff70a3": "Panneaux",
+  "9aeb601a0c4445ad": "Ignorer le nettoyage",
+  "938f5efb7e51aab1": "Nettoyage"
 }

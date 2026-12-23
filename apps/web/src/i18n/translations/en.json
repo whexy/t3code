@@ -2053,7 +2053,6 @@
   "cae675e4fe1f0bae": ["resets in ", ["duration"]],
   "57b9b005b24f55c5": "Plain text",
   "d09775b3946ffc98": "Assembly",
-  "2e90146a23faa738": "Ask anything. @ files, $ skills, / commands",
   "33d049d4935616a6": "Context menu",
   "e692e031f82cd6d3": "Editor",
   "9cabf6351248fa9d": "Open in editor",
@@ -3939,7 +3938,6 @@
   "e2255e49d1938b75": "This server does not support file attachments.",
   "986d460ef539bde2": "Expand composer",
   "8c0b1d41a7ce30df": "Enable a provider in Settings",
-  "409d88c5c6a1eabc": "Ask anything...",
   "5f51a8d065816bd0": "Finding pull request...",
   "c1f54d3646d691c0": "Searching workspace skills...",
   "162c2231ff3c1679": "Searching workspace files...",
@@ -3950,7 +3948,6 @@
   "a3bbbf319e38df99": "Choose an option above",
   "f0974c4ebb196184": "Type your answer",
   "5ab6871c01dee1db": "Type your own answer, or leave this blank to use the selected option",
-  "dda50387fe076103": "Choose a project above to start a thread",
   "94722bcbd8fb621e": "Enable a provider in Settings to send a message",
   "aa043d5d3cbc027c": "Use suggested prompt",
   "6f4555929091e289": "Secure key",
@@ -6202,7 +6199,6 @@
   "e97ae06dbdd1bb66": "Access",
   "11940688ec3a7047": "Connect",
   "f5ccb1b5c018dcf4": "Connect to an environment first.",
-  "035b7343f23df8b2": "T3 Connect is not available in this build.",
   "3086b6040d9dca6a": "What can the app do?",
   "b3ef59c48894e675": ["What can ", ["app"], " do?"],
   "d3be0244005cb3ff": "Runs commands and edits files without asking",
@@ -11299,7 +11295,6 @@
   "5d79960ab601b701": "Choose shortcut",
   "2fbd421139ce3c29": "Go back",
   "c4828c33d09ed09c": "Go forward",
-  "18600b36873c0a35": "T3 Code home",
   "5afc832c2b411877": "Wrapped 2026",
   "aba2fe3ecdb4e1ed": [["count", "plural", { "one": [["count"], " attachment"], "other": [["count"], " attachments"] }]],
   "edb38fdc9f7c97fa": "Unsent draft",
@@ -12638,5 +12633,64 @@
   "a65290b28738cfdc": "Could not update group",
   "8af262f52631ff59": "New super thread",
   "2899227c7d66f9dd": "Use project, model and permissions from",
-  "0725c43dc4bcae21": "Link the other machines in this group to the super thread’s machine first."
+  "0725c43dc4bcae21": "Link the other machines in this group to the super thread’s machine first.",
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Updated the task map ", ["count"], " time"],
+        "other": ["Updated the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to update the task map ", ["count"], " time"],
+        "other": ["Tried to update the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read the task map ", ["count"], " time"],
+        "other": ["Read the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read the task map ", ["count"], " time"],
+        "other": ["Tried to read the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " sends your audio and vocabulary hints, including project names, to the Whisper-compatible endpoint configured on ",
+    ["environment"],
+    ": while you speak when it has a streaming URL, otherwise after you stop."
+  ],
+  "1136ac40b47b66ed": "Choose a project below to start a thread",
+  "ec1f615c2a8302a1": "Upstream",
+  "50c4f62343135ad0": [
+    ["environment"],
+    " has no public address. Start its server with T3CODE_PUBLIC_URL set to one."
+  ],
+  "d37f0a047715718a": "Hide upstream",
+  "567b7b3faacf25e6": "Upstream only",
+  "63c413a1d389645f": "Clipboard API is unavailable while copying the pairing link.",
+  "1aa131cb2d227297": "Failed to copy the pairing link to the clipboard.",
+  "361b316b31b4a775": "Manage endpoint",
+  "b8410fad137129cf": "The endpoint handles silence itself.",
+  "01ec80685c3c94fa": "W4 Code home"
 }

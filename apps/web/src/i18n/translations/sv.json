@@ -2305,7 +2305,6 @@
   "cae675e4fe1f0bae": ["återställs om ", ["duration"]],
   "57b9b005b24f55c5": "Oformaterad text",
   "d09775b3946ffc98": "Assembly",
-  "2e90146a23faa738": "Fråga vad som helst. @ filer, $ färdigheter, / kommandon",
   "33d049d4935616a6": "Snabbmeny",
   "e692e031f82cd6d3": "Redigerare",
   "9cabf6351248fa9d": "Öppna i redigerare",
@@ -4191,7 +4190,6 @@
   "e2255e49d1938b75": "Den här servern stöder inte filbilagor.",
   "986d460ef539bde2": "Expandera inmatningsfältet",
   "8c0b1d41a7ce30df": "Aktivera en leverantör i Inställningar",
-  "409d88c5c6a1eabc": "Fråga vad som helst...",
   "5f51a8d065816bd0": "Hittar pull request...",
   "c1f54d3646d691c0": "Söker färdigheter i arbetsytan...",
   "162c2231ff3c1679": "Söker filer i arbetsytan...",
@@ -4202,7 +4200,6 @@
   "a3bbbf319e38df99": "Välj ett alternativ ovan",
   "f0974c4ebb196184": "Skriv ditt svar",
   "5ab6871c01dee1db": "Skriv ditt eget svar eller lämna tomt för att använda det valda alternativet",
-  "dda50387fe076103": "Välj ett projekt ovan för att starta en tråd",
   "94722bcbd8fb621e": "Aktivera en leverantör i Inställningar för att skicka ett meddelande",
   "aa043d5d3cbc027c": "Använd föreslagen prompt",
   "6f4555929091e289": "Skydda nyckel",
@@ -6465,7 +6462,6 @@
   "e97ae06dbdd1bb66": "Åtkomst",
   "11940688ec3a7047": "Anslut",
   "f5ccb1b5c018dcf4": "Anslut till en miljö först.",
-  "035b7343f23df8b2": "T3 Connect är inte tillgängligt i den här versionen.",
   "3086b6040d9dca6a": "Vad får appen göra?",
   "b3ef59c48894e675": ["Vad kan ", ["app"], " göra?"],
   "d3be0244005cb3ff": "Kör kommandon och redigerar filer utan att fråga",
@@ -11573,7 +11569,6 @@
   "5d79960ab601b701": "Välj kortkommando",
   "2fbd421139ce3c29": "Gå tillbaka",
   "c4828c33d09ed09c": "Gå framåt",
-  "18600b36873c0a35": "T3 Code start",
   "5afc832c2b411877": "Wrapped 2026",
   "aba2fe3ecdb4e1ed": [["count", "plural", { "one": [["count"], " bilaga"], "other": [["count"], " bilagor"] }]],
   "edb38fdc9f7c97fa": "Ej skickat utkast",
@@ -12912,5 +12907,64 @@
   "a65290b28738cfdc": "Det gick inte att uppdatera gruppen",
   "8af262f52631ff59": "Ny supertråd",
   "2899227c7d66f9dd": "Använd projekt, modell och behörigheter från",
-  "0725c43dc4bcae21": "Länka först de andra datorerna i gruppen till supertrådens dator."
+  "0725c43dc4bcae21": "Länka först de andra datorerna i gruppen till supertrådens dator.",
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Uppdaterade uppgiftskartan ", ["count"], " gång"],
+        "other": ["Uppdaterade uppgiftskartan ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte uppdatera uppgiftskartan ", ["count"], " gång"],
+        "other": ["Försökte uppdatera uppgiftskartan ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Läste uppgiftskartan ", ["count"], " gång"],
+        "other": ["Läste uppgiftskartan ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte läsa uppgiftskartan ", ["count"], " gång"],
+        "other": ["Försökte läsa uppgiftskartan ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " skickar ditt ljud och dina ordförrådstips, inklusive projektnamn, till den Whisper-kompatibla slutpunkten som är konfigurerad på ",
+    ["environment"],
+    ": medan du talar om den har en strömnings-URL, annars när du har stoppat."
+  ],
+  "1136ac40b47b66ed": "Välj ett projekt nedan för att starta en tråd",
+  "ec1f615c2a8302a1": "Upstream",
+  "50c4f62343135ad0": [
+    ["environment"],
+    " har ingen publik adress. Starta servern med en publik adress i T3CODE_PUBLIC_URL."
+  ],
+  "d37f0a047715718a": "Dölj upstream",
+  "567b7b3faacf25e6": "Endast upstream",
+  "63c413a1d389645f": "Urklipps-API:t är inte tillgängligt vid kopiering av parkopplingslänken.",
+  "1aa131cb2d227297": "Kunde inte kopiera parkopplingslänken till urklipp.",
+  "361b316b31b4a775": "Hantera slutpunkt",
+  "b8410fad137129cf": "Slutpunkten hanterar tystnad på egen hand.",
+  "01ec80685c3c94fa": "W4 Code start"
 }

@@ -7018,7 +7018,6 @@
   "f174b5d3c91658f9": "A thread é movida com a conversa e o código, incluindo commits que você não enviou e alterações não commitadas. Esta cópia passa a ser somente leitura.",
   "a87c05459518cd4a": "Ainda há uma mensagem aguardando envio neste dispositivo. Envie ou descarte-a primeiro.",
   "7fa8a4d836b4d075": "Esta máquina não tem máquinas vinculadas. Vincule uma em Configurações no desktop ou na web.",
-  "195408eb265c7db4": "Fechar arquivos",
   "895fa5806e9d7771": ["Áudio · ", ["size"]],
   "b25c8e5689b78802": "Áudio",
   "86fd51626c947328": "Pausar áudio",
@@ -8269,5 +8268,65 @@
   ],
   "6db1a671fe0d556c": "Carga da máquina",
   "5137e1a5b0b546eb": "Avisos de carga da máquina",
-  "bd99ddae719015ef": "Avisar quando uma máquina estiver com pouca memória ou pouco espaço em disco, ou sobrecarregada."
+  "bd99ddae719015ef": "Avisar quando uma máquina estiver com pouca memória ou pouco espaço em disco, ou sobrecarregada.",
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Atualizou o mapa de tarefas ", ["count"], " vez"],
+        "other": ["Atualizou o mapa de tarefas ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou atualizar o mapa de tarefas ", ["count"], " vez"],
+        "other": ["Tentou atualizar o mapa de tarefas ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Leu o mapa de tarefas ", ["count"], " vez"],
+        "other": ["Leu o mapa de tarefas ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou ler o mapa de tarefas ", ["count"], " vez"],
+        "other": ["Tentou ler o mapa de tarefas ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " envia seu áudio e as dicas de vocabulário, incluindo nomes de projetos, para o endpoint compatível com Whisper configurado em ",
+    ["environment"],
+    ": enquanto você fala, se ele tiver uma URL de streaming; caso contrário, depois que você parar."
+  ],
+  "5ba182767f475b66": "Parear outro dispositivo",
+  "0397436821f30f0f": "Superconversa concluída",
+  "7909b8cf69c66c4e": "Superconversa adiada",
+  "dfd991723ba9c130": "Superconversa desafixada",
+  "d37f0a047715718a": "Ocultar upstream",
+  "567b7b3faacf25e6": "Somente upstream",
+  "ec1f615c2a8302a1": "Upstream",
+  "b204bdc3fd6cfece": "Toque para gerenciar o endpoint",
+  "4e776b6c3a9f60b9": "Endpoint configurado",
+  "9f44e0ce0cd885bb": "Configure um endpoint para usar este provedor",
+  "7e13160df3640aad": "Peça a um administrador do ambiente para configurar um endpoint",
+  "cc818b9c04ff70a3": "Painéis",
+  "9aeb601a0c4445ad": "Pular limpeza",
+  "938f5efb7e51aab1": "Limpando"
 }

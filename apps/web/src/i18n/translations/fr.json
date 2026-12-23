@@ -2561,7 +2561,6 @@
   "cae675e4fe1f0bae": ["réinitialisation dans ", ["duration"]],
   "57b9b005b24f55c5": "Texte brut",
   "d09775b3946ffc98": "Assembleur",
-  "2e90146a23faa738": "Demandez ce que vous voulez. @ fichiers, $ skills, / commandes",
   "33d049d4935616a6": "Menu contextuel",
   "e692e031f82cd6d3": "Éditeur",
   "9cabf6351248fa9d": "Ouvrir dans l’éditeur",
@@ -4464,7 +4463,6 @@
   "e2255e49d1938b75": "Ce serveur ne prend pas en charge les pièces jointes.",
   "986d460ef539bde2": "Agrandir la zone de saisie",
   "8c0b1d41a7ce30df": "Activez un fournisseur dans les Paramètres",
-  "409d88c5c6a1eabc": "Demandez ce que vous voulez...",
   "5f51a8d065816bd0": "Recherche de la pull request...",
   "c1f54d3646d691c0": "Recherche des skills de l’espace de travail...",
   "162c2231ff3c1679": "Recherche des fichiers de l’espace de travail...",
@@ -4475,7 +4473,6 @@
   "a3bbbf319e38df99": "Choisissez une option ci-dessus",
   "f0974c4ebb196184": "Saisissez votre réponse",
   "5ab6871c01dee1db": "Saisissez votre propre réponse, ou laissez vide pour utiliser l’option sélectionnée",
-  "dda50387fe076103": "Choisissez un projet ci-dessus pour démarrer un fil",
   "94722bcbd8fb621e": "Activez un fournisseur dans les Paramètres pour envoyer un message",
   "aa043d5d3cbc027c": "Utiliser le prompt suggéré",
   "6f4555929091e289": "Protéger la clé",
@@ -6751,7 +6748,6 @@
   "e97ae06dbdd1bb66": "Accès",
   "11940688ec3a7047": "Connexion",
   "f5ccb1b5c018dcf4": "Connectez-vous d’abord à un environnement.",
-  "035b7343f23df8b2": "T3 Connect n’est pas disponible dans cette version.",
   "3086b6040d9dca6a": "Que peut faire l’app ?",
   "b3ef59c48894e675": ["Que peut faire ", ["app"], " ?"],
   "d3be0244005cb3ff": "Exécute des commandes et modifie des fichiers sans demander",
@@ -11892,7 +11888,6 @@
   "5d79960ab601b701": "Choisir un raccourci",
   "2fbd421139ce3c29": "Revenir en arrière",
   "c4828c33d09ed09c": "Avancer",
-  "18600b36873c0a35": "Accueil T3 Code",
   "5afc832c2b411877": "Wrapped 2026",
   "aba2fe3ecdb4e1ed": [["count", "plural", { "one": [["count"], " pièce jointe"], "other": [["count"], " pièces jointes"] }]],
   "edb38fdc9f7c97fa": "Brouillon non envoyé",
@@ -13231,5 +13226,64 @@
   "a65290b28738cfdc": "Impossible de mettre à jour le groupe",
   "8af262f52631ff59": "Nouveau super fil",
   "2899227c7d66f9dd": "Utiliser le projet, le modèle et les autorisations de",
-  "0725c43dc4bcae21": "Associez d’abord les autres machines du groupe à celle du super fil."
+  "0725c43dc4bcae21": "Associez d’abord les autres machines du groupe à celle du super fil.",
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Carte des tâches mise à jour ", ["count"], " fois"],
+        "other": ["Carte des tâches mise à jour ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de mettre à jour la carte des tâches ", ["count"], " fois"],
+        "other": ["Tentative de mettre à jour la carte des tâches ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Carte des tâches lue ", ["count"], " fois"],
+        "other": ["Carte des tâches lue ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de lire la carte des tâches ", ["count"], " fois"],
+        "other": ["Tentative de lire la carte des tâches ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " envoie votre audio et des indications de vocabulaire, y compris les noms de projets, au point de terminaison compatible avec Whisper configuré sur ",
+    ["environment"],
+    " : pendant que vous parlez s’il a une URL de streaming, sinon une fois l’enregistrement arrêté."
+  ],
+  "1136ac40b47b66ed": "Choisissez un projet ci-dessous pour démarrer un fil",
+  "ec1f615c2a8302a1": "Upstream",
+  "50c4f62343135ad0": [
+    ["environment"],
+    " n’a pas d’adresse publique. Démarrez son serveur avec une adresse publique dans T3CODE_PUBLIC_URL."
+  ],
+  "d37f0a047715718a": "Masquer l’upstream",
+  "567b7b3faacf25e6": "Upstream uniquement",
+  "63c413a1d389645f": "L’API Presse-papiers n’est pas disponible pour copier le lien d’appairage.",
+  "1aa131cb2d227297": "Impossible de copier le lien d’appairage dans le presse-papiers.",
+  "361b316b31b4a775": "Gérer le point de terminaison",
+  "b8410fad137129cf": "Le point de terminaison gère lui-même les silences.",
+  "01ec80685c3c94fa": "Accueil W4 Code"
 }

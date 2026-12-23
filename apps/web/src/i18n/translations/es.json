@@ -2535,7 +2535,6 @@
   "cae675e4fe1f0bae": ["se restablece en ", ["duration"]],
   "57b9b005b24f55c5": "Texto sin formato",
   "d09775b3946ffc98": "Assembly",
-  "2e90146a23faa738": "Pregunta lo que quieras. @ archivos, $ skills, / comandos",
   "33d049d4935616a6": "Menú contextual",
   "e692e031f82cd6d3": "Editor",
   "9cabf6351248fa9d": "Abrir en el editor",
@@ -4433,7 +4432,6 @@
   "e2255e49d1938b75": "Este servidor no admite archivos adjuntos.",
   "986d460ef539bde2": "Expandir el cuadro de mensaje",
   "8c0b1d41a7ce30df": "Activa un proveedor en Ajustes",
-  "409d88c5c6a1eabc": "Pregunta lo que quieras...",
   "5f51a8d065816bd0": "Buscando la pull request...",
   "c1f54d3646d691c0": "Buscando skills del espacio de trabajo...",
   "162c2231ff3c1679": "Buscando archivos del espacio de trabajo...",
@@ -4444,7 +4442,6 @@
   "a3bbbf319e38df99": "Elige una opción de arriba",
   "f0974c4ebb196184": "Escribe tu respuesta",
   "5ab6871c01dee1db": "Escribe tu propia respuesta o déjalo en blanco para usar la opción seleccionada",
-  "dda50387fe076103": "Elige un proyecto arriba para iniciar un hilo",
   "94722bcbd8fb621e": "Activa un proveedor en Ajustes para enviar un mensaje",
   "aa043d5d3cbc027c": "Usar el prompt sugerido",
   "6f4555929091e289": "Proteger clave",
@@ -6710,7 +6707,6 @@
   "e97ae06dbdd1bb66": "Acceso",
   "11940688ec3a7047": "Conectar",
   "f5ccb1b5c018dcf4": "Conéctate primero a un entorno.",
-  "035b7343f23df8b2": "T3 Connect no está disponible en esta compilación.",
   "3086b6040d9dca6a": "¿Qué puede hacer la app?",
   "b3ef59c48894e675": ["¿Qué puede hacer ", ["app"], "?"],
   "d3be0244005cb3ff": "Ejecuta comandos y edita archivos sin preguntar",
@@ -11829,7 +11825,6 @@
   "5d79960ab601b701": "Elegir atajo",
   "2fbd421139ce3c29": "Atrás",
   "c4828c33d09ed09c": "Adelante",
-  "18600b36873c0a35": "Inicio de T3 Code",
   "5afc832c2b411877": "Wrapped 2026",
   "aba2fe3ecdb4e1ed": [["count", "plural", { "one": [["count"], " adjunto"], "other": [["count"], " adjuntos"] }]],
   "edb38fdc9f7c97fa": "Borrador sin enviar",
@@ -13172,5 +13167,64 @@
   "a65290b28738cfdc": "No se pudo actualizar el grupo",
   "8af262f52631ff59": "Nuevo superhilo",
   "2899227c7d66f9dd": "Usar el proyecto, el modelo y los permisos de",
-  "0725c43dc4bcae21": "Primero vincula los demás equipos del grupo al equipo del superhilo."
+  "0725c43dc4bcae21": "Primero vincula los demás equipos del grupo al equipo del superhilo.",
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Actualizó el mapa de tareas ", ["count"], " vez"],
+        "other": ["Actualizó el mapa de tareas ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó actualizar el mapa de tareas ", ["count"], " vez"],
+        "other": ["Intentó actualizar el mapa de tareas ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Leyó el mapa de tareas ", ["count"], " vez"],
+        "other": ["Leyó el mapa de tareas ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó leer el mapa de tareas ", ["count"], " vez"],
+        "other": ["Intentó leer el mapa de tareas ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " envía tu audio y las pistas de vocabulario, incluidos los nombres de proyecto, al endpoint compatible con Whisper configurado en ",
+    ["environment"],
+    ": mientras hablas si tiene una URL de streaming; si no, cuando te detengas."
+  ],
+  "1136ac40b47b66ed": "Elige un proyecto abajo para iniciar un hilo",
+  "ec1f615c2a8302a1": "Upstream",
+  "50c4f62343135ad0": [
+    ["environment"],
+    " no tiene una dirección pública. Inicia su servidor con una dirección pública en T3CODE_PUBLIC_URL."
+  ],
+  "d37f0a047715718a": "Ocultar upstream",
+  "567b7b3faacf25e6": "Solo upstream",
+  "63c413a1d389645f": "La API del portapapeles no está disponible al copiar el enlace de emparejamiento.",
+  "1aa131cb2d227297": "No se pudo copiar el enlace de emparejamiento al portapapeles.",
+  "361b316b31b4a775": "Gestionar endpoint",
+  "b8410fad137129cf": "El endpoint gestiona el silencio por sí mismo.",
+  "01ec80685c3c94fa": "Inicio de W4 Code"
 }

@@ -6570,7 +6570,6 @@
   "f174b5d3c91658f9": "The thread moves with its conversation and its code, including commits you have not pushed and uncommitted changes. This copy becomes read-only.",
   "a87c05459518cd4a": "A message is still waiting to send from this device. Send or discard it first.",
   "7fa8a4d836b4d075": "This machine has no linked machines. Link one in Settings on desktop or web.",
-  "195408eb265c7db4": "Close files",
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",
   "86fd51626c947328": "Pause audio",
@@ -7813,5 +7812,65 @@
   ],
   "6db1a671fe0d556c": "Machine load",
   "5137e1a5b0b546eb": "Machine load warnings",
-  "bd99ddae719015ef": "Warn when a machine is low on memory or disk space, or overloaded."
+  "bd99ddae719015ef": "Warn when a machine is low on memory or disk space, or overloaded.",
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Updated the task map ", ["count"], " time"],
+        "other": ["Updated the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to update the task map ", ["count"], " time"],
+        "other": ["Tried to update the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read the task map ", ["count"], " time"],
+        "other": ["Read the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read the task map ", ["count"], " time"],
+        "other": ["Tried to read the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " sends your audio and vocabulary hints, including project names, to the Whisper-compatible endpoint configured on ",
+    ["environment"],
+    ": while you speak when it has a streaming URL, otherwise after you stop."
+  ],
+  "5ba182767f475b66": "Pair another device",
+  "0397436821f30f0f": "Settled super thread",
+  "7909b8cf69c66c4e": "Snoozed super thread",
+  "dfd991723ba9c130": "Unpinned super thread",
+  "d37f0a047715718a": "Hide upstream",
+  "567b7b3faacf25e6": "Upstream only",
+  "ec1f615c2a8302a1": "Upstream",
+  "b204bdc3fd6cfece": "Tap to manage endpoint",
+  "4e776b6c3a9f60b9": "Endpoint set up",
+  "9f44e0ce0cd885bb": "Set up an endpoint to use this provider",
+  "7e13160df3640aad": "Ask an environment administrator to set up an endpoint",
+  "cc818b9c04ff70a3": "Panels",
+  "9aeb601a0c4445ad": "Skip cleanup",
+  "938f5efb7e51aab1": "Cleaning up"
 }

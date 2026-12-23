@@ -7052,7 +7052,6 @@
   "f174b5d3c91658f9": "El hilo se mueve con su conversación y su código, incluidos los commits que no has enviado y los cambios sin confirmar. Esta copia pasa a ser de solo lectura.",
   "a87c05459518cd4a": "Aún hay un mensaje pendiente de envío en este dispositivo. Envíalo o descártalo primero.",
   "7fa8a4d836b4d075": "Esta máquina no tiene máquinas vinculadas. Vincula una en Ajustes desde la app de escritorio o la web.",
-  "195408eb265c7db4": "Cerrar archivos",
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",
   "86fd51626c947328": "Pausar audio",
@@ -8305,5 +8304,65 @@
   ],
   "6db1a671fe0d556c": "Carga del equipo",
   "5137e1a5b0b546eb": "Avisos de carga del equipo",
-  "bd99ddae719015ef": "Avisar cuando un equipo tenga poca memoria o poco espacio en disco, o esté sobrecargado."
+  "bd99ddae719015ef": "Avisar cuando un equipo tenga poca memoria o poco espacio en disco, o esté sobrecargado.",
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Actualizó el mapa de tareas ", ["count"], " vez"],
+        "other": ["Actualizó el mapa de tareas ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó actualizar el mapa de tareas ", ["count"], " vez"],
+        "other": ["Intentó actualizar el mapa de tareas ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Leyó el mapa de tareas ", ["count"], " vez"],
+        "other": ["Leyó el mapa de tareas ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó leer el mapa de tareas ", ["count"], " vez"],
+        "other": ["Intentó leer el mapa de tareas ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " envía tu audio y las pistas de vocabulario, incluidos los nombres de proyecto, al endpoint compatible con Whisper configurado en ",
+    ["environment"],
+    ": mientras hablas si tiene una URL de streaming; si no, cuando te detengas."
+  ],
+  "5ba182767f475b66": "Emparejar otro dispositivo",
+  "0397436821f30f0f": "Superhilo resuelto",
+  "7909b8cf69c66c4e": "Superhilo pospuesto",
+  "dfd991723ba9c130": "Superhilo desfijado",
+  "d37f0a047715718a": "Ocultar upstream",
+  "567b7b3faacf25e6": "Solo upstream",
+  "ec1f615c2a8302a1": "Upstream",
+  "b204bdc3fd6cfece": "Toca para gestionar el endpoint",
+  "4e776b6c3a9f60b9": "Endpoint configurado",
+  "9f44e0ce0cd885bb": "Configura un endpoint para usar este proveedor",
+  "7e13160df3640aad": "Pide a un administrador del entorno que configure un endpoint",
+  "cc818b9c04ff70a3": "Paneles",
+  "9aeb601a0c4445ad": "Omitir limpieza",
+  "938f5efb7e51aab1": "Limpiando"
 }

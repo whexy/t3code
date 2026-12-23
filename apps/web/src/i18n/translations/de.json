@@ -2649,7 +2649,6 @@
   "cae675e4fe1f0bae": ["wird in ", ["duration"], " zurückgesetzt"],
   "57b9b005b24f55c5": "Nur Text",
   "d09775b3946ffc98": "Assembly",
-  "2e90146a23faa738": "Frag einfach. @ Dateien, $ Skills, / Befehle",
   "33d049d4935616a6": "Kontextmenü",
   "e692e031f82cd6d3": "Editor",
   "9cabf6351248fa9d": "Im Editor öffnen",
@@ -4603,7 +4602,6 @@
   "e2255e49d1938b75": "Dieser Server unterstützt keine Dateianhänge.",
   "986d460ef539bde2": "Eingabefeld vergrößern",
   "8c0b1d41a7ce30df": "Aktiviere einen Anbieter in den Einstellungen",
-  "409d88c5c6a1eabc": "Frag einfach...",
   "5f51a8d065816bd0": "Pull Request wird gesucht...",
   "c1f54d3646d691c0": "Skills im Arbeitsbereich werden durchsucht...",
   "162c2231ff3c1679": "Dateien im Arbeitsbereich werden durchsucht...",
@@ -4614,7 +4612,6 @@
   "a3bbbf319e38df99": "Wähle oben eine Option",
   "f0974c4ebb196184": "Gib deine Antwort ein",
   "5ab6871c01dee1db": "Gib deine eigene Antwort ein oder lass das Feld leer, um die ausgewählte Option zu verwenden",
-  "dda50387fe076103": "Wähle oben ein Projekt, um einen Thread zu starten",
   "94722bcbd8fb621e": "Aktiviere einen Anbieter in den Einstellungen, um eine Nachricht zu senden",
   "aa043d5d3cbc027c": "Vorgeschlagenen Prompt verwenden",
   "6f4555929091e289": "Schlüssel schützen",
@@ -6902,7 +6899,6 @@
   "e97ae06dbdd1bb66": "Zugriff",
   "11940688ec3a7047": "Verbinden",
   "f5ccb1b5c018dcf4": "Verbinde dich zuerst mit einer Umgebung.",
-  "035b7343f23df8b2": "T3 Connect ist in diesem Build nicht verfügbar.",
   "3086b6040d9dca6a": "Was kann die App?",
   "b3ef59c48894e675": ["Was darf ", ["app"], " tun?"],
   "d3be0244005cb3ff": "Führt Befehle aus und bearbeitet Dateien, ohne zu fragen",
@@ -12083,7 +12079,6 @@
   "5d79960ab601b701": "Tastenkürzel wählen",
   "2fbd421139ce3c29": "Zurück",
   "c4828c33d09ed09c": "Vorwärts",
-  "18600b36873c0a35": "T3-Code-Startseite",
   "5afc832c2b411877": "Wrapped 2026",
   "aba2fe3ecdb4e1ed": [["count", "plural", { "one": [["count"], " Anhang"], "other": [["count"], " Anhänge"] }]],
   "edb38fdc9f7c97fa": "Nicht gesendeter Entwurf",
@@ -13426,5 +13421,64 @@
   "a65290b28738cfdc": "Gruppe konnte nicht aktualisiert werden",
   "8af262f52631ff59": "Neuer Super-Thread",
   "2899227c7d66f9dd": "Projekt, Modell und Berechtigungen übernehmen von",
-  "0725c43dc4bcae21": "Verknüpfe zuerst die anderen Rechner dieser Gruppe mit dem Rechner des Super-Threads."
+  "0725c43dc4bcae21": "Verknüpfe zuerst die anderen Rechner dieser Gruppe mit dem Rechner des Super-Threads.",
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Aufgabenübersicht ", ["count"], "-mal aktualisiert"],
+        "other": ["Aufgabenübersicht ", ["count"], "-mal aktualisiert"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, die Aufgabenübersicht ", ["count"], "-mal zu aktualisieren"],
+        "other": ["Versucht, die Aufgabenübersicht ", ["count"], "-mal zu aktualisieren"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Aufgabenübersicht ", ["count"], "-mal gelesen"],
+        "other": ["Aufgabenübersicht ", ["count"], "-mal gelesen"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, die Aufgabenübersicht ", ["count"], "-mal zu lesen"],
+        "other": ["Versucht, die Aufgabenübersicht ", ["count"], "-mal zu lesen"]
+      }
+    ]
+  ],
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " sendet deine Audioaufnahme und Vokabelhinweise, einschließlich Projektnamen, an den Whisper-kompatiblen Endpunkt, der auf ",
+    ["environment"],
+    " konfiguriert ist: während du sprichst, wenn er eine Streaming-URL hat, sonst nachdem du gestoppt hast."
+  ],
+  "1136ac40b47b66ed": "Wähle unten ein Projekt, um einen Thread zu starten",
+  "ec1f615c2a8302a1": "Upstream",
+  "50c4f62343135ad0": [
+    ["environment"],
+    " hat keine öffentliche Adresse. Starte den Server mit einer öffentlichen Adresse in T3CODE_PUBLIC_URL."
+  ],
+  "d37f0a047715718a": "Upstream ausblenden",
+  "567b7b3faacf25e6": "Nur Upstream",
+  "63c413a1d389645f": "Die Zwischenablage-API ist beim Kopieren des Kopplungslinks nicht verfügbar.",
+  "1aa131cb2d227297": "Der Kopplungslink konnte nicht in die Zwischenablage kopiert werden.",
+  "361b316b31b4a775": "Endpunkt verwalten",
+  "b8410fad137129cf": "Der Endpunkt verarbeitet Stille selbst.",
+  "01ec80685c3c94fa": "W4-Code-Startseite"
 }
