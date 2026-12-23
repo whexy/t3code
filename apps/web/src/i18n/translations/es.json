@@ -3601,6 +3601,25 @@
       }
     ]
   ],
+  "8e00706c54db167f": "Te necesita",
+  "e74b79e5aacbcf63": "Falló",
+  "424bdfd9228304c4": "Descartado",
+  "cfc1b9bbb3705d4c": "En curso",
+  "5688edfd37cf53fe": "Bloqueado",
+  "7df199da73218550": "Terminado",
+  "6297256aa23e6fc6": "Activo",
+  "7ddb943026850fb4": "Planificado",
+  "8072ecc27c10f2a8": [["count"], " te necesitan"],
+  "7f8197d64f1c635a": [["count"], " con error"],
+  "56cf6361b22d48c5": [["count"], " descartados"],
+  "0196c4440e8c7380": [["count"], " en curso"],
+  "1ff3e65591af2ee8": [["count"], " bloqueados"],
+  "0ee01105e9dd390a": [["count"], " terminados"],
+  "7293ee8fb3ac982a": [["count"], " activos"],
+  "9e85da1551fc0bc0": [["count"], " planificados"],
+  "3020b53b06a5cc76": [["minutes"], " min"],
+  "c22558627b440595": [["hours"], " h"],
+  "9dde4fb8575e231b": [["hours"], " h ", ["minutes"], " min"],
   "f5655e9e3559a718": "Trabajando",
   "8f87dd57633cf866": "Necesita aprobación",
   "775c4a4f12684201": "Necesita tu respuesta",
@@ -3943,6 +3962,53 @@
     ]
   ],
   "db330a304b3c7a17": "Sin conexión",
+  "2b2a670d42a82cb0": "Desactivado",
+  "130aaa8b4d3e57fa": [["label"], ": ", ["reason"]],
+  "093378f74a6c3b35": [["label"], ": ", ["reason"], "."],
+  "714e9c166d9547fe": ["Ya emparejados: ", ["environments"], "."],
+  "ee0d9b6cfc3e87ae": [["environment"], " emparejado"],
+  "1a2300b4b33302fa": ["Ya está emparejado con ", ["environment"]],
+  "6947b92915a76e0b": ["No se pudo emparejar ", ["environment"]],
+  "b7e9789b3e82d134": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["No se pudo emparejar ", ["count"], " entorno"],
+        "other": ["No se pudieron emparejar ", ["count"], " entornos"]
+      }
+    ]
+  ],
+  "e598ad466d4ac807": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["paired"], " de ", ["count"], " entorno emparejado"],
+        "other": [["paired"], " de ", ["count"], " entornos emparejados"]
+      }
+    ]
+  ],
+  "8f1646e377e72360": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ya está emparejado con ", ["count"], " entorno"],
+        "other": ["Ya está emparejado con los ", ["count"], " entornos"]
+      }
+    ]
+  ],
+  "ab175f4aae371674": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " entorno emparejado"], "other": [["count"], " entornos emparejados"] }
+    ]
+  ],
+  "b0680bebd1272442": "No es un enlace de emparejamiento",
+  "e3adf1c688ee28f6": "No se pudo acceder a este entorno",
+  "9a514fe6cb81f5ba": "Este enlace de emparejamiento ya se usó o ha caducado",
   "5bd53cc3c8ecec50": "Cargando entornos",
   "06a6837ef2355d03": "Comprobando los entornos guardados en este dispositivo.",
   "476fd625ccf17b09": "No hay entornos conectados",
@@ -8945,6 +9011,20 @@
     " Aparecerá en la barra lateral cuando este cliente se ponga al día."
   ],
   "d2c9a067a5175e4c": "T3 Code no pudo añadir el proyecto.",
+  "6500258dbe8b0a01": "No se pudieron añadir los entornos",
+  "fd6eabcb3815f0f7": "Error al emparejar.",
+  "ce80edb6b918a5ab": "Este enlace empareja varios entornos. Para añadir una ruta, usa el enlace de emparejamiento propio de un entorno.",
+  "b77e2de0823e91ec": [["outcome"], "."],
+  "9a8a6132eeddde9e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["¿Añadir ", ["count"], " entorno?"],
+        "other": ["¿Añadir ", ["count"], " entornos?"]
+      }
+    ]
+  ],
   "fb68ae7ea4686b5e": "Conecta el entorno seleccionado y vuelve a intentarlo.",
   "12c17fc60b42a941": ["Conecta ", ["environment"], " y vuelve a intentarlo."],
   "03a98c96b3759e56": [["title"], " en el entorno actual"],
@@ -9166,6 +9246,12 @@
   "3c508acf751e65ff": "Contenido registrado después",
   "d3d4906c67de01ee": "Explorador de archivos",
   "3a046338454e5d36": "Archivos",
+  "68781fb20c69e5b5": ["Rex: ", ["reason"]],
+  "f6304058816ed362": "Abre desde la app de escritorio de T3",
+  "541277974d1466ff": "No se pudo abrir en Rex",
+  "5c1d8118eb5424c0": "Rex no encontró la sesión a tiempo. Puede que aún se abra allí.",
+  "0ce3946ab85200e0": "Activa Remote Control en los ajustes de Rex, en General.",
+  "0cab81444647f2e4": "Esta conexión no puede abrir Rex aquí",
   "76711c22a3f59fcb": "La API del portapapeles no está disponible al copiar el informe de error.",
   "7a679c7892b828b7": "No se pudo copiar el informe de error al portapapeles.",
   "207c38a9d85f6d9a": "Se produjo un error inesperado en el enrutador.",
@@ -9259,6 +9345,7 @@
   ],
   "8911e168161fd65e": "El estado de WSL del escritorio no está disponible.",
   "540fd44cfe628730": "No se pudo cargar el estado de WSL.",
+  "eb8b54f1dc89b231": "Este servidor no tiene actualizaciones dev.",
   "857a246a038cdef7": "El proyecto no apareció en la app de escritorio.",
   "408c27891222a45e": [["organization"], " desactivó los datos de uso del producto."],
   "004b2b37fbbf025e": ["Gestionado por ", ["organization"], "."],
@@ -9891,6 +9978,7 @@
   "99c183d2407cd36d": "Añade un proyecto para empezar",
   "90f531e74be9f1ea": ["¿Qué construimos en ", ["project"], "?"],
   "e89f7d6b263386e0": "¿Qué construimos?",
+  "1be7ec199d635d16": "Superhilo",
   "2c283e575bd29741": "Multimedia",
   "b03fcaabf3fbb5a4": "Mostrar captura de pantalla",
   "f25f86888fdd2484": "Mostrar JSON de accesibilidad",
@@ -16783,6 +16871,9 @@
     " min. Los agentes en ejecución se detienen al reiniciarse."
   ],
   "c56b618d212bf018": "Reiniciar y recuperar",
+  "6c79c9dfe766943e": "No se pudieron cambiar las actualizaciones dev",
+  "b734cf364e905a5b": "Actualizaciones dev",
+  "f8d224986f791235": "No se pudo recargar",
   "2f712bd044f73b7d": "Comprobando entornos…",
   "3da1c6c4ef6f1238": [["failed"], " de ", ["total"], " fallaron"],
   "9687446be04c134d": "Comprobaciones de conexión superadas",
@@ -17960,6 +18051,24 @@
   "a6f0345697704afa": "Cargando avisos de código abierto…",
   "63c413a1d389645f": "La API del portapapeles no está disponible al copiar el enlace de emparejamiento.",
   "1aa131cb2d227297": "No se pudo copiar el enlace de emparejamiento al portapapeles.",
+  "27d42ac90bfc2feb": "No se pudo copiar el enlace de emparejamiento",
+  "62bb0f7abc28bead": "No se pudieron crear los enlaces de emparejamiento.",
+  "25b93acb997e0268": "Emparejar un dispositivo",
+  "4de4220a384d0aa0": "Escanea este código con la app T3 Code en el iPhone o iPad, o pega el enlace en Añadir entorno en otro ordenador.",
+  "a7fa46c1b642b9e2": "Creando enlaces de emparejamiento…",
+  "66853eaf81faef10": "Este código ha caducado. Crea uno nuevo.",
+  "37250c55ccf37ede": "Escanea los códigos uno tras otro para añadir todos los entornos.",
+  "91d14d72475c13db": "Código anterior",
+  "bf1c2e857c86eafa": ["Código de emparejamiento ", ["number"], " de ", ["total"]],
+  "d9d0971027092e54": "Código de emparejamiento para todos los entornos de la lista",
+  "f63576632439aa2a": "Código siguiente",
+  "c924fb68635ba767": ["Código ", ["number"], " de ", ["total"]],
+  "8be864434e6ab443": ["Un solo uso. Caduca a las ", ["time"], "."],
+  "166418f2e99ea329": "Cualquiera que lo tenga puede usar todos los entornos de la lista.",
+  "54087d3fd4baad4e": "Ningún entorno pudo crear un enlace de emparejamiento.",
+  "d3187ae126cdfa1e": ["Incluidos (", ["count"], ")"],
+  "b84f01af6c846daa": ["Omitidos (", ["count"], ")"],
+  "716914810e1620b8": "Nuevo enlace",
   "b52370a0dcac31a2": "Repetir la vista previa de la animación del panel",
   "1ecf552066a9867c": ["Enviar ", ["signal"]],
   "7048eb1a797cac72": [
@@ -19129,6 +19238,7 @@
   "52057c74d550af7f": "Licencias de código abierto",
   "473ea76fac6331f3": "Ruta de navegación de ajustes",
   "57943d12141efe5b": "Vista previa de la fuente del prompt",
+  "2e90146a23faa738": "Pregunta lo que quieras. @ archivos, $ skills, / comandos",
   "854fe94fefc3a156": "Vista previa de la fuente de la terminal",
   "be28117a8a56a863": "Fuente de la interfaz",
   "75824e151ce4baeb": "Fuente del prompt",
@@ -21105,6 +21215,54 @@
   ],
   "625f25278bc683ba": "Entorno elegido (no disponible)",
   "e69e34d4f44d4136": "Integrado",
+  "75815a45e1ec17a5": "¿Eliminar el endpoint compatible con Whisper?",
+  "8a33d5dee0618e42": "¿Eliminar la clave de API del endpoint de Whisper?",
+  "532025cf28c2d98f": "Gestionar el endpoint compatible con Whisper",
+  "fb1d7af7e209da5a": "¿Usar un endpoint compatible con Whisper para el dictado?",
+  "21d95436be799385": [
+    "Todos los que lo usan para dictar en ",
+    ["environment"],
+    " perderán el acceso."
+  ],
+  "ef20a3bc31d4636a": ["El dictado en ", ["environment"], " accederá al endpoint sin clave."],
+  "4cdd96830536db7c": ["Conéctate a ", ["environment"], " con acceso al dictado para continuar."],
+  "b0117f0a0834286c": "Reintentar la carga del endpoint",
+  "f9973ee0d0126560": "Comprobando el endpoint…",
+  "0a30c7d5e40f33e0": [
+    "Actualiza ",
+    ["environment"],
+    " para usar un endpoint compatible con Whisper."
+  ],
+  "f5b1b8a844c0bd76": "URL del endpoint",
+  "1e15b6eeec0bbc55": "Introduce una URL http(s) completa sin credenciales.",
+  "59de15638c7bf5ac": "Las grabaciones se envían a esta URL exacta.",
+  "28bc9f82aec92d9b": "URL de streaming (opcional)",
+  "23b2abbe4608a29c": "Introduce una URL wss:// completa sin credenciales.",
+  "c233f0a91ba13cf3": "Si se define, el audio se transmite mientras hablas y el texto está listo poco después de detenerte.",
+  "5b0a41a3a0a0caba": "Reemplazar la clave de API",
+  "c7ec163ddf52506e": "Clave de API del endpoint de Whisper",
+  "8adcc8493475dda0": "Déjalo en blanco para conservar la clave guardada. Se envía como token de portador.",
+  "d410ba6ddb428c8c": [
+    "Solo para un endpoint que la pida. Se envía como token de portador y cualquiera con acceso al dictado en ",
+    ["environment"],
+    " puede usarla."
+  ],
+  "c4c64bfb74fc3ff4": [
+    "Envía las grabaciones a ",
+    ["url"],
+    ". Esta elección solo se aplica a este dispositivo. Elige Desactivado para dejar de compartir."
+  ],
+  "3407c0dbf86fd43b": "Envía las grabaciones al endpoint configurado. Esta elección solo se aplica a este dispositivo. Elige Desactivado para dejar de compartir.",
+  "25675b394847d018": [
+    "Pide a un administrador de ",
+    ["environment"],
+    " que configure el endpoint."
+  ],
+  "4ada80ec93a7f516": "Eliminar endpoint…",
+  "53f68440a02aa3ed": "Eliminar clave de API…",
+  "6c7c9c53aa995d17": "Eliminar endpoint",
+  "dbdc6724e0998dd7": "Eliminar clave de API",
+  "a7ac11ee4915026f": "Usar el compatible con Whisper",
   "cddc988a3dec56bf": "Usa el último commit de la rama remota a la que sigue la rama base, aunque su nombre sea distinto. Si no, usa la rama con el mismo nombre en origin. Usa tu rama local si falta esa rama remota.",
   "16c4d5f3c37666d0": "Restablecer los worktrees nuevos empiezan desde el remoto al valor predeterminado",
   "d013fecdabd3c75f": "Crear los worktrees nuevos desde el remoto por defecto",
@@ -21147,6 +21305,30 @@
     ["choiceId"],
     "\" se usa dos veces."
   ],
+  "0bd8a75359f1d0c2": [
+    "Este navegador recibe la versión ",
+    ["version"],
+    ". Actívalo para recibir cada compilación de dev."
+  ],
+  "1e3291b2934c59ad": [
+    "Este navegador recibe dev ",
+    ["build"],
+    ", compilado para la versión ",
+    ["version"],
+    "."
+  ],
+  "f71ef2791be81f72": [
+    "Aún no hay compilación dev para la versión ",
+    ["version"],
+    ", así que este navegador recibe la versión publicada."
+  ],
+  "6e5cb6a3789d04d8": "Recarga para aplicar.",
+  "bcabbc36456648a5": ["Se ejecuta dev ", ["build"], " sobre la versión ", ["version"], "."],
+  "b7ecd86dbb6ca119": ["Se ejecuta la versión ", ["version"], "."],
+  "479af865ab0f5096": ["El próximo inicio ejecutará la versión ", ["version"], "."],
+  "165d3442eb162eb0": "Actívalo para recibir cada compilación de dev.",
+  "37ed4a6982a1d6fc": ["El próximo inicio ejecutará dev ", ["build"], "."],
+  "5405e6da13633bc5": "Las compilaciones dev se descargan en segundo plano y se aplican en el próximo inicio.",
   "5f56e603cfa1d39e": "Varios hosts coinciden con este destino SSH. Selecciona el entorno para editar sus hosts.",
   "95718a00df63ac3d": "Simuladores de Expo",
   "7d2a93d7aab29b08": [
@@ -22155,6 +22337,56 @@
     ["version"],
     " desde el botón de actualizar."
   ],
+  "c62281071bf89bcb": ["cada ", ["interval"]],
+  "9466e35d7128cbdd": "La cuenta atrás empieza cuando termine este turno",
+  "4341435efee84463": ["Próxima comprobación antes de las ", ["time"]],
+  "6a07e0ea67de7faa": "Alarma",
+  "0e8c0a7e0751eed0": "Ocultar objetivo y mapa de tareas",
+  "f50086f70ef96a6e": "Mostrar objetivo y mapa de tareas",
+  "dd6316c05ad584a6": "Mapa de tareas",
+  "62f862ca86904c9f": [["done"], "/", ["total"], " terminados"],
+  "f315f0bbff4f106f": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " tarea te necesita"], "other": [["count"], " tareas te necesitan"] }
+    ]
+  ],
+  "a65327f4ddcbaafc": "Los superhilos necesitan los grupos de hilos en esta máquina.",
+  "f85b72acf9997fab": "Describe el objetivo. Inicia hilos en tus proyectos y traza el plan.",
+  "4bee410927b9b65c": "Activar grupos de hilos",
+  "d95855c349d15cb6": [
+    ["count", "plural", { "one": [["count"], " hilo"], "other": [["count"], " hilos"] }]
+  ],
+  "b459d501e20c5197": "No se puede acceder a un hilo",
+  "a45d57442e991305": "Nuevo desde tu última visita",
+  "3fe3c10aa2ead015": ["Relacionado con ", ["title"], ": ", ["label"]],
+  "0624f2051a202ce2": ["Relacionado con ", ["title"]],
+  "f287d3238e727755": "Un hilo al que este cliente no puede acceder ahora",
+  "95aa1b0b979fe3c0": "Cambios desde tu última visita",
+  "f097daf27e5e928f": [["reason"], " · eliminado: ", ["items"]],
+  "68abaaf9a43c335b": "El agente aún no ha dibujado ninguna tarea.",
+  "9d570d79b9035770": "Otros",
+  "044ccc42667e5060": "Un hilo de otro entorno al que este cliente no puede acceder ahora",
+  "4cbf407b2a191262": [
+    "Un hilo de ",
+    ["environment"],
+    " al que este cliente no puede acceder ahora"
+  ],
+  "454dfdd24f00b8f2": "Un hilo eliminado",
+  "c8d9c14603c36316": "Fuera del mapa",
+  "65c8a6ad3967a16e": "Los hilos que inicia el agente se unen a su grupo y aparecen aquí.",
+  "e9b7b38917b433ed": "Mostrar el objetivo completo",
+  "e48b1e2333194fdc": [["count"], " en el mapa"],
+  "c14e5e4a50ac8532": "No es un superhilo",
+  "20874316a52ebb6b": "Solo un superhilo tiene un objetivo y un mapa de tareas.",
+  "bf5053d6faabe4d0": "Objetivo",
+  "09ddee29724ace1f": "Aún no hay objetivo. El agente lo escribirá cuando tenga un plan.",
+  "9f6b439458af058c": "Conectando",
+  "6709f3d2bb833134": "Reconectando",
+  "a7c7e020c4e22e3b": "Preparando",
+  "3e1325a7c4923f84": "Te necesita",
+  "ec995772023006bb": "No se pudo iniciar un superhilo",
   "9e415f0ae5ad30e1": "Actualización del proveedor interrumpida",
   "aed147971ae54e39": "No se pudo copiar",
   "6f1987ad33d55517": ["Saturación y brillo de ", ["label"]],

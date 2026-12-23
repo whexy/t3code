@@ -5,6 +5,8 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { getMessages, msg } from "gt-react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -59,12 +61,13 @@ export function superThreadDraftBootstrap(draftId: DraftId | null): { superThrea
     : {};
 }
 
-function reportStartFailure(error: unknown) {
+async function reportStartFailure(error: unknown) {
+  const m = await getMessages();
   toastManager.add(
     stackedThreadToast({
       type: "error",
-      title: "Could not start a super thread",
-      description: error instanceof Error ? error.message : "An error occurred.",
+      title: m(msg("Could not start a super thread")),
+      description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
     }),
   );
 }
@@ -82,7 +85,8 @@ export async function startSuperThreadDraft(
     { label: command.label, reportFailure: false, reportDefect: true },
   );
   if (opened._tag !== "Success") {
-    if (!isAtomCommandInterrupted(opened)) reportStartFailure(squashAtomCommandFailure(opened));
+    if (!isAtomCommandInterrupted(opened))
+      await reportStartFailure(squashAtomCommandFailure(opened));
     return;
   }
   try {
@@ -91,6 +95,6 @@ export async function startSuperThreadDraft(
     );
     if (draft !== null) setSuperThreadDraft(draft.draftId, true);
   } catch (error) {
-    reportStartFailure(error);
+    await reportStartFailure(error);
   }
 }

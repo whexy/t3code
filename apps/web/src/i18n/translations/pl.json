@@ -4281,6 +4281,25 @@
       }
     ]
   ],
+  "8e00706c54db167f": "Potrzebuje Ciebie",
+  "e74b79e5aacbcf63": "Niepowodzenie",
+  "424bdfd9228304c4": "Porzucone",
+  "cfc1b9bbb3705d4c": "W toku",
+  "5688edfd37cf53fe": "Zablokowane",
+  "7df199da73218550": "Gotowe",
+  "6297256aa23e6fc6": "Aktywne",
+  "7ddb943026850fb4": "Zaplanowane",
+  "8072ecc27c10f2a8": ["Czeka na Ciebie: ", ["count"]],
+  "7f8197d64f1c635a": ["Nieudane: ", ["count"]],
+  "56cf6361b22d48c5": ["Porzucone: ", ["count"]],
+  "0196c4440e8c7380": ["W toku: ", ["count"]],
+  "1ff3e65591af2ee8": ["Zablokowane: ", ["count"]],
+  "0ee01105e9dd390a": ["Gotowe: ", ["count"]],
+  "7293ee8fb3ac982a": ["Aktywne: ", ["count"]],
+  "9e85da1551fc0bc0": ["Zaplanowane: ", ["count"]],
+  "3020b53b06a5cc76": [["minutes"], " min"],
+  "c22558627b440595": [["hours"], " godz."],
+  "9dde4fb8575e231b": [["hours"], " godz. ", ["minutes"], " min"],
   "f5655e9e3559a718": "W toku",
   "8f87dd57633cf866": "Wymaga zatwierdzenia",
   "775c4a4f12684201": "Wymaga Twojej odpowiedzi",
@@ -4641,6 +4660,64 @@
     ]
   ],
   "db330a304b3c7a17": "Niepołączony",
+  "2b2a670d42a82cb0": "Wyłączone",
+  "130aaa8b4d3e57fa": [["label"], ": ", ["reason"]],
+  "093378f74a6c3b35": [["label"], ": ", ["reason"], "."],
+  "714e9c166d9547fe": ["Już sparowane: ", ["environments"], "."],
+  "ee0d9b6cfc3e87ae": ["Sparowano ", ["environment"]],
+  "1a2300b4b33302fa": ["Już sparowano z ", ["environment"]],
+  "6947b92915a76e0b": ["Nie udało się sparować ", ["environment"]],
+  "b7e9789b3e82d134": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Nie udało się sparować ", ["count"], " środowisk"],
+        "many": ["Nie udało się sparować ", ["count"], " środowisk"],
+        "one": ["Nie udało się sparować ", ["count"], " środowiska"],
+        "other": ["Nie udało się sparować ", ["count"], " środowiska"]
+      }
+    ]
+  ],
+  "e598ad466d4ac807": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Sparowano ", ["paired"], " z ", ["count"], " środowisk"],
+        "many": ["Sparowano ", ["paired"], " z ", ["count"], " środowisk"],
+        "one": ["Sparowano ", ["paired"], " z ", ["count"], " środowiska"],
+        "other": ["Sparowano ", ["paired"], " z ", ["count"], " środowiska"]
+      }
+    ]
+  ],
+  "8f1646e377e72360": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Już sparowano ze wszystkimi ", ["count"], " środowiskami"],
+        "many": ["Już sparowano ze wszystkimi ", ["count"], " środowiskami"],
+        "one": ["Już sparowano z ", ["count"], " środowiskiem"],
+        "other": ["Już sparowano ze wszystkimi ", ["count"], " środowiskami"]
+      }
+    ]
+  ],
+  "ab175f4aae371674": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Sparowano ", ["count"], " środowiska"],
+        "many": ["Sparowano ", ["count"], " środowisk"],
+        "one": ["Sparowano ", ["count"], " środowisko"],
+        "other": ["Sparowano ", ["count"], " środowiska"]
+      }
+    ]
+  ],
+  "b0680bebd1272442": "To nie jest link parowania",
+  "e3adf1c688ee28f6": "Nie udało się połączyć z tym środowiskiem",
+  "9a514fe6cb81f5ba": "Ten link parowania został już użyty lub wygasł",
   "5bd53cc3c8ecec50": "Wczytywanie środowisk",
   "06a6837ef2355d03": "Sprawdzanie zapisanych środowisk na tym urządzeniu.",
   "476fd625ccf17b09": "Brak połączonych środowisk",
@@ -9916,6 +9993,22 @@
     " Pojawi się na pasku bocznym, gdy ten klient nadrobi opóźnienie."
   ],
   "d2c9a067a5175e4c": "T3 Code nie mógł dodać projektu.",
+  "6500258dbe8b0a01": "Nie udało się dodać środowisk",
+  "fd6eabcb3815f0f7": "Parowanie nie powiodło się.",
+  "ce80edb6b918a5ab": "Ten link paruje kilka środowisk. Aby dodać trasę, użyj linku parowania jednego środowiska.",
+  "b77e2de0823e91ec": [["outcome"], "."],
+  "9a8a6132eeddde9e": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Dodać ", ["count"], " środowiska?"],
+        "many": ["Dodać ", ["count"], " środowisk?"],
+        "one": ["Dodać ", ["count"], " środowisko?"],
+        "other": ["Dodać ", ["count"], " środowiska?"]
+      }
+    ]
+  ],
   "fb68ae7ea4686b5e": "Połącz wybrane środowisko i spróbuj ponownie.",
   "12c17fc60b42a941": ["Połącz ", ["environment"], " i spróbuj ponownie."],
   "03a98c96b3759e56": [["title"], " na bieżącym środowisku"],
@@ -10148,6 +10241,12 @@
   "3c508acf751e65ff": "Zarejestrowana treść po",
   "d3d4906c67de01ee": "Eksplorator plików",
   "3a046338454e5d36": "Pliki",
+  "68781fb20c69e5b5": ["Rex: ", ["reason"]],
+  "f6304058816ed362": "Otwórz z aplikacji desktopowej T3",
+  "541277974d1466ff": "Nie udało się otworzyć w Rex",
+  "5c1d8118eb5424c0": "Rex nie znalazł sesji na czas. Może się tam jeszcze otworzyć.",
+  "0ce3946ab85200e0": "Włącz Remote Control w ustawieniach Rex w sekcji General.",
+  "0cab81444647f2e4": "To połączenie nie pozwala otworzyć tutaj Rex",
   "76711c22a3f59fcb": "Clipboard API jest niedostępne podczas kopiowania raportu o błędach.",
   "7a679c7892b828b7": "Nie udało się skopiować raportu o błędach do schowka.",
   "207c38a9d85f6d9a": "Wystąpił nieoczekiwany błąd routera.",
@@ -10241,6 +10340,7 @@
   ],
   "8911e168161fd65e": "Stan WSL desktopa jest niedostępny.",
   "540fd44cfe628730": "Nie udało się wczytać stanu WSL.",
+  "eb8b54f1dc89b231": "Ten serwer nie ma aktualizacji dev.",
   "857a246a038cdef7": "Projekt nie pojawił się w aplikacji desktopowej.",
   "408c27891222a45e": [
     "Organizacja ",
@@ -10897,6 +10997,7 @@
   "99c183d2407cd36d": "Dodaj projekt, aby rozpocząć",
   "90f531e74be9f1ea": ["Co mamy zbudować w ", ["project"], "?"],
   "e89f7d6b263386e0": "Co mamy zbudować?",
+  "1be7ec199d635d16": "Superwątek",
   "2c283e575bd29741": "Multimedia",
   "b03fcaabf3fbb5a4": "Pokaż zrzut ekranu",
   "f25f86888fdd2484": "Pokaż JSON dostępności",
@@ -18227,6 +18328,9 @@
     " min. Działające agenty zatrzymują się przy restarcie."
   ],
   "c56b618d212bf018": "Uruchom ponownie i odzyskaj",
+  "6c79c9dfe766943e": "Nie udało się zmienić ustawienia aktualizacji dev",
+  "b734cf364e905a5b": "Aktualizacje dev",
+  "f8d224986f791235": "Nie udało się przeładować",
   "2f712bd044f73b7d": "Sprawdzanie środowisk…",
   "3da1c6c4ef6f1238": [["failed"], " z ", ["total"], " nie powiodło się"],
   "9687446be04c134d": "Sprawdzenia połączenia powiodły się",
@@ -19440,6 +19544,24 @@
   "a6f0345697704afa": "Wczytywanie uwag open source…",
   "63c413a1d389645f": "Clipboard API jest niedostępne podczas kopiowania linku parowania.",
   "1aa131cb2d227297": "Nie udało się skopiować linku parowania do schowka.",
+  "27d42ac90bfc2feb": "Nie udało się skopiować linku parowania",
+  "62bb0f7abc28bead": "Nie udało się utworzyć linków parowania.",
+  "25b93acb997e0268": "Sparuj urządzenie",
+  "4de4220a384d0aa0": "Zeskanuj ten kod aplikacją T3 Code na iPhonie lub iPadzie albo wklej link w oknie „Dodaj środowisko” na innym komputerze.",
+  "a7fa46c1b642b9e2": "Tworzenie linków parowania…",
+  "66853eaf81faef10": "Ten kod wygasł. Utwórz nowy.",
+  "37250c55ccf37ede": "Skanuj kody po kolei, aby dodać wszystkie środowiska.",
+  "91d14d72475c13db": "Poprzedni kod",
+  "bf1c2e857c86eafa": ["Kod parowania ", ["number"], " z ", ["total"]],
+  "d9d0971027092e54": "Kod parowania dla wszystkich wymienionych środowisk",
+  "f63576632439aa2a": "Następny kod",
+  "c924fb68635ba767": ["Kod ", ["number"], " z ", ["total"]],
+  "8be864434e6ab443": ["Jednorazowy. Wygasa o ", ["time"], "."],
+  "166418f2e99ea329": "Każdy, kto go ma, może używać wszystkich wymienionych środowisk.",
+  "54087d3fd4baad4e": "Żadne środowisko nie mogło utworzyć linku parowania.",
+  "d3187ae126cdfa1e": ["Uwzględnione (", ["count"], ")"],
+  "b84f01af6c846daa": ["Pominięte (", ["count"], ")"],
+  "716914810e1620b8": "Nowy link",
   "b52370a0dcac31a2": "Podgląd animacji panelu powtórek",
   "1ecf552066a9867c": ["Wyślij ", ["signal"]],
   "7048eb1a797cac72": [
@@ -20625,6 +20747,7 @@
   "52057c74d550af7f": "Licencje open source",
   "473ea76fac6331f3": "Ścieżka ustawień",
   "57943d12141efe5b": "Podgląd czcionki promptu",
+  "2e90146a23faa738": "Zapytaj o cokolwiek. @ pliki, $ umiejętności, / polecenia",
   "854fe94fefc3a156": "Podgląd czcionki terminala",
   "be28117a8a56a863": "Czcionka interfejsu",
   "75824e151ce4baeb": "Czcionka promptu",
@@ -22666,6 +22789,62 @@
   ],
   "625f25278bc683ba": "Wybrane środowisko (niedostępne)",
   "e69e34d4f44d4136": "Wbudowane",
+  "75815a45e1ec17a5": "Usunąć punkt końcowy zgodny z Whisper?",
+  "8a33d5dee0618e42": "Usunąć klucz API punktu końcowego Whisper?",
+  "532025cf28c2d98f": "Zarządzaj punktem końcowym zgodnym z Whisper",
+  "fb1d7af7e209da5a": "Używać punktu końcowego zgodnego z Whisper do dyktowania?",
+  "21d95436be799385": [
+    "Wszyscy, którzy używają go do dyktowania w ",
+    ["environment"],
+    ", stracą dostęp."
+  ],
+  "ef20a3bc31d4636a": [
+    "Dyktowanie w ",
+    ["environment"],
+    " będzie łączyć się z punktem końcowym bez klucza."
+  ],
+  "4cdd96830536db7c": [
+    "Aby kontynuować, połącz się z ",
+    ["environment"],
+    " z dostępem do dyktowania."
+  ],
+  "b0117f0a0834286c": "Ponów wczytywanie punktu końcowego",
+  "f9973ee0d0126560": "Sprawdzanie punktu końcowego…",
+  "0a30c7d5e40f33e0": [
+    "Zaktualizuj ",
+    ["environment"],
+    ", aby używać punktu końcowego zgodnego z Whisper."
+  ],
+  "f5b1b8a844c0bd76": "Adres URL punktu końcowego",
+  "1e15b6eeec0bbc55": "Wpisz pełny adres URL http(s) bez danych logowania.",
+  "59de15638c7bf5ac": "Nagrania są wysyłane dokładnie na ten adres URL.",
+  "28bc9f82aec92d9b": "Adres URL do streamingu (opcjonalnie)",
+  "23b2abbe4608a29c": "Wpisz pełny adres URL wss:// bez danych logowania.",
+  "c233f0a91ba13cf3": "Gdy jest ustawiony, dźwięk jest przesyłany w trakcie mówienia, więc tekst jest gotowy krótko po zatrzymaniu.",
+  "5b0a41a3a0a0caba": "Zastąp klucz API",
+  "c7ec163ddf52506e": "Klucz API punktu końcowego Whisper",
+  "8adcc8493475dda0": "Pozostaw puste, aby zachować zapisany klucz. Jest wysyłany jako token Bearer.",
+  "d410ba6ddb428c8c": [
+    "Tylko dla punktu końcowego, który go wymaga. Jest wysyłany jako token Bearer i może go używać każdy, kto ma dostęp do dyktowania w ",
+    ["environment"],
+    "."
+  ],
+  "c4c64bfb74fc3ff4": [
+    "Wysyła nagrania do ",
+    ["url"],
+    ". Ten wybór dotyczy tylko tego urządzenia. Wybierz „Wyłączone”, aby przestać udostępniać."
+  ],
+  "3407c0dbf86fd43b": "Wysyła nagrania do skonfigurowanego punktu końcowego. Ten wybór dotyczy tylko tego urządzenia. Wybierz „Wyłączone”, aby przestać udostępniać.",
+  "25675b394847d018": [
+    "Poproś administratora ",
+    ["environment"],
+    " o skonfigurowanie punktu końcowego."
+  ],
+  "4ada80ec93a7f516": "Usuń punkt końcowy…",
+  "53f68440a02aa3ed": "Usuń klucz API…",
+  "6c7c9c53aa995d17": "Usuń punkt końcowy",
+  "dbdc6724e0998dd7": "Usuń klucz API",
+  "a7ac11ee4915026f": "Użyj zgodnego z Whisper",
   "cddc988a3dec56bf": "Używa najnowszego commita gałęzi zdalnej śledzonej przez gałąź bazową, nawet gdy jej nazwa się różni. W przeciwnym razie używa gałęzi o tej samej nazwie na origin. Jeśli takiej gałęzi zdalnej nie ma, używa Twojej gałęzi lokalnej.",
   "16c4d5f3c37666d0": "Zresetuj początek nowych worktree od zdalnego repo do domyślnego",
   "d013fecdabd3c75f": "Domyślnie zaczynaj nowe worktree od zdalnego repo",
@@ -22716,6 +22895,30 @@
     ["choiceId"],
     "\" jest używany dwukrotnie."
   ],
+  "0bd8a75359f1d0c2": [
+    "Ta przeglądarka otrzymuje wydanie ",
+    ["version"],
+    ". Włącz, aby otrzymywać każdą kompilację z dev."
+  ],
+  "1e3291b2934c59ad": [
+    "Ta przeglądarka otrzymuje dev ",
+    ["build"],
+    ", skompilowane dla wydania ",
+    ["version"],
+    "."
+  ],
+  "f71ef2791be81f72": [
+    "Nie ma jeszcze kompilacji dev dla wydania ",
+    ["version"],
+    ", więc ta przeglądarka otrzymuje wydanie."
+  ],
+  "6e5cb6a3789d04d8": "Przeładuj, aby zastosować.",
+  "bcabbc36456648a5": ["Działa dev ", ["build"], " na wydaniu ", ["version"], "."],
+  "b7ecd86dbb6ca119": ["Działa wydanie ", ["version"], "."],
+  "479af865ab0f5096": ["Następne uruchomienie użyje wydania ", ["version"], "."],
+  "165d3442eb162eb0": "Włącz, aby otrzymywać każdą kompilację z dev.",
+  "37ed4a6982a1d6fc": ["Następne uruchomienie użyje dev ", ["build"], "."],
+  "5405e6da13633bc5": "Kompilacje dev są pobierane w tle i stosowane przy następnym uruchomieniu.",
   "5f56e603cfa1d39e": "Wiele hostów pasuje do tego celu SSH. Wybierz środowisko, aby edytować jego hosty.",
   "95718a00df63ac3d": "Symulatory Expo",
   "7d2a93d7aab29b08": [
@@ -23857,6 +24060,70 @@
     ["version"],
     " ponownie z przycisku aktualizacji."
   ],
+  "c62281071bf89bcb": ["co ", ["interval"]],
+  "9466e35d7128cbdd": "Odliczanie zacznie się po zakończeniu tej tury",
+  "4341435efee84463": ["Następne sprawdzenie do ", ["time"]],
+  "6a07e0ea67de7faa": "Alarm",
+  "0e8c0a7e0751eed0": "Ukryj cel i mapę zadań",
+  "f50086f70ef96a6e": "Pokaż cel i mapę zadań",
+  "dd6316c05ad584a6": "Mapa zadań",
+  "62f862ca86904c9f": ["Gotowe: ", ["done"], "/", ["total"]],
+  "f315f0bbff4f106f": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " zadania czekają na Ciebie"],
+        "many": [["count"], " zadań czeka na Ciebie"],
+        "one": [["count"], " zadanie czeka na Ciebie"],
+        "other": [["count"], " zadania czeka na Ciebie"]
+      }
+    ]
+  ],
+  "a65327f4ddcbaafc": "Superwątki wymagają grup wątków na tej maszynie.",
+  "f85b72acf9997fab": "Opisz cel. Uruchomi wątki w Twoich projektach i rozrysuje plan.",
+  "4bee410927b9b65c": "Włącz grupy wątków",
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " wątki"],
+        "many": [["count"], " wątków"],
+        "one": [["count"], " wątek"],
+        "other": [["count"], " wątku"]
+      }
+    ]
+  ],
+  "b459d501e20c5197": "Jeden wątek jest nieosiągalny",
+  "a45d57442e991305": "Nowe od ostatniego sprawdzenia",
+  "3fe3c10aa2ead015": ["Powiązane z ", ["title"], ": ", ["label"]],
+  "0624f2051a202ce2": ["Powiązane z ", ["title"]],
+  "f287d3238e727755": "Wątek, z którym ten klient nie może się teraz połączyć",
+  "95aa1b0b979fe3c0": "Zmiany od ostatniego sprawdzenia",
+  "f097daf27e5e928f": [["reason"], " · usunięto: ", ["items"]],
+  "68abaaf9a43c335b": "Agent nie rozrysował jeszcze żadnych zadań.",
+  "9d570d79b9035770": "Inne",
+  "044ccc42667e5060": "Wątek w innym środowisku, z którym ten klient nie może się teraz połączyć",
+  "4cbf407b2a191262": [
+    "Wątek w ",
+    ["environment"],
+    ", z którym ten klient nie może się teraz połączyć"
+  ],
+  "454dfdd24f00b8f2": "Usunięty wątek",
+  "c8d9c14603c36316": "Poza mapą",
+  "65c8a6ad3967a16e": "Wątki uruchomione przez agenta dołączają do jego grupy i pojawiają się tutaj.",
+  "e9b7b38917b433ed": "Pokaż cały cel",
+  "e48b1e2333194fdc": ["Na mapie: ", ["count"]],
+  "c14e5e4a50ac8532": "To nie jest superwątek",
+  "20874316a52ebb6b": "Tylko superwątek ma cel i mapę zadań.",
+  "bf5053d6faabe4d0": "Cel",
+  "09ddee29724ace1f": "Nie ma jeszcze celu. Agent zapisze go, gdy będzie miał plan.",
+  "9f6b439458af058c": "Łączenie",
+  "6709f3d2bb833134": "Łączenie ponownie",
+  "a7c7e020c4e22e3b": "Konfigurowanie",
+  "3e1325a7c4923f84": "Czeka na ciebie",
+  "ec995772023006bb": "Nie udało się rozpocząć superwątku",
   "9e415f0ae5ad30e1": "Aktualizacja dostawcy przerwana",
   "aed147971ae54e39": "Nie udało się skopiować",
   "6f1987ad33d55517": ["Nasycenie i jasność: ", ["label"]],

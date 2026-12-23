@@ -279,6 +279,7 @@ export function ComposerDictationError(props: {
 const PREVIEW_TAIL_CHARACTERS = 280;
 
 export function ComposerDictationPreview(props: { readonly preview: SpeechStreamText | null }) {
+  const gt = useGT();
   if (!props.preview) return null;
   const { committed, tentative } = props.preview;
   const overflow = committed.length + tentative.length - PREVIEW_TAIL_CHARACTERS;
@@ -287,7 +288,7 @@ export function ComposerDictationPreview(props: { readonly preview: SpeechStream
   const shownTentative =
     overflow > committed.length ? tentative.slice(overflow - committed.length) : tentative;
   return (
-    <View accessibilityLabel="Live transcription" className="min-w-0 px-4 py-2">
+    <View accessibilityLabel={gt`Live transcription`} className="min-w-0 px-4 py-2">
       <Text className="text-sm text-foreground" numberOfLines={4}>
         {overflow > 0 ? "…" : null}
         {shownCommitted}

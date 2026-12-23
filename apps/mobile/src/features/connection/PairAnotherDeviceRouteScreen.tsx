@@ -1,9 +1,10 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
-import type { FleetPairing } from "@t3tools/client-runtime/connection";
+import { FleetPairing } from "@t3tools/client-runtime/connection";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { AsyncResult } from "effect/reactivity";
+import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { Share, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -23,6 +24,7 @@ import { PairingQrCode } from "./PairingQrCode";
 
 /** Opens the pairing code screen; shown only when this device holds a bearer pairing to share. */
 export function PairAnotherDeviceRow() {
+  const gt = useGT();
   const navigation = useNavigation();
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const hasBearerEnvironment = [...catalog.entries.values()].some(
@@ -31,10 +33,12 @@ export function PairAnotherDeviceRow() {
   if (!hasBearerEnvironment) return null;
   return (
     <View className="mt-5">
-      <SettingsSection footer="Show a code that pairs another device with all your environments.">
+      <SettingsSection
+        footer={gt`Show a code that pairs another device with all your environments.`}
+      >
         <ListRow
           icon="qrcode.viewfinder"
-          label="Pair another device"
+          label={gt`Pair another device`}
           onPress={() => navigation.navigate("SettingsPairDevice")}
         />
       </SettingsSection>
@@ -54,6 +58,7 @@ function useHasPassed(epochMs: number | null): boolean {
 }
 
 export function PairAnotherDeviceRouteScreen() {
+  const gt = useGT();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const result = useAtomValue(fleetPairingAtom);
@@ -62,7 +67,7 @@ export function PairAnotherDeviceRouteScreen() {
   const expired = useHasPassed(pairing?.expiresAtEpochMs ?? null);
 
   return (
-    <SettingsScreen title="Pair another device">
+    <SettingsScreen title={gt`Pair another device`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentInset={{ bottom: Math.max(insets.bottom, 18) }}
@@ -74,13 +79,13 @@ export function PairAnotherDeviceRouteScreen() {
           <View className="items-center gap-3 px-6 py-8">
             {AsyncResult.isFailure(result) ? (
               <Text className="text-center text-sm text-danger-foreground">
-                Couldn't create a pairing code.
+                {gt`Couldn't create a pairing code.`}
               </Text>
             ) : (
               <>
                 <AppActivityIndicator />
                 <Text className="text-center text-sm text-foreground-muted">
-                  Creating a pairing code…
+                  {gt`Creating a pairing code…`}
                 </Text>
               </>
             )}
@@ -99,7 +104,7 @@ export function PairAnotherDeviceRouteScreen() {
           {pairing?.link && !expired ? <ShareActions link={pairing.link} /> : null}
           <ListActionRow
             icon="arrow.clockwise"
-            label="New code"
+            label={gt({ context: "make a new pairing code" })`New code`}
             loading={result.waiting}
             onPress={mintAgain}
           />
@@ -116,6 +121,7 @@ function PairingCode(props: {
   readonly expired: boolean;
   readonly qrSize: number;
 }) {
+  const gt = useGT();
   const { codes, expiresAtEpochMs } = props.pairing;
   const [index, setIndex] = useState(0);
   const code = codes[index];
@@ -124,8 +130,8 @@ function PairingCode(props: {
       <View className="items-center rounded-[24px] bg-grouped-card px-6 py-8">
         <Text className="text-center text-sm text-foreground-muted">
           {props.expired
-            ? "This code expired. Make a new one."
-            : "No environment could create a pairing code."}
+            ? gt`This code expired. Make a new one.`
+            : gt`No environment could create a pairing code.`}
         </Text>
       </View>
     );
@@ -143,8 +149,8 @@ function PairingCode(props: {
             size={props.qrSize}
             accessibilityLabel={
               codes.length > 1
-                ? `Pairing code ${index + 1} of ${codes.length}`
-                : "Pairing code for your environments"
+                ? gt`Pairing code ${{ number: index + 1 }} of ${{ total: codes.length }}`
+                : gt`Pairing code for your environments`
             }
           />
         </View>
@@ -153,16 +159,16 @@ function PairingCode(props: {
         <View className="flex-row items-center justify-center gap-4">
           <IconButton
             icon="chevron.left"
-            accessibilityLabel="Previous code"
+            accessibilityLabel={gt`Previous code`}
             disabled={index === 0}
             onPress={() => setIndex(index - 1)}
           />
           <Text textRole="body" className="text-foreground">
-            {`Code ${index + 1} of ${codes.length}`}
+            {gt`Code ${{ number: index + 1 }} of ${{ total: codes.length }}`}
           </Text>
           <IconButton
             icon="chevron.right"
-            accessibilityLabel="Next code"
+            accessibilityLabel={gt`Next code`}
             disabled={index === codes.length - 1}
             onPress={() => setIndex(index + 1)}
           />
@@ -170,28 +176,29 @@ function PairingCode(props: {
       ) : null}
       <Text textRole="footnote" className="px-2 text-center text-foreground">
         {codes.length > 1
-          ? "On the other device, open Add environment and scan each code in turn, or paste the link there."
-          : "On the other device, scan this from Add environment, or paste the link there."}
+          ? gt`On the other device, open Add environment and scan each code in turn, or paste the link there.`
+          : gt`On the other device, scan this from Add environment, or paste the link there.`}
       </Text>
       <Text textRole="footnote" className="px-2 text-center text-foreground-muted">
-        {`Single use. Expires at ${expiresAt}. It grants access to every environment included below.`}
+        {gt`Single use. Expires at ${{ time: expiresAt }}. It grants access to every environment included below.`}
       </Text>
     </View>
   );
 }
 
 function ShareActions(props: { readonly link: string }) {
+  const gt = useGT();
   return (
     <>
       <ListActionRow
         icon="square.and.arrow.up"
-        label="Share link"
+        label={gt`Share link`}
         onPress={() => void Share.share({ message: props.link })}
       />
       <View className="ml-4 border-t border-border-subtle" />
       <ListActionRow
         icon="doc.on.doc"
-        label="Copy link"
+        label={gt`Copy link`}
         onPress={() => {
           void Clipboard.setStringAsync(props.link);
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -203,25 +210,27 @@ function ShareActions(props: { readonly link: string }) {
 }
 
 function HostSections(props: { readonly hosts: ReadonlyArray<FleetPairing.FleetHostPairing> }) {
+  const gt = useGT();
+  const m = useMessages();
   const included = props.hosts.filter((host) => host._tag === "Minted");
   const leftOut = props.hosts.flatMap((host) => (host._tag === "Unavailable" ? [host] : []));
   return (
     <>
       {included.length > 0 ? (
-        <SettingsSection title="Included">
+        <SettingsSection title={gt`Included`}>
           {included.map((host, index) => (
             <HostRow key={host.environmentId} first={index === 0} label={host.label} />
           ))}
         </SettingsSection>
       ) : null}
       {leftOut.length > 0 ? (
-        <SettingsSection title="Left out">
+        <SettingsSection title={gt`Left out`}>
           {leftOut.map((host, index) => (
             <HostRow
               key={host.environmentId}
               first={index === 0}
               label={host.label}
-              detail={host.detail}
+              detail={FleetPairing.fleetDetailText(host, m)}
             />
           ))}
         </SettingsSection>

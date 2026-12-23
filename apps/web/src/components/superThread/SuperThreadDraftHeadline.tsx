@@ -1,5 +1,6 @@
-/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import type { EnvironmentId } from "@t3tools/contracts";
+
+import { useGT } from "gt-react";
 
 import type { DraftId } from "~/composerDraftStore";
 import { useEnvironments } from "~/state/environments";
@@ -13,6 +14,7 @@ export function SuperThreadDraftHeadline(props: {
   readonly draftId: DraftId;
   readonly environmentId: EnvironmentId | null;
 }) {
+  const gt = useGT();
   const { environmentId } = props;
   const { environments } = useEnvironments();
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
@@ -25,13 +27,13 @@ export function SuperThreadDraftHeadline(props: {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
       <h1 className="w-full text-center font-normal text-2xl text-foreground tracking-tight sm:text-3xl">
-        New super thread
+        {gt`New super thread`}
       </h1>
       <p className="mt-2 flex h-6 w-full items-center justify-center gap-1.5 text-sm text-muted-foreground">
         <span className="min-w-0 truncate">
           {groupsOff
-            ? "Super threads need Thread groups on this machine."
-            : "Describe the goal. It launches threads across your projects and maps the plan."}
+            ? gt`Super threads need Thread groups on this machine.`
+            : gt`Describe the goal. It launches threads across your projects and maps the plan.`}
         </span>
         <span aria-hidden>·</span>
         {groupsOff && environmentId !== null ? (
@@ -45,7 +47,7 @@ export function SuperThreadDraftHeadline(props: {
               })
             }
           >
-            Turn on Thread groups
+            {gt`Turn on Thread groups`}
           </InlineButton>
         ) : (
           <InlineButton
@@ -53,7 +55,7 @@ export function SuperThreadDraftHeadline(props: {
             className="pointer-events-auto shrink-0"
             onClick={() => setSuperThreadDraft(props.draftId, false)}
           >
-            Make it a normal thread
+            {gt`Make it a normal thread`}
           </InlineButton>
         )}
       </p>

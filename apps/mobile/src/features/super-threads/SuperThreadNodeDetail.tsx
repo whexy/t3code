@@ -4,6 +4,7 @@ import {
   resolveSuperThreadMapNodeState,
 } from "@t3tools/client-runtime/state/super-thread-map";
 import type { SuperThreadMap, SuperThreadMapNode, SuperThreadMember } from "@t3tools/contracts";
+import { useGT, useMessages } from "gt-react-native";
 import { Pressable, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -20,6 +21,8 @@ export function SuperThreadNodeDetail(props: {
   readonly map: Pick<SuperThreadMap, "nodes" | "edges">;
   readonly onOpenThread: (thread: SuperThreadMember) => void;
 }) {
+  const gt = useGT();
+  const m = useMessages();
   const { node } = props;
   const threads = node.threads ?? [];
   const shells = useLinkedShells(node.threads);
@@ -36,8 +39,9 @@ export function SuperThreadNodeDetail(props: {
             type="monochrome"
           />
           <Text className={cn("text-sm font-t3-medium", presentation.className)}>
-            {SUPER_THREAD_MAP_STATE_LABELS[state]}
-            {unreachable ? " · a thread can't be reached" : ""}
+            {unreachable
+              ? gt`${{ status: m(SUPER_THREAD_MAP_STATE_LABELS[state]) }} · a thread can't be reached`
+              : m(SUPER_THREAD_MAP_STATE_LABELS[state])}
           </Text>
         </View>
         {node.detail ? (
@@ -51,12 +55,12 @@ export function SuperThreadNodeDetail(props: {
           </Text>
         ) : null}
         {!node.detail && !node.note ? (
-          <Text className="text-sm text-foreground-muted">The agent added no notes.</Text>
+          <Text className="text-sm text-foreground-muted">{gt`The agent added no notes.`}</Text>
         ) : null}
       </View>
       <RelatedWork node={node} map={props.map} />
       {threads.length > 0 ? (
-        <ListSection title={threads.length === 1 ? "Thread" : "Threads"}>
+        <ListSection title={threads.length === 1 ? gt`Thread` : gt`Threads`}>
           {threads.map((thread, index) => {
             const linked = shells[index] ?? null;
             return linked === null ? (
@@ -67,7 +71,7 @@ export function SuperThreadNodeDetail(props: {
                   index > 0 && "border-t border-border-subtle",
                 )}
               >
-                A thread this device can't reach right now
+                {gt`A thread this device can't reach right now`}
               </Text>
             ) : (
               <MemberRow
@@ -90,6 +94,7 @@ function RelatedWork(props: {
   readonly node: SuperThreadMapNode;
   readonly map: Pick<SuperThreadMap, "nodes" | "edges">;
 }) {
+  const gt = useGT();
   const titleOf = new Map(props.map.nodes.map((node) => [node.id, node.title]));
   const lines = props.map.edges.flatMap((edge) => {
     const other =
@@ -98,15 +103,15 @@ function RelatedWork(props: {
     if (title === undefined) return [];
     const text =
       edge.kind === "relates"
-        ? `Related to ${title}`
+        ? gt`Related to ${{ title }}`
         : edge.to === props.node.id
-          ? `Waits for ${title}`
-          : `${title} waits for this`;
+          ? gt({ context: "one piece of work waits for another" })`Waits for ${{ title }}`
+          : gt({ context: "one piece of work waits for another" })`${{ title }} waits for this`;
     return [{ key: `${edge.from}\u0000${edge.to}`, text, label: edge.label }];
   });
   if (lines.length === 0) return null;
   return (
-    <ListSection title="Related work">
+    <ListSection title={gt`Related work`}>
       {lines.map((line, index) => (
         <View
           key={line.key}

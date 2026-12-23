@@ -1,6 +1,6 @@
-/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef, SuperThreadMapNode } from "@t3tools/contracts";
+import { part, plural, useGT } from "gt-react";
 import { NetworkIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
@@ -17,6 +17,7 @@ function SuperThreadMapRows(props: {
   readonly threadRef: ScopedThreadRef;
   readonly nodes: ReadonlyArray<SuperThreadMapNode>;
 }) {
+  const gt = useGT();
   const counts = useAtomValue(nodeStateCountsAtom(nodeStatesKey(props.nodes)));
   const needsYou = counts.get("needs-you") ?? 0;
   const { icon: NeedsYouIcon, className } = STATE_PRESENTATION["needs-you"];
@@ -26,10 +27,10 @@ function SuperThreadMapRows(props: {
       <ThreadDetailsControl onClick={open}>
         <NetworkIcon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
         <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
-          <span className="shrink-0">Task map</span>
+          <span className="shrink-0">{gt`Task map`}</span>
           {props.nodes.length > 0 ? (
             <span className="ml-auto shrink-0 ps-2 text-xs font-normal tabular-nums text-muted-foreground">
-              {counts.get("done") ?? 0}/{props.nodes.length} done
+              {gt`${{ done: counts.get("done") ?? 0 }}/${{ total: props.nodes.length }} done`}
             </span>
           ) : null}
         </span>
@@ -38,7 +39,13 @@ function SuperThreadMapRows(props: {
         <ThreadDetailsControl onClick={open}>
           <NeedsYouIcon aria-hidden className={cn("size-4 shrink-0", className)} />
           <span className={cn("min-w-0 flex-1 truncate", className)}>
-            {needsYou === 1 ? "1 piece needs you" : `${needsYou} pieces need you`}
+            {gt`${plural(
+              { count: needsYou },
+              {
+                one: part`${{ count: needsYou }} piece needs you`,
+                other: part`${{ count: needsYou }} pieces need you`,
+              },
+            )}`}
           </span>
         </ThreadDetailsControl>
       ) : null}
@@ -51,6 +58,7 @@ export function SuperThreadDetailsSection(props: {
   readonly threadRef: ScopedThreadRef;
   readonly density: "full" | "compact" | "essential";
 }) {
+  const gt = useGT();
   const { threadRef } = props;
   const shell = useQuietThreadShell(threadRef);
   const detail = useQuietThreadProjection(threadRef);
@@ -59,7 +67,7 @@ export function SuperThreadDetailsSection(props: {
   return (
     <ThreadDetailsSection
       headingId="thread-details-super-thread-heading"
-      title="Super thread"
+      title={gt`Super thread`}
       showHeading={false}
       separated={props.density === "full"}
     >

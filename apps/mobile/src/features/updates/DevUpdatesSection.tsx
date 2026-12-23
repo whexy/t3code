@@ -1,4 +1,6 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import * as Updates from "expo-updates";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";
@@ -21,6 +23,9 @@ export function DevUpdatesSection() {
 }
 
 function DevUpdatesRows() {
+  const gt = useGT();
+  const m = useMessages();
+  const errorMessage = (error: unknown) => thrownErrorMessage(error, m) ?? String(error);
   const { currentlyRunning, downloadedUpdate } = Updates.useUpdates();
   const [enabled, setEnabled] = useState(isDevChannelSelected);
   const [phase, setPhase] = useState<"idle" | "checking" | "restarting">("idle");
@@ -36,7 +41,7 @@ function DevUpdatesRows() {
     try {
       selectDevChannel(next);
     } catch (error) {
-      Dialog.alert("Couldn't switch updates", errorMessage(error));
+      Dialog.alert(gt`Couldn't switch updates`, errorMessage(error));
       return;
     }
     setEnabled(next);
@@ -57,8 +62,9 @@ function DevUpdatesRows() {
     selectDevChannel(false);
     setEnabled(false);
     Dialog.alert(
-      failure ? "Couldn't get dev updates" : "No dev update yet",
-      failure ?? `Nothing from dev has been published for ${state.runtimeVersion} yet.`,
+      failure ? gt`Couldn't get dev updates` : gt`No dev update yet`,
+      failure ??
+        gt`Nothing from dev has been published for ${{ release: state.runtimeVersion }} yet.`,
     );
   }
 
@@ -69,42 +75,48 @@ function DevUpdatesRows() {
       await reloadIntoSelectedBundle();
     } catch (error) {
       setPhase("idle");
-      Dialog.alert("Couldn't restart", errorMessage(error));
+      Dialog.alert(gt`Couldn't restart`, errorMessage(error));
     }
   }
 
-  const runningLabel = state.running ? `Dev · ${shortCommit(state.running)}` : "Built-in";
+  const runningLabel = state.running
+    ? gt`Dev · ${{ build: shortCommit(state.running) }}`
+    : gt({ context: "app bundle that shipped with the build" })`Built-in`;
   const reloadLabel = state.pending
-    ? `Reload into dev · ${shortCommit(state.pending)}`
-    : "Reload into built-in";
+    ? gt`Reload into dev · ${{ build: shortCommit(state.pending) }}`
+    : gt`Reload into built-in`;
 
   return (
     <SettingsSection
-      title="Dev updates"
-      footer="Client builds from the dev branch for this release. They run from the next launch; turning this off returns to the bundle this build shipped with."
+      title={gt`Dev updates`}
+      footer={gt`Client builds from the dev branch for this release. They run from the next launch; turning this off returns to the bundle this build shipped with.`}
     >
       <SettingsSwitchRow
         icon="wrench.and.screwdriver"
-        label="Dev updates"
-        subtitle={phase === "checking" ? "Checking…" : undefined}
+        label={gt`Dev updates`}
+        subtitle={phase === "checking" ? gt`Checking…` : undefined}
         disabled={phase !== "idle"}
         value={state.enabled}
         onValueChange={(next) => void handleEnabledChange(next)}
       />
-      <ListRowLayout icon="info.circle" label="Release" detail={state.runtimeVersion} />
-      <ListRowLayout icon="git.commit" label="Running" detail={runningLabel} />
+      <ListRowLayout
+        icon="info.circle"
+        label={gt({ context: "noun, app version" })`Release`}
+        detail={state.runtimeVersion}
+      />
+      <ListRowLayout
+        icon="git.commit"
+        label={gt({ context: "label for the app bundle in use" })`Running`}
+        detail={runningLabel}
+      />
       {needsReload(state) ? (
         <SettingsRow
           icon="arrow.clockwise"
-          label={phase === "restarting" ? "Restarting…" : reloadLabel}
+          label={phase === "restarting" ? gt`Restarting…` : reloadLabel}
           disabled={phase !== "idle"}
           onPress={() => void handleReload()}
         />
       ) : null}
     </SettingsSection>
   );
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

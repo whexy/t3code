@@ -16,7 +16,7 @@ import {
   type SettingsSecretValue,
 } from "@t3tools/contracts";
 import { cloudSpeechDisclosure } from "@t3tools/shared/speechCopy";
-import { useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
@@ -63,6 +63,7 @@ export function WhisperVoiceConfiguration({
   active: boolean;
   close: () => void;
 }) {
+  const gt = useGT();
   const messages = useMessages();
   const id = environment.environmentId;
   const formId = useId();
@@ -76,7 +77,7 @@ export function WhisperVoiceConfiguration({
     (settings) => settings.cloudSpeechCredentials.whisper,
   );
   const sources = useSecretSources(id);
-  const locks = whisperEndpointLocks(useManagedPolicy(id));
+  const locks = whisperEndpointLocks(useManagedPolicy(id), messages);
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
     label: "save Whisper endpoint",
     reportFailure: false,
@@ -133,7 +134,7 @@ export function WhisperVoiceConfiguration({
     const result = await updateSettings({ environmentId: id, input: { patch } });
     setBusy(false);
     if (result._tag !== "Success")
-      return setError("Couldn’t save this change. Check your connection and try again.");
+      return setError(gt`Couldn’t save this change. Check your connection and try again.`);
     refresh();
     commit?.();
     close();
@@ -165,32 +166,32 @@ export function WhisperVoiceConfiguration({
           <DialogTitle>
             {remove
               ? removesEndpoint
-                ? "Remove the Whisper-compatible endpoint?"
-                : "Remove the Whisper endpoint’s API key?"
+                ? gt`Remove the Whisper-compatible endpoint?`
+                : gt`Remove the Whisper endpoint’s API key?`
               : active
-                ? "Manage Whisper-compatible endpoint"
-                : "Use a Whisper-compatible endpoint for dictation?"}
+                ? gt`Manage Whisper-compatible endpoint`
+                : gt`Use a Whisper-compatible endpoint for dictation?`}
           </DialogTitle>
           <DialogDescription>
             {remove
               ? removesEndpoint
-                ? `Everyone using it for dictation on ${environment.label} will lose access.`
-                : `Dictation on ${environment.label} will reach the endpoint without a key.`
+                ? gt`Everyone using it for dictation on ${{ environment: environment.label }} will lose access.`
+                : gt`Dictation on ${{ environment: environment.label }} will reach the endpoint without a key.`
               : cloudSpeechDisclosure("whisper", environment.label, messages)}
           </DialogDescription>
         </DialogHeader>
         {!remove && (
           <DialogPanel>
             {!connected ? (
-              <p>Connect to {environment.label} with dictation access to continue.</p>
+              <p>{gt`Connect to ${{ environment: environment.label }} with dictation access to continue.`}</p>
             ) : AsyncResult.isFailure(presence) ? (
               <Button size="sm" variant="outline" onClick={refresh}>
-                Retry loading the endpoint
+                {gt`Retry loading the endpoint`}
               </Button>
             ) : !AsyncResult.isSuccess(presence) || !presence.value ? (
-              <p role="status">Checking the endpoint…</p>
+              <p role="status">{gt`Checking the endpoint…`}</p>
             ) : ready === undefined ? (
-              <p>Update {environment.label} to use a Whisper-compatible endpoint.</p>
+              <p>{gt`Update ${{ environment: environment.label }} to use a Whisper-compatible endpoint.`}</p>
             ) : canManage ? (
               <form
                 id={formId}
@@ -204,7 +205,7 @@ export function WhisperVoiceConfiguration({
               >
                 <fieldset disabled={busy} className="contents">
                   <div className="grid gap-1.5">
-                    <Label htmlFor={`${formId}-url`}>Endpoint URL</Label>
+                    <Label htmlFor={`${formId}-url`}>{gt`Endpoint URL`}</Label>
                     <Input
                       id={`${formId}-url`}
                       type="url"
@@ -220,12 +221,14 @@ export function WhisperVoiceConfiguration({
                     <p className="text-sm text-muted-foreground">
                       {locks.url ??
                         (urlInvalid
-                          ? "Enter a full http(s) URL without credentials."
-                          : "Recordings are posted to this exact URL.")}
+                          ? gt`Enter a full http(s) URL without credentials.`
+                          : gt`Recordings are posted to this exact URL.`)}
                     </p>
                   </div>
                   <div className="grid gap-1.5">
-                    <Label htmlFor={`${formId}-model`}>Model</Label>
+                    <Label htmlFor={`${formId}-model`}>{gt({
+                      context: "speech-to-text model setting",
+                    })`Model`}</Label>
                     <Input
                       id={`${formId}-model`}
                       autoComplete="off"
@@ -237,7 +240,9 @@ export function WhisperVoiceConfiguration({
                     {locks.model && <p className="text-sm text-muted-foreground">{locks.model}</p>}
                   </div>
                   <div className="grid gap-1.5">
-                    <Label htmlFor={`${formId}-streaming-url`}>Streaming URL (optional)</Label>
+                    <Label
+                      htmlFor={`${formId}-streaming-url`}
+                    >{gt`Streaming URL (optional)`}</Label>
                     <Input
                       id={`${formId}-streaming-url`}
                       type="url"
@@ -252,18 +257,18 @@ export function WhisperVoiceConfiguration({
                     <p className="text-sm text-muted-foreground">
                       {locks.streamingUrl ??
                         (streamingUrlInvalid
-                          ? "Enter a full wss:// URL without credentials."
-                          : "When set, audio streams while you speak, so text is ready soon after you stop.")}
+                          ? gt`Enter a full wss:// URL without credentials.`
+                          : gt`When set, audio streams while you speak, so text is ready soon after you stop.`)}
                     </p>
                   </div>
                   <div className="grid gap-1.5">
                     <Label htmlFor={`${formId}-key`}>
-                      {hasKey ? "Replace API key" : "API key (optional)"}
+                      {hasKey ? gt`Replace API key` : gt`API key (optional)`}
                     </Label>
                     <SecretSourceInput
                       id={`${formId}-key`}
-                      aria-label="Whisper endpoint API key"
-                      placeholder="Enter API key"
+                      aria-label={gt`Whisper endpoint API key`}
+                      placeholder={gt`Enter API key`}
                       environmentId={id}
                       configured={Boolean(hasKey) && !isSecretReference(storedKey)}
                       maxLength={4096}
@@ -275,21 +280,22 @@ export function WhisperVoiceConfiguration({
                     />
                     <p className="text-sm text-muted-foreground">
                       {typeof credential === "string" && !isApiKey(credential)
-                        ? "Enter an API key, not a URL or secret reference."
+                        ? gt`Enter an API key, not a URL or secret reference.`
                         : hasKey
-                          ? "Leave blank to keep the saved key. It is sent as a Bearer token."
-                          : `Only for an endpoint that asks for one. It is sent as a Bearer token, and anyone with dictation access to ${environment.label} can use it.`}
+                          ? gt`Leave blank to keep the saved key. It is sent as a Bearer token.`
+                          : gt`Only for an endpoint that asks for one. It is sent as a Bearer token, and anyone with dictation access to ${{ environment: environment.label }} can use it.`}
                     </p>
                   </div>
                 </fieldset>
               </form>
             ) : ready ? (
               <p className="text-sm text-muted-foreground">
-                Sends recordings to {endpoint.url || "the configured endpoint"}. This choice applies
-                only to this device. Choose Off to stop sharing.
+                {endpoint.url
+                  ? gt`Sends recordings to ${{ url: endpoint.url }}. This choice applies only to this device. Choose Off to stop sharing.`
+                  : gt`Sends recordings to the configured endpoint. This choice applies only to this device. Choose Off to stop sharing.`}
               </p>
             ) : (
-              <p>Ask an administrator on {environment.label} to set up the endpoint.</p>
+              <p>{gt`Ask an administrator on ${{ environment: environment.label }} to set up the endpoint.`}</p>
             )}
           </DialogPanel>
         )}
@@ -308,12 +314,12 @@ export function WhisperVoiceConfiguration({
                 disabled={busy}
                 onClick={() => setRemove(true)}
               >
-                {removesEndpoint ? "Remove endpoint…" : "Remove API key…"}
+                {removesEndpoint ? gt`Remove endpoint…` : gt`Remove API key…`}
               </Button>
             </div>
           )}
           <Button type="button" size="sm" variant="outline" disabled={busy} onClick={close}>
-            Cancel
+            {gt`Cancel`}
           </Button>
           {connected &&
             (remove ? (
@@ -339,11 +345,11 @@ export function WhisperVoiceConfiguration({
                   )
                 }
               >
-                {removesEndpoint ? "Remove endpoint" : "Remove API key"}
+                {removesEndpoint ? gt`Remove endpoint` : gt`Remove API key`}
               </Button>
             ) : canManage && ready !== undefined ? (
               <Button type="submit" form={formId} size="sm" disabled={busy || !canSave}>
-                {active ? "Save" : "Save and enable"}
+                {active ? gt`Save` : gt`Save and enable`}
               </Button>
             ) : ready && !active ? (
               <Button
@@ -354,7 +360,7 @@ export function WhisperVoiceConfiguration({
                   close();
                 }}
               >
-                Use Whisper-compatible
+                {gt`Use Whisper-compatible`}
               </Button>
             ) : null)}
         </DialogFooter>

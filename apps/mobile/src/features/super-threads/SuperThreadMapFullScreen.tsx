@@ -1,4 +1,5 @@
 import type { SuperThreadMap as SuperThreadMapState, SuperThreadMember } from "@t3tools/contracts";
+import { useGT } from "gt-react-native";
 import { useMemo, useRef, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -69,6 +70,7 @@ function FullScreenMap(props: {
   readonly onClose: () => void;
   readonly onOpenThread: (thread: SuperThreadMember) => void;
 }) {
+  const gt = useGT();
   const insets = useSafeAreaInsets();
   const [viewport, setViewport] = useState<{
     readonly width: number;
@@ -94,21 +96,21 @@ function FullScreenMap(props: {
         <SheetHeader
           presentation="inline"
           title={props.title}
-          subtitle="Map"
+          subtitle={gt({ context: "noun, a super thread's task map" })`Map`}
           onClose={props.onClose}
-          accessibilityLabel="Close the map"
+          accessibilityLabel={gt`Close the map`}
           actions={
             fitsAlready
               ? []
               : [
                   view.whole
                     ? {
-                        accessibilityLabel: "Zoom in to read",
+                        accessibilityLabel: gt`Zoom in to read`,
                         icon: "arrow.up.left.and.arrow.down.right",
                         onPress: () => setView({ generation: view.generation + 1, whole: false }),
                       }
                     : {
-                        accessibilityLabel: "Show the whole map",
+                        accessibilityLabel: gt`Show the whole map`,
                         icon: "arrow.down.right.and.arrow.up.left",
                         onPress: () => setView({ generation: view.generation + 1, whole: true }),
                       },
@@ -116,7 +118,7 @@ function FullScreenMap(props: {
           }
         />
         <View
-          accessibilityLabel="Task map"
+          accessibilityLabel={gt`Task map`}
           className="flex-1 bg-screen"
           onLayout={(event) => {
             const { width, height } = event.nativeEvent.layout;
@@ -154,7 +156,7 @@ function FullScreenMap(props: {
             </Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Close details"
+              accessibilityLabel={gt`Close details`}
               onPress={() => setShownNodeId(null)}
               className="size-11 items-center justify-center"
               style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}

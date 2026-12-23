@@ -1,7 +1,7 @@
-/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import { useNavigation } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { useGT } from "gt-react-native";
 
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import {
@@ -24,6 +24,7 @@ export function useSuperThreadPanel(props: {
   readonly items: ReadonlyArray<AppBarMenuItem>;
   readonly panes: ReadonlyArray<InspectorPane>;
 } {
+  const gt = useGT();
   const { thread } = props;
   const navigation = useNavigation();
   const { showInspector, toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
@@ -39,7 +40,7 @@ export function useSuperThreadPanel(props: {
       : [
           {
             id: "super-thread",
-            title: "Super thread",
+            title: gt`Super thread`,
             icon: "point.3.connected.trianglepath.dotted",
             selected: visible,
             onPress: visible

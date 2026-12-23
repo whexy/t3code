@@ -8149,6 +8149,63 @@
   "db50d2b507e02eee": "Nie udało się znaleźć punktu końcowego środowiska.",
   "4ae4eca99dafb0dc": "To urządzenie czeka na zatwierdzenie na hoście.",
   "c168c9fffdde7ad8": "Środowisko nie mogło autoryzować połączenia.",
+  "130aaa8b4d3e57fa": [["label"], ": ", ["reason"]],
+  "093378f74a6c3b35": [["label"], ": ", ["reason"], "."],
+  "714e9c166d9547fe": ["Już sparowane: ", ["environments"], "."],
+  "ee0d9b6cfc3e87ae": ["Sparowano ", ["environment"]],
+  "1a2300b4b33302fa": ["Już sparowano z ", ["environment"]],
+  "6947b92915a76e0b": ["Nie udało się sparować ", ["environment"]],
+  "b7e9789b3e82d134": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Nie udało się sparować ", ["count"], " środowisk"],
+        "many": ["Nie udało się sparować ", ["count"], " środowisk"],
+        "one": ["Nie udało się sparować ", ["count"], " środowiska"],
+        "other": ["Nie udało się sparować ", ["count"], " środowiska"]
+      }
+    ]
+  ],
+  "e598ad466d4ac807": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Sparowano ", ["paired"], " z ", ["count"], " środowisk"],
+        "many": ["Sparowano ", ["paired"], " z ", ["count"], " środowisk"],
+        "one": ["Sparowano ", ["paired"], " z ", ["count"], " środowiska"],
+        "other": ["Sparowano ", ["paired"], " z ", ["count"], " środowiska"]
+      }
+    ]
+  ],
+  "8f1646e377e72360": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Już sparowano ze wszystkimi ", ["count"], " środowiskami"],
+        "many": ["Już sparowano ze wszystkimi ", ["count"], " środowiskami"],
+        "one": ["Już sparowano z ", ["count"], " środowiskiem"],
+        "other": ["Już sparowano ze wszystkimi ", ["count"], " środowiskami"]
+      }
+    ]
+  ],
+  "ab175f4aae371674": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Sparowano ", ["count"], " środowiska"],
+        "many": ["Sparowano ", ["count"], " środowisk"],
+        "one": ["Sparowano ", ["count"], " środowisko"],
+        "other": ["Sparowano ", ["count"], " środowiska"]
+      }
+    ]
+  ],
+  "b0680bebd1272442": "To nie jest link parowania",
+  "e3adf1c688ee28f6": "Nie udało się połączyć z tym środowiskiem",
+  "9a514fe6cb81f5ba": "Ten link parowania został już użyty lub wygasł",
   "306dc7a7b3d1ea18": [["host"], " zawiśł na ", ["seconds"], " s"],
   "3fefb8cc98706b0e": [
     "Jego CPU jest przeciążony (obciążenie ",
@@ -8834,6 +8891,25 @@
   ],
   "cb0cedce492117a7": "Z pamięci podręcznej",
   "37c2334897cd002b": ["Faza ", ["number"]],
+  "8e00706c54db167f": "Potrzebuje Ciebie",
+  "e74b79e5aacbcf63": "Niepowodzenie",
+  "424bdfd9228304c4": "Porzucone",
+  "cfc1b9bbb3705d4c": "W toku",
+  "5688edfd37cf53fe": "Zablokowane",
+  "7df199da73218550": "Gotowe",
+  "6297256aa23e6fc6": "Aktywne",
+  "7ddb943026850fb4": "Zaplanowane",
+  "8072ecc27c10f2a8": ["Czeka na Ciebie: ", ["count"]],
+  "7f8197d64f1c635a": ["Nieudane: ", ["count"]],
+  "56cf6361b22d48c5": ["Porzucone: ", ["count"]],
+  "0196c4440e8c7380": ["W toku: ", ["count"]],
+  "1ff3e65591af2ee8": ["Zablokowane: ", ["count"]],
+  "0ee01105e9dd390a": ["Gotowe: ", ["count"]],
+  "7293ee8fb3ac982a": ["Aktywne: ", ["count"]],
+  "9e85da1551fc0bc0": ["Zaplanowane: ", ["count"]],
+  "3020b53b06a5cc76": [["minutes"], " min"],
+  "c22558627b440595": [["hours"], " godz."],
+  "9dde4fb8575e231b": [["hours"], " godz. ", ["minutes"], " min"],
   "8d8b53f61fcb4f53": [
     [
       "count",
@@ -12419,6 +12495,26 @@
     },
     " aby dodać jedno."
   ],
+  "5ef29f6a9c459fac": "Pokazuje kod, który paruje inne urządzenie ze wszystkimi Twoimi środowiskami.",
+  "7fcab52e6bac9ac8": "Nie udało się utworzyć kodu parowania.",
+  "f8ddb28e46fc5a98": "Tworzenie kodu parowania…",
+  "be6755929e6f4cca": "Nowy kod",
+  "66853eaf81faef10": "Ten kod wygasł. Utwórz nowy.",
+  "572d3bc637b24c4a": "Żadne środowisko nie mogło utworzyć kodu parowania.",
+  "bf1c2e857c86eafa": ["Kod parowania ", ["number"], " z ", ["total"]],
+  "95d855dfc0ec30bf": "Kod parowania dla Twoich środowisk",
+  "91d14d72475c13db": "Poprzedni kod",
+  "c924fb68635ba767": ["Kod ", ["number"], " z ", ["total"]],
+  "f63576632439aa2a": "Następny kod",
+  "07a35f031cf1375f": "Na drugim urządzeniu otwórz „Dodaj środowisko” i zeskanuj kody po kolei albo wklej tam link.",
+  "dd9facdb3dbe7414": "Na drugim urządzeniu zeskanuj to w „Dodaj środowisko” albo wklej tam link.",
+  "3b0aa870a56e2e11": [
+    "Jednorazowy. Wygasa o ",
+    ["time"],
+    ". Daje dostęp do wszystkich środowisk uwzględnionych poniżej."
+  ],
+  "c4c8b5aab3fd01ec": "Uwzględnione",
+  "53b662fae4c6403b": "Pominięte",
   "b745d481a18e6108": "Wyłączone",
   "c0c0088eed04bdaa": "Zachowuj żądania kontroli wersji na tym środowisku.",
   "66767f7dc1521327": "Czytaj PR-y",
@@ -12433,6 +12529,45 @@
   "98ea6718b81be04d": ["Uprawnienia dla ", ["environment"], " uległy zmianie"],
   "84e3d9146dd3e79f": "To połączenie nadal używa starych uprawnień, więc niektóre akcje mogą już być niedostępne. Sparuj ponownie nowym łączem z potrzebnymi Ci uprawnieniami.",
   "c3aeaa45820bf6e8": "Rozumiem",
+  "c4e2ff1e38a66d38": ["Parowanie kodu ", ["number"], " z ", ["total"], "…"],
+  "e546e45ec5b51197": [
+    "Nie udało się sparować kodu ",
+    ["number"],
+    " z ",
+    ["total"],
+    ". Zeskanuj go ponownie."
+  ],
+  "537f99212d9dd759": [
+    "Kod ",
+    ["number"],
+    " z ",
+    ["total"],
+    ": ",
+    ["outcome"],
+    ". Zeskanuj kod ",
+    ["next"],
+    "."
+  ],
+  "20be65dfa2477f80": "Nie udało się sparować ze środowiskami.",
+  "12319941b4ac69b1": [
+    ["outcome"],
+    ". Zeskanuj lub wklej kod ponownie, aby spróbować jeszcze raz."
+  ],
+  "0e16681c72e27f2d": [
+    ["outcome"],
+    ". Zeskanuj ponownie kody ",
+    ["codes"],
+    ", aby spróbować jeszcze raz."
+  ],
+  "c38fb73b26299d3f": [
+    ["outcome"],
+    ". Zeskanuj ponownie kod ",
+    ["codes"],
+    ", aby spróbować jeszcze raz."
+  ],
+  "ce80edb6b918a5ab": "Ten link paruje kilka środowisk. Aby dodać trasę, użyj linku parowania jednego środowiska.",
+  "658e381de3314936": ["Kod ", ["number"], " z ", ["total"], " jest już gotowy."],
+  "3a8fbcb4140dc7b9": "Ten kod jest już gotowy.",
   "31951cb0a84889e1": "Ekran główny",
   "a24a6ab86b80bbe6": "Zmaksymalizuj urządzenie",
   "fbe5b2ed4be9d1cc": "Ukryj sterowanie urządzeniem",
@@ -13454,8 +13589,14 @@
   ],
   "8555dc2bbbcff497": "Dyktowanie na tym urządzeniu wymaga Androida 12 lub nowszego i usług mowy Google obsługujących Twój język. Wprowadzanie głosowe klawiatury jest osobne.",
   "f643b88554b29310": "Dyktowanie na tym urządzeniu wymaga iOS 26 lub nowszego, obsługiwanego urządzenia i obsługiwanego języka. Dyktowanie klawiatury jest osobne.",
+  "ab732b0fa2fbcd09": "Transkrypcja na bieżąco",
+  "ee06631d954671d1": "Transkrybuje w trakcie nagrywania. Wyłącz, aby transkrybować po zatrzymaniu, co może pomóc, gdy transkrypcja na żywo nie nadąża.",
+  "8fa4062d32019264": "Ten model nie obsługuje natywnego streamowania.",
   "e24e7413a7f190ff": "Wprowadzanie głosowe używa pierwszego połączonego mikrofonu z tej listy. Mikrofon przewodowy lub Bluetooth jest dodawany po nazwie przy pierwszym dyktowaniu z nim połączonym; do tego czasu jest w Inne. Przesuń w lewo nazwany mikrofon, aby go zapomnieć. Android może nadal używać innego mikrofonu, jeśli preferowanego nie da się skierować.",
   "a8d3f1c412a28aa6": "Wprowadzanie głosowe używa pierwszego połączonego mikrofonu z tej listy. Mikrofon przewodowy lub Bluetooth jest dodawany po nazwie przy pierwszym dyktowaniu z nim połączonym; do tego czasu jest w Inne. Przesuń w lewo nazwany mikrofon, aby go zapomnieć.",
+  "9672487a555c8e95": "Czyszczenie",
+  "d2e33d2324e87ae2": "Wysyła transkrypcję i pobliski tekst szkicu, nigdy audio, do modelu czyszczenia środowiska szkicu. Wybierz ten model w ustawieniach głosu środowiska.",
+  "745975a3581da25c": "Czyszczenie transkrypcji",
   "149b7764c5cbf7b3": [["title"], ", ", ["kind"], ", ", ["position"], " z ", ["count"]],
   "a71ffae963a09dca": "Wybierz ustawienie",
   "d7b41088e0164ff1": "Przeciągnij tu element, aby go ukryć.",
@@ -13503,6 +13644,31 @@
     },
     "% błędu)"
   ],
+  "df6ef4b2c7281b3b": "Nie udało się zapisać punktu końcowego",
+  "bab3015c5f978c87": "Punkt końcowy",
+  "1e15b6eeec0bbc55": "Wpisz pełny adres URL http(s) bez danych logowania.",
+  "8ceb4076efe62d20": "Wpisz pełny adres URL do streamingu wss:// bez danych logowania albo pozostaw puste.",
+  "19ab38081f183aee": "Wyszarzonych pól nie można tu zmienić.",
+  "b9ce8e852a5393c2": "Nagrania są wysyłane dokładnie na ten adres URL z poniższym modelem. Opcjonalny adres URL do streamingu wss:// pozwala wersji webowej i desktopowej wysyłać dźwięk w trakcie mówienia.",
+  "110b7e146d7e045d": "Adres URL punktu końcowego Whisper",
+  "e6931596f24ab00a": "Model Whisper",
+  "f8fe0331e089d9dc": "Adres URL do streamingu Whisper",
+  "1e51148779b34471": "Adres URL do streamingu (opcjonalnie, wss://)",
+  "88f5cba93a760f4f": "Klucz API (opcjonalnie)",
+  "d410ba6ddb428c8c": [
+    "Tylko dla punktu końcowego, który go wymaga. Jest wysyłany jako token Bearer i może go używać każdy, kto ma dostęp do dyktowania w ",
+    ["environment"],
+    "."
+  ],
+  "981f578abf8f1be8": "Odwołanie do klucza API punktu końcowego Whisper",
+  "c7ec163ddf52506e": "Klucz API punktu końcowego Whisper",
+  "9dfb9fee1aa5a447": "Usuń punkt końcowy ze środowiska",
+  "dbdc6724e0998dd7": "Usuń klucz API",
+  "6c7f6c8da06dc432": ["Usunąć punkt końcowy zgodny z Whisper z ", ["environment"], "?"],
+  "6c7c9c53aa995d17": "Usuń punkt końcowy",
+  "349b88b61c615bb9": ["Usunąć klucz API punktu końcowego Whisper z ", ["environment"], "?"],
+  "358620f915e9e3c4": "Dyktowanie będzie łączyć się z punktem końcowym bez klucza.",
+  "5888dd007332a8f5": "Poproś administratora o skonfigurowanie punktu końcowego",
   "ac6e291d0364e865": ["Nie udało się sprawdzić wydań (", ["status"], "). Spróbuj ponownie."],
   "fd5639b545281ae6": "Nie udało się sprawdzić aktualizacji.",
   "caa740edef55246a": "Sprawdzanie aktualizacji przekroczyło czas. Spróbuj ponownie.",
@@ -13581,6 +13747,56 @@
   "349238065faa8a28": ["Nie udało się określić rozmiaru '", ["name"], "'."],
   "bcf3678c7b69f65d": "Jeden udostępniony element nie był obsługiwanym obrazem.",
   "605b0c558dad1c54": ["'", ["name"], "' nie jest obsługiwanym typem obrazu."],
+  "9c95abb5ec1d0e96": "Koordynuj wątki w różnych projektach",
+  "ec995772023006bb": "Nie udało się rozpocząć superwątku",
+  "a65327f4ddcbaafc": "Superwątki wymagają grup wątków na tej maszynie.",
+  "ef843a7ecb2093b2": "Opisz cel. Jego agent uruchomi wątki w Twoich projektach i rozrysuje plan.",
+  "4bee410927b9b65c": "Włącz grupy wątków",
+  "982fab5f18926932": [["title"], ", ", ["status"], ", nowe od ostatniego sprawdzenia"],
+  "b566fc06f9cb2169": "Pokazuje szczegóły",
+  "45a5bbd83ba89487": "Otwiera powiązany wątek",
+  "68abaaf9a43c335b": "Agent nie rozrysował jeszcze żadnych zadań.",
+  "dd6316c05ad584a6": "Mapa zadań",
+  "e772682a326f6b66": "Mapa",
+  "5a9532f7bebfbd28": "Zamknij mapę",
+  "ccff4cbf0057370f": "Powiększ, aby czytać",
+  "30b018f62207f40c": "Pokaż całą mapę",
+  "bf0d72f1d1aae1e4": "Zamknij szczegóły",
+  "cd47b5348c7cb06e": [["status"], " · jeden wątek jest nieosiągalny"],
+  "ec5f399588aa4939": "Agent nie dodał żadnych notatek.",
+  "667f5da1ac9e6ee6": "Wątek, z którym to urządzenie nie może się teraz połączyć",
+  "0624f2051a202ce2": ["Powiązane z ", ["title"]],
+  "08aa6ebe58420ec1": ["Czeka na ", ["title"]],
+  "ec16a09192911931": [["title"], " czeka na to"],
+  "dabb197f2fb9a3af": "Powiązane zadania",
+  "1be7ec199d635d16": "Superwątek",
+  "225d8552173a2303": "Otwórz mapę na pełnym ekranie",
+  "c14e5e4a50ac8532": "To nie jest superwątek",
+  "11a98eddbde68f5b": "Ten wątek nie ma mapy zadań.",
+  "bf5053d6faabe4d0": "Cel",
+  "d782338cfb1777f0": "Wczytywanie planu…",
+  "09ddee29724ace1f": "Nie ma jeszcze celu. Agent zapisze go, gdy będzie miał plan.",
+  "9970842fee175383": "Plan zmienił się od ostatniego sprawdzenia",
+  "7aacfe7c70f11a20": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Plan zmienił się ", ["count"], " razy od ostatniego sprawdzenia"],
+        "many": ["Plan zmienił się ", ["count"], " razy od ostatniego sprawdzenia"],
+        "one": ["Plan zmienił się ", ["count"], " raz od ostatniego sprawdzenia"],
+        "other": ["Plan zmienił się ", ["count"], " razy od ostatniego sprawdzenia"]
+      }
+    ]
+  ],
+  "f097daf27e5e928f": [["reason"], " · usunięto: ", ["items"]],
+  "d6d6da6955245845": "Wróć do mapy",
+  "f311209e30c985f6": ["Alarm co ", ["interval"]],
+  "9466e35d7128cbdd": "Odliczanie zacznie się po zakończeniu tej tury",
+  "4341435efee84463": ["Następne sprawdzenie do ", ["time"]],
+  "e9b7b38917b433ed": "Pokaż cały cel",
+  "65c8a6ad3967a16e": "Wątki uruchomione przez agenta dołączają do jego grupy i pojawiają się tutaj.",
+  "c8d9c14603c36316": "Poza mapą",
   "06714781700eb884": "Wyświetlanie wyjścia terminala.",
   "a2921f05005996dc": "Terminal natywny jest niedostępny. Korzystam z tekstowego zamiennika.",
   "44cf6b259a833938": "Otwórz terminal, aby uruchomić powłokę.",
@@ -14104,6 +14320,9 @@
   "0492d000917ad57f": "Twój prompt zawiera w tekście „ultrathink”. Usuń to, aby zmienić tę opcję.",
   "cd31d4062208981f": "Wszyscy dostawcy",
   "7e1628e78b2e4870": "Opcje",
+  "9f2a43af80632028": "Nowy czat boczny",
+  "90b1480474c08321": "Nie ma jeszcze czatów bocznych",
+  "e00d3a5841d2ccdc": "Zadaj poboczne pytanie, podczas gdy ten wątek dalej pracuje.",
   "33b3a991b631fde5": ["Otwórz czat boczny ", ["title"]],
   "fb66d39aaa1fec32": ["Otwórz czat boczny ", ["title"], ", wymaga zatwierdzenia"],
   "3ed6c4abd72e6b31": ["Otwórz czat boczny ", ["title"], ", wymaga danych"],
@@ -14214,6 +14433,30 @@
   "432b9348e3be0d06": "Serwer nie mógł przygotować triage.",
   "d709f5b9ca38b7d9": "Wysyłanie…",
   "55122b5dbc32e6d1": "Wykrywanie dostawców nie powiodło się.",
+  "a697aa18a2a93569": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " czaty boczne wymagają zatwierdzenia"],
+        "many": [["count"], " czatów bocznych wymaga zatwierdzenia"],
+        "one": [["count"], " czat boczny wymaga zatwierdzenia"],
+        "other": [["count"], " czatu bocznego wymaga zatwierdzenia"]
+      }
+    ]
+  ],
+  "9e1091c87773bd81": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " czaty boczne czekają na odpowiedź"],
+        "many": [["count"], " czatów bocznych czeka na odpowiedź"],
+        "one": [["count"], " czat boczny czeka na odpowiedź"],
+        "other": [["count"], " czatu bocznego czeka na odpowiedź"]
+      }
+    ]
+  ],
   "346e42415ac6d374": "Wcześniejsze wyjście niewyświetlone",
   "fcbb0fb807f28ffe": "Pokaż konto dostawcy",
   "ee1504893044fff8": "Maksymalizuj wątek",
@@ -14399,6 +14642,19 @@
   "96e3b0357ff09b65": ["Wpisz ", ["command"], " zamiast tego."],
   "bd3eb121e41826a9": "Nie udało się załadować szkiców.",
   "2fb50136186574af": "Triage",
+  "355edb1c86402d5e": "Nie udało się przełączyć aktualizacji",
+  "5e2b7ffd23b0f3f2": "Nie udało się pobrać aktualizacji dev",
+  "6e69d22011c419fe": "Nie ma jeszcze aktualizacji dev",
+  "01352a2b0536f1cc": ["Dla ", ["release"], " nie opublikowano jeszcze niczego z dev."],
+  "60def29c726f9eb4": "Nie udało się uruchomić ponownie",
+  "9350424e71a2d256": ["Dev · ", ["build"]],
+  "b73df96c8f8c74bd": "Wbudowany",
+  "de185cc99c2f627f": ["Przeładuj do dev · ", ["build"]],
+  "32ef7b767a78fdaf": "Przeładuj do wbudowanego pakietu",
+  "b734cf364e905a5b": "Aktualizacje dev",
+  "696aa98e11e94897": "Kompilacje klienta z gałęzi dev dla tego wydania. Działają od następnego uruchomienia; wyłączenie przywraca pakiet dostarczony z tą kompilacją.",
+  "2aeb163fb5ddb59d": "Wydanie",
+  "227f7d3a9f587898": "Uruchomiony",
   "ca910cc23088a216": "Nie udało się pobrać aktualizacji.",
   "2c04f3c4fc32a199": "Nie udało się zapisać stanu oczekujących.",
   "e73066565ec617af": "Pobrano, ale nie udało się ponownie uruchomić aplikacji.",
@@ -14563,6 +14819,7 @@
   "d1c32e217a2344a5": "Skanowanie transkrypcji dostawców…",
   "49c4cd88ca4d260a": "Brak aktywności w tym oknie.",
   "a3edb5a4f8bb2dce": "Odrzuć błąd wejścia głosowego",
+  "1729510a38d64340": "Transkrypcja na żywo",
   "e530f384a0d19632": "Anuluj dyktowanie",
   "27462e1470f4846e": "Przygotowywanie wejścia głosowego",
   "9aeb601a0c4445ad": "Pomiń czyszczenie",
@@ -14571,6 +14828,7 @@
   "7b24d6356be51736": "Rozpocznij dyktowanie",
   "6cd19936ba9f9f89": "Ponów dyktowanie",
   "136e886dfbe5951a": "Rejestrator głosu nie jest gotowy. Spróbuj ponownie.",
+  "f8ae85c23297e07c": "Ten mikrofon nie może przesyłać strumieniowo dźwięku do transkrypcji na żywo.",
   "8aa3e3ac3bbc5255": "Zaktualizuj T3 Code, aby transkrybować na środowisku.",
   "938f5efb7e51aab1": "Czyszczenie",
   "60fbd9ca94b40a70": ["Powód dla ", ["title"]],
