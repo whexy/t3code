@@ -3,6 +3,7 @@ import { composerDraftHasUserContent, useComposerDraftStore } from "~/composerDr
 import { resolveEnvironmentMachineKind, type ScopedProjectRef } from "@t3tools/contracts";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { T, useGT } from "gt-react";
 import { FolderIcon, FolderPlusIcon, NetworkIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
@@ -15,6 +16,7 @@ import { useOrderWhileOpen } from "~/hooks/useOrderWhileOpen";
 import { useProjectPin } from "~/hooks/useProjectGroupUpdate";
 import { useScratchProject } from "~/hooks/useScratchProject";
 import { useClientSettings } from "~/hooks/useSettings";
+import { textDirection } from "~/textDirection";
 import { hasExplicitComposerModelSelection } from "~/lib/chatThreadActions";
 import {
   deriveLogicalProjectKeyFromSettings,
@@ -62,6 +64,8 @@ import {
 const ADD_PROJECT_VALUE = "add-project";
 const NO_PROJECT_VALUE = "no-project";
 const SUPER_THREAD_VALUE = "super-thread";
+// Fork-only super thread UI, English until translated.
+const SUPER_THREAD_LABEL = "Super thread";
 
 interface PickerItem {
   readonly value: string;
@@ -80,6 +84,7 @@ export function DraftProjectPicker({
   activeProjectRef,
   activeProjectTitle,
 }: DraftProjectPickerProps) {
+  const gt = useGT();
   const projects = useProjects();
   const { environments } = useEnvironments();
   const providersByEnvironment = useEnvironmentProviders();
@@ -159,10 +164,10 @@ export function DraftProjectPicker({
       ...(scratchWorkspaceRoot === null
         ? []
         : [
-            { value: NO_PROJECT_VALUE, label: "No project" },
-            { value: SUPER_THREAD_VALUE, label: "Super thread" },
+            { value: NO_PROJECT_VALUE, label: gt`No project` },
+            { value: SUPER_THREAD_VALUE, label: SUPER_THREAD_LABEL },
           ]),
-      { value: ADD_PROJECT_VALUE, label: "Add project" },
+      { value: ADD_PROJECT_VALUE, label: gt`Add project` },
     ],
     (item) => item.value,
     pickerOpen,
@@ -275,10 +280,10 @@ export function DraftProjectPicker({
   };
 
   const triggerName = isSuperDraft
-    ? "Super thread"
+    ? SUPER_THREAD_LABEL
     : isScratchDraft
-      ? "No project"
-      : (activeProjectTitle ?? "Choose a project");
+      ? gt`No project`
+      : (activeProjectTitle ?? gt`Choose a project`);
   const triggerIcon = isSuperDraft ? (
     <NetworkIcon className="size-3 shrink-0" aria-hidden="true" />
   ) : activeProjectGroup && !isScratchDraft ? (
@@ -296,7 +301,7 @@ export function DraftProjectPicker({
         data-composer-context-control
       >
         <FolderPlusIcon className="size-3 shrink-0" aria-hidden="true" />
-        <ComposerContextLabel>{activeProjectTitle ?? "Add a project"}</ComposerContextLabel>
+        <ComposerContextLabel>{activeProjectTitle ?? gt`Add a project`}</ComposerContextLabel>
       </ComposerControl>
     );
   }
@@ -348,7 +353,8 @@ export function DraftProjectPicker({
           render={
             <ComboboxTrigger
               render={<ComposerControl size="xs" />}
-              aria-label="Project"
+              // A combobox is named only by attributes, never by the project name inside it.
+              aria-label={triggerName}
               data-draft-project-trigger=""
               data-composer-context-control
               className="min-w-0 max-w-full active:scale-100"
@@ -358,7 +364,9 @@ export function DraftProjectPicker({
           {triggerIcon}
           <ComposerContextLabel>{triggerName}</ComposerContextLabel>
         </TooltipTrigger>
-        <TooltipPopup side="top">{triggerName}</TooltipPopup>
+        <TooltipPopup side="top" dir={textDirection(triggerName)}>
+          {triggerName}
+        </TooltipPopup>
       </Tooltip>
       <ComboboxPopup
         align="start"
@@ -367,8 +375,8 @@ export function DraftProjectPicker({
         {...composerFloatingLayerProps}
       >
         <ComboboxSearchInput
-          aria-label="Search projects"
-          placeholder="Search projects..."
+          aria-label={gt`Search projects`}
+          placeholder={gt`Search projects...`}
           value={pickerQuery}
           onChange={(event) => setPickerQuery(event.target.value)}
           onKeyDown={(event) => {
@@ -382,7 +390,9 @@ export function DraftProjectPicker({
             toggleProjectGroupPin(group);
           }}
         />
-        <ComboboxEmpty>No matching projects.</ComboboxEmpty>
+        <ComboboxEmpty>
+          <T>No matching projects.</T>
+        </ComboboxEmpty>
         <ComboboxList
           footerItems={filteredPickerItems.filter(
             (item) =>
