@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a build step run by vite.config.ts and the dev server, outside the Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- a build step run by vite.config.ts and the dev server, outside the Effect runtime.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeURL from "node:url";
 

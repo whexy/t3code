@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { readPairingAppLink } from "@t3tools/shared/remote";
 import * as Effect from "effect/Effect";
 
@@ -193,6 +193,7 @@ describe("minting on a connected host", () => {
         ),
         Effect.provideService(
           RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
+          // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- the real service needs the relay, cloud session and token stores; minting asks it only to renew the direct session, and any other call must fail
           RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization.of({
             authorizeBearer: () => Effect.die("unexpected"),
             authorizeDpop: () => Effect.die("unexpected"),

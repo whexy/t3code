@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Vite config runs before any Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- Vite config runs before any Effect runtime.
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 

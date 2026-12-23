@@ -1,10 +1,6 @@
 import * as NodeFS from "node:fs";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-vi.mock("../../scripts/lib/public-config.ts", () => ({
-  loadRepoEnv: () => ({ APP_VARIANT: process.env.APP_VARIANT }),
-}));
-
 afterEach(() => {
   vi.unstubAllEnvs();
 });
@@ -12,6 +8,8 @@ afterEach(() => {
 async function loadConfig(env: Record<string, string>) {
   vi.resetModules();
   vi.stubEnv("APP_VARIANT", "preview");
+  // The environment wins over a developer's .env files, which may turn the fork build on.
+  vi.stubEnv("T3CODE_FORK_IOS", "0");
   for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
   return (await import("./app.config.ts")).default;
 }

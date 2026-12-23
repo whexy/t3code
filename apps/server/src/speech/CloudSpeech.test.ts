@@ -461,10 +461,14 @@ it.effect(
             Layer.provideMerge(ServerSettings.ServerSettingsService.layerTest()),
             Layer.provide(FetchHttpClient.layer),
             Layer.provide(
-              Layer.mock(SecretResolver.SecretResolver)({
-                read: () => onRead().pipe(Effect.as(["vault-key"])),
-                invalidate: () => Effect.void,
-              }),
+              Layer.succeed(
+                SecretResolver.SecretResolver,
+                SecretResolver.SecretResolver.of({
+                  read: () => onRead().pipe(Effect.as(["vault-key"])),
+                  label: () => Effect.succeed("Work"),
+                  invalidate: () => Effect.void,
+                }),
+              ),
             ),
           ),
         ),

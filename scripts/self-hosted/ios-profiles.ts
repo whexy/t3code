@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalDate:off globalFetch:off globalTimers:off - A plain Node script the macOS runner runs once per build.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console, effecttsgo/global-date, effecttsgo/global-timers -- A plain Node script the macOS runner runs once per build.
 // Installs the App Store profile of every bundle in an archive and writes the
 // export options that sign with them. Xcode's automatic export signing wants
 // cloud-managed distribution certificates, which an API key gets only with the

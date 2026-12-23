@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- RSA verification and SHA-256 over exact response bytes.
+// oxlint-disable effecttsgo/node-builtin-import -- RSA verification and SHA-256 over exact response bytes.
 import * as NodeCrypto from "node:crypto";
 
 import * as Option from "effect/Option";

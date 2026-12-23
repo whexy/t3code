@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/node-builtin-import -- The Nix build runs this with plain Node, outside any Effect program.
 // Keeps only what the server bundle loads from disk: the runtime externals
 // build-cli-archive.ts stages, and the packages they reach in pnpm's store.
 import * as NodeFS from "node:fs";

@@ -1,7 +1,6 @@
-// @effect-diagnostics globalDate:off - Validates explicit caller dates; never reads the host clock.
+// oxlint-disable effecttsgo/global-date -- Validates explicit caller dates; never reads the host clock.
+import { EnvironmentId, NonNegativeInt } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
-  NonNegativeInt,
   USAGE_CONTRACT_VERSION,
   UsageDay,
   UsagePricing,
@@ -9,7 +8,7 @@ import {
   UsageSource,
   UsageSummaryInput,
   UsageTokenTotals,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/usage";
 import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@t3tools/shared/usageMerge";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";

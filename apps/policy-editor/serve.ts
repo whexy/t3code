@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalDate:off - Runs alone in a Node-only image, without dependencies.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console, effecttsgo/global-date -- Runs alone in a Node-only image, without dependencies.
 /**
  * Serves `POLICY_DIR/<name>.json` on an admin listener (`PORT`, 8080: the editor and the write
  * API, for administrators only) and a public read-only one (`PUBLIC_PORT`, 8081). See README.md.

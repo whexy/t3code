@@ -14,13 +14,11 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 
 import { runCliWith } from "../binCli.ts";
+import { telemetryChannel } from "../config.ts";
 import * as ManagedPolicy from "./ManagedPolicy.ts";
 
 // Release and nightly builds stamp a channel other than dev; the override must not depend on it.
-vi.mock("../config.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../config.ts")>()),
-  telemetryChannel: "nightly",
-}));
+vi.hoisted(() => vi.stubGlobal("__T3CODE_TELEMETRY_CHANNEL__", "nightly"));
 
 const withEnv = (env: Record<string, string>) =>
   Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env })));
@@ -52,9 +50,12 @@ const policyDir = Effect.gen(function* () {
   return { dir, file, missing: path.join(dir, "missing.json") };
 });
 
-it.layer(NodeServices.layer)("ManagedPolicy path override", (it) => {
+const layerPolicy = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, FetchHttpClient.layer);
+
+it.layer(layerPolicy)("ManagedPolicy path override", (it) => {
   it.effect("replaces the machine policy in release builds", () =>
     Effect.gen(function* () {
+      assert.equal(telemetryChannel, "nightly");
       const { file, missing } = yield* policyDir;
 
       const policy = yield* loadPolicy({ [ManagedPolicy.pathOverrideVariable]: file });

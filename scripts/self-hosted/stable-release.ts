@@ -1,4 +1,4 @@
-// @effect-diagnostics globalConsole:off - CI runs this copy without an install and reads the tag from stdout.
+// oxlint-disable effecttsgo/global-console -- CI runs this copy without an install and reads the tag from stdout.
 import * as NodeURL from "node:url";
 
 const STABLE_TAG = /^v\d+\.\d+\.\d+$/;

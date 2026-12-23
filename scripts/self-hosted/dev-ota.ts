@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - CI runs this without an install, so only Node built-ins exist.
+// oxlint-disable effecttsgo/node-builtin-import -- CI runs this without an install, so only Node built-ins exist.
 // Plans self-hosted-dev-ota.yml: a client gets HEAD's bundle only when HEAD
 // differs from its release's commit in client code alone. Rebases force-push
 // self-hosted-nightly, so each release commit is found, and fetched, by a tag.
