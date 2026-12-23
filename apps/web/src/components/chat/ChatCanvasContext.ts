@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { resolveChatCanvasLayout } from "./chatCanvasLayout";
+import type { resolvePinnedTipRail } from "./pinnedTipRail";
 import type { resolveThreadDetailsCardLayout } from "./threadDetailsCardLayout";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 
@@ -21,6 +22,8 @@ export const ChatCanvasContext = createContext<{
   preferredDetailsCard: ReturnType<typeof resolveThreadDetailsCardLayout>;
   /** Where the inline card sits now; null when it shows as a popover. */
   detailsCardPlacement: ReturnType<typeof resolveThreadDetailsCardLayout>;
+  /** Where the pinned tip sits under the inline card; null keeps it above the composer. */
+  tipRail?: ReturnType<typeof resolvePinnedTipRail>;
 } | null>(null);
 
 export const useChatCanvas = () => useContext(ChatCanvasContext);
