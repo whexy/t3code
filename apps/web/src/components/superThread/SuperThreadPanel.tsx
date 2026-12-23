@@ -1,13 +1,13 @@
-/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import { useAtomValue } from "@effect/atom-react";
-import { SUPER_THREAD_MAP_STATE_LABELS } from "@t3tools/client-runtime/state/super-thread-map";
+import { SUPER_THREAD_MAP_STATE_COUNTS } from "@t3tools/client-runtime/state/super-thread-map";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
-  ScopedThreadRef,
   SuperThreadMap as SuperThreadMapState,
   SuperThreadMapNode,
   SuperThreadMember,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/superThread";
 
+import { useGT, useMessages } from "gt-react";
 import { TargetIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -58,6 +58,7 @@ function SuperThreadPanelSkeleton() {
 
 // Clamped like a long message in the conversation, so the goal doesn't push the map down.
 function SuperThreadGoal(props: { readonly goal: string }) {
+  const gt = useGT();
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
   return (
@@ -81,7 +82,7 @@ function SuperThreadGoal(props: { readonly goal: string }) {
           onClick={() => setExpanded((value) => !value)}
           className="-ml-1.5 mt-0.5"
         >
-          {expanded ? "Show less" : "Show full goal"}
+          {expanded ? gt`Show less` : gt`Show full goal`}
         </Button>
       ) : null}
     </div>
@@ -89,12 +90,14 @@ function SuperThreadGoal(props: { readonly goal: string }) {
 }
 
 function SuperThreadMapFooter(props: { readonly nodes: ReadonlyArray<SuperThreadMapNode> }) {
+  const gt = useGT();
+  const m = useMessages();
   const counts = useAtomValue(nodeStateCountsAtom(nodeStatesKey(props.nodes)));
   const parts = [
-    `${props.nodes.length} on the map`,
+    gt`${{ count: props.nodes.length }} on the map`,
     ...SUPER_THREAD_MAP_STATE_ORDER.flatMap((state) => {
       const count = counts.get(state) ?? 0;
-      return count > 0 ? [`${count} ${SUPER_THREAD_MAP_STATE_LABELS[state].toLowerCase()}`] : [];
+      return count > 0 ? [m(SUPER_THREAD_MAP_STATE_COUNTS[state](count))] : [];
     }),
   ];
   return (
@@ -109,6 +112,7 @@ export function SuperThreadPanel(props: {
   readonly threadRef: ScopedThreadRef;
   readonly visible: boolean;
 }) {
+  const gt = useGT();
   const { threadRef } = props;
   const shell = useQuietThreadShell(threadRef);
   const detail = useQuietThreadProjection(threadRef);
@@ -118,8 +122,8 @@ export function SuperThreadPanel(props: {
     return (
       <Empty className="h-full">
         <EmptyHeader>
-          <EmptyTitle>Not a super thread</EmptyTitle>
-          <EmptyDescription>Only a super thread has a goal and a task map.</EmptyDescription>
+          <EmptyTitle>{gt`Not a super thread`}</EmptyTitle>
+          <EmptyDescription>{gt`Only a super thread has a goal and a task map.`}</EmptyDescription>
         </EmptyHeader>
       </Empty>
     );
@@ -134,20 +138,26 @@ export function SuperThreadPanel(props: {
         tabIndex={-1}
         className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-1.5 pt-3 outline-none"
       >
-        <section aria-label="Goal" className="space-y-0.5">
-          <SuperThreadPanelHeading icon={TargetIcon} title="Goal" />
+        <section
+          aria-label={gt({ context: "heading, what a super thread is working toward" })`Goal`}
+          className="space-y-0.5"
+        >
+          <SuperThreadPanelHeading
+            icon={TargetIcon}
+            title={gt({ context: "heading, what a super thread is working toward" })`Goal`}
+          />
           {map !== null && map.goal.trim().length > 0 ? (
             <SuperThreadGoal goal={map.goal} />
           ) : (
             <p className="px-2.5 py-1 text-sm text-muted-foreground">
-              No goal yet. The agent writes it once it has a plan.
+              {gt`No goal yet. The agent writes it once it has a plan.`}
             </p>
           )}
         </section>
         {map !== null ? <SuperThreadMap map={map} seenAt={seenAt} /> : null}
         <SuperThreadMembers
           members={map === null ? members : membersNotOnMap(members, map)}
-          title={map === null ? "Threads" : "Not on the map"}
+          besideMap={map !== null}
         />
       </div>
       {map !== null && map.nodes.length > 0 ? <SuperThreadMapFooter nodes={map.nodes} /> : null}

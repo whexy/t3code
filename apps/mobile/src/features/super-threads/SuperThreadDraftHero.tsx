@@ -1,5 +1,5 @@
-/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
@@ -14,6 +14,7 @@ export function SuperThreadDraftHero(props: {
   readonly environmentControl: ReactNode;
   readonly environmentId: EnvironmentId | null;
 }) {
+  const gt = useGT();
   const { environmentId } = props;
   const { environments } = useEnvironments();
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
@@ -27,16 +28,16 @@ export function SuperThreadDraftHero(props: {
   return (
     <View className="items-center gap-2 px-6" testID="new-task-hero">
       <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
-        New super thread
+        {gt`New super thread`}
       </Text>
       <Text className="text-center text-sm leading-normal text-foreground-muted">
         {groupsOff
-          ? "Super threads need Thread groups on this machine."
-          : "Describe the goal. Its agent launches threads across your projects and maps the plan."}
+          ? gt`Super threads need Thread groups on this machine.`
+          : gt`Describe the goal. Its agent launches threads across your projects and maps the plan.`}
       </Text>
       {groupsOff && environmentId !== null ? (
         <Button
-          label="Turn on Thread groups"
+          label={gt`Turn on Thread groups`}
           tone="secondary"
           size="compact"
           onPress={() =>

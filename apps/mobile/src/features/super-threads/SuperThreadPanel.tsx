@@ -1,16 +1,16 @@
-/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import { superThreadMapChangesSince } from "@t3tools/client-runtime/state/super-thread-map";
 import {
   formatSuperThreadAlarmInterval,
   superThreadAlarmState,
   type SuperThreadAlarmState,
 } from "@t3tools/client-runtime/state/super-threads";
-import {
-  type ScopedThreadRef,
-  type SuperThreadMap as SuperThreadMapState,
-  type SuperThreadMember,
-} from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type {
+  SuperThreadMap as SuperThreadMapState,
+  SuperThreadMember,
+} from "@t3tools/contracts/superThread";
 import { isSuperThreadCoordinator, memberSuperThread } from "@t3tools/shared/superThreadAwareness";
+import { part, plural, useGT, useMessages } from "gt-react-native";
 import { use, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
@@ -39,6 +39,7 @@ export function SuperThreadPanel(props: {
   readonly active: boolean;
   readonly onOpenThread: (thread: SuperThreadMember) => void;
 }) {
+  const gt = useGT();
   const shell = useThreadShell(props.threadRef);
   const { panes } = useWorkspacePaneState();
   // A sheet is mounted only while open; a column keeps its panes mounted while hidden.
@@ -60,13 +61,13 @@ export function SuperThreadPanel(props: {
   return (
     <SheetPane>
       <AppBar
-        title={shownNode?.title ?? "Super thread"}
+        title={shownNode?.title ?? gt`Super thread`}
         subtitle={shownNode === null ? shell?.title : undefined}
         actions={
           shownNode === null && map !== null && map.nodes.length > 0
             ? [
                 {
-                  accessibilityLabel: "Open the map full screen",
+                  accessibilityLabel: gt`Open the map full screen`,
                   icon: "arrow.up.left.and.arrow.down.right",
                   onPress: () => setFullScreen(true),
                 },
@@ -85,22 +86,22 @@ export function SuperThreadPanel(props: {
           {shell !== null && !isSuperThreadCoordinator(shell.source) ? (
             <EmptyState
               variant="plain"
-              title="Not a super thread"
-              detail="This thread has no task map."
+              title={gt`Not a super thread`}
+              detail={gt`This thread has no task map.`}
             />
           ) : (
             <>
               <View className="gap-1.5 px-2">
                 <Text textRole="footnote" className="font-t3-medium text-foreground-muted">
-                  Goal
+                  {gt({ context: "heading, what a super thread is working toward" })`Goal`}
                 </Text>
                 {map !== null && map.goal.trim().length > 0 ? (
                   <SuperThreadGoal goal={map.goal} />
                 ) : (
                   <Text className="text-sm text-foreground-muted">
                     {detail === null
-                      ? "Loading the plan…"
-                      : "No goal yet. The agent writes it once it has a plan."}
+                      ? gt`Loading the plan…`
+                      : gt`No goal yet. The agent writes it once it has a plan.`}
                   </Text>
                 )}
               </View>
@@ -109,8 +110,14 @@ export function SuperThreadPanel(props: {
                 <View className="gap-1 rounded-2xl bg-grouped-card p-4">
                   <Text className="text-sm font-t3-medium text-foreground">
                     {since.changes.length === 1
-                      ? "The plan changed since you looked"
-                      : `The plan changed ${since.changes.length} times since you looked`}
+                      ? gt`The plan changed since you looked`
+                      : gt`${plural(
+                          { count: since.changes.length },
+                          {
+                            one: part`The plan changed ${{ count: since.changes.length }} time since you looked`,
+                            other: part`The plan changed ${{ count: since.changes.length }} times since you looked`,
+                          },
+                        )}`}
                   </Text>
                   {since.changes.map((change) => (
                     <Text
@@ -118,10 +125,9 @@ export function SuperThreadPanel(props: {
                       selectable
                       className="text-sm text-foreground-muted"
                     >
-                      {change.reason}
                       {change.removed.length > 0
-                        ? ` · removed ${change.removed.map((node) => `"${node.title}"`).join(", ")}`
-                        : ""}
+                        ? gt`${{ reason: change.reason }} · removed ${{ items: change.removed.map((node) => `"${node.title}"`).join(", ") }}`
+                        : change.reason}
                     </Text>
                   ))}
                 </View>
@@ -129,7 +135,7 @@ export function SuperThreadPanel(props: {
               {map !== null && since !== null ? (
                 <View className="gap-2">
                   <Text textRole="footnote" className="px-2 font-t3-medium text-foreground-muted">
-                    Task map
+                    {gt`Task map`}
                   </Text>
                   <SuperThreadMap
                     map={map}
@@ -157,13 +163,15 @@ export function SuperThreadPanel(props: {
             >
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Back to the map"
+                accessibilityLabel={gt`Back to the map`}
                 onPress={() => setShownNodeId(null)}
                 className="min-h-11 flex-row items-center gap-1 self-start px-1"
                 style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
               >
                 <SymbolView name="chevron.left" size={14} tintColorClassName="accent-primary" />
-                <Text className="text-base text-primary">Map</Text>
+                <Text className="text-base text-primary">{gt({
+                  context: "noun, a super thread's task map",
+                })`Map`}</Text>
               </Pressable>
               <SuperThreadNodeDetail node={shownNode} map={map} onOpenThread={props.onOpenThread} />
             </ScrollView>
@@ -172,7 +180,7 @@ export function SuperThreadPanel(props: {
         {map !== null ? (
           <SuperThreadMapFullScreen
             visible={fullScreen}
-            title={shell?.title ?? "Super thread"}
+            title={shell?.title ?? gt`Super thread`}
             map={map}
             addedNodeIds={since?.addedNodeIds ?? new Set()}
             onClose={() => setFullScreen(false)}
@@ -186,13 +194,15 @@ export function SuperThreadPanel(props: {
 
 /** The alarm the agent set to check on work that could stall without waking it. */
 function SuperThreadAlarmCard(props: { readonly alarm: SuperThreadAlarmState }) {
+  const gt = useGT();
+  const m = useMessages();
   const { alarm } = props;
   return (
     <View className="gap-1 rounded-2xl bg-grouped-card p-4">
       <View className="flex-row items-center gap-2">
         <SymbolView name="timer" size={14} tintColorClassName="accent-foreground-muted" />
         <Text className="text-sm font-t3-medium text-foreground">
-          {`Alarm every ${formatSuperThreadAlarmInterval(alarm.everyMinutes)}`}
+          {gt`Alarm every ${{ interval: formatSuperThreadAlarmInterval(alarm.everyMinutes, m) }}`}
         </Text>
       </View>
       <Text selectable className="text-sm text-foreground-muted">
@@ -200,8 +210,8 @@ function SuperThreadAlarmCard(props: { readonly alarm: SuperThreadAlarmState }) 
       </Text>
       <Text className="text-xs text-foreground-muted">
         {alarm.nextRingAt === null
-          ? "Counts down once this turn ends"
-          : `Next check by ${new Date(alarm.nextRingAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}
+          ? gt`Counts down once this turn ends`
+          : gt`Next check by ${{ time: new Date(alarm.nextRingAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) }}`}
       </Text>
     </View>
   );
@@ -211,6 +221,7 @@ const GOAL_LINES = 3;
 
 /** Long goals fold to a few lines, like long messages in the conversation. */
 function SuperThreadGoal(props: { readonly goal: string }) {
+  const gt = useGT();
   const [expanded, setExpanded] = useState(false);
   const [clamped, setClamped] = useState(false);
   return (
@@ -241,7 +252,7 @@ function SuperThreadGoal(props: { readonly goal: string }) {
           style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
         >
           <Text textRole="footnote" className="font-t3-medium text-primary">
-            {expanded ? "Show less" : "Show full goal"}
+            {expanded ? gt`Show less` : gt`Show full goal`}
           </Text>
         </Pressable>
       ) : null}
@@ -255,6 +266,7 @@ function SuperThreadMembers(props: {
   readonly map: SuperThreadMapState | null;
   readonly onOpen: (member: SuperThreadMember) => void;
 }) {
+  const gt = useGT();
   const shells = useThreadShells();
   const projects = useProjects();
   const { savedConnectionsById } = useSavedRemoteConnections();
@@ -271,13 +283,12 @@ function SuperThreadMembers(props: {
         !onMap.has(scopedThreadKey(shell.environmentId, shell.id)),
     )
     .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
-  const title = props.map === null ? "Threads" : "Not on the map";
   if (held.length === 0) {
-    if (title === "Not on the map") return null;
+    if (props.map !== null) return null;
     return (
-      <ListSection title="Threads">
+      <ListSection title={gt`Threads`}>
         <Text className="p-4 text-sm text-foreground-muted">
-          Threads the agent launches join its group and show up here.
+          {gt`Threads the agent launches join its group and show up here.`}
         </Text>
       </ListSection>
     );
@@ -286,7 +297,7 @@ function SuperThreadMembers(props: {
     projects.map((project) => [scopedProjectKey(project.environmentId, project.id), project.title]),
   );
   return (
-    <ListSection title={title}>
+    <ListSection title={props.map === null ? gt`Threads` : gt`Not on the map`}>
       {held.map((shell, index) => (
         <MemberRow
           key={scopedThreadKey(shell.environmentId, shell.id)}

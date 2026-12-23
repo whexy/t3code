@@ -668,7 +668,7 @@ function surfaceTitle(
     case "diff":
       return resolve(msg("Diff"));
     case "super-thread":
-      return SUPER_THREAD_SURFACE_TITLE;
+      return resolve(SUPER_THREAD_SURFACE_TITLE);
     case "files":
       return resolve(msg("Files"));
     case "file":

@@ -1,5 +1,6 @@
-import { msg } from "gt-react";
-import type { FleetPairing } from "@t3tools/client-runtime/connection";
+import { msg, useGT, useMessages } from "gt-react";
+import { FleetPairing } from "@t3tools/client-runtime/connection";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { ChevronLeftIcon, ChevronRightIcon, QrCodeIcon } from "lucide-react";
 import { type KeyboardEvent, useRef, useState } from "react";
@@ -7,6 +8,7 @@ import { type KeyboardEvent, useRef, useState } from "react";
 import { mintFleetPairing as mintFleetPairingCommand } from "~/connection/fleetPairing";
 import { type EnvironmentPresentation } from "~/state/environments";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { getFormattingLocale } from "../../i18n/runtime";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -30,13 +32,18 @@ type MintState =
   | { readonly _tag: "Failed"; readonly message: string };
 
 const formatTime = (epochMs: number) =>
-  new Date(epochMs).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  new Date(epochMs).toLocaleTimeString(getFormattingLocale(), {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
 export function PairDeviceDialog({
   savedEnvironments,
 }: {
   readonly savedEnvironments: ReadonlyArray<EnvironmentPresentation>;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const mintFleetPairing = useAtomCommand(mintFleetPairingCommand, { reportFailure: false });
   const [state, setState] = useState<MintState>({ _tag: "Loading" });
   const [codeIndex, setCodeIndex] = useState(0);
@@ -53,8 +60,8 @@ export function PairDeviceDialog({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: "Could not copy the pairing link",
-          description: error.message,
+          title: gt`Could not copy the pairing link`,
+          description: thrownErrorMessage(error, messages) ?? error.message,
         }),
       ),
   });
@@ -83,7 +90,7 @@ export function PairDeviceDialog({
       const error = squashAtomCommandFailure(result);
       setState({
         _tag: "Failed",
-        message: error instanceof Error ? error.message : "Could not make pairing links.",
+        message: thrownErrorMessage(error, messages) ?? gt`Could not make pairing links.`,
       });
       return;
     }
@@ -129,23 +136,22 @@ export function PairDeviceDialog({
         render={
           <Button size="xs" variant="ghost-muted">
             <QrCodeIcon className="size-3" />
-            <span>Pair a device</span>
+            <span>{gt`Pair a device`}</span>
           </Button>
         }
       />
       <DialogPopup onKeyDown={handleKeyDown}>
         <DialogHeader>
-          <DialogTitle>Pair a device</DialogTitle>
+          <DialogTitle>{gt`Pair a device`}</DialogTitle>
           <DialogDescription>
-            Scan this code with the T3 Code app on iPhone or iPad, or paste the link into Add
-            environment on another computer.
+            {gt`Scan this code with the T3 Code app on iPhone or iPad, or paste the link into Add environment on another computer.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
           {state._tag === "Loading" ? (
             <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
               <Spinner size="sm" tone="muted" />
-              Making pairing links…
+              {gt`Making pairing links…`}
             </div>
           ) : state._tag === "Failed" ? (
             <Alert variant="error">
@@ -155,13 +161,13 @@ export function PairDeviceDialog({
             <>
               {expired ? (
                 <p className="py-10 text-center text-sm text-muted-foreground">
-                  This code expired. Make a new one.
+                  {gt`This code expired. Make a new one.`}
                 </p>
               ) : code !== null && expiresAt !== null ? (
                 <div className="flex flex-col items-center gap-2">
                   {codes.length > 1 ? (
                     <p className="text-sm text-muted-foreground">
-                      Scan each code in turn to add every environment.
+                      {gt`Scan each code in turn to add every environment.`}
                     </p>
                   ) : null}
                   <div className="flex items-center gap-2">
@@ -169,7 +175,7 @@ export function PairDeviceDialog({
                       <Button
                         size="icon-sm"
                         variant="ghost"
-                        aria-label="Previous code"
+                        aria-label={gt`Previous code`}
                         disabled={codeIndex === 0}
                         onClick={() => showCode(codeIndex - 1)}
                       >
@@ -184,8 +190,8 @@ export function PairDeviceDialog({
                         marginSize={1}
                         title={
                           codes.length > 1
-                            ? `Pairing code ${codeIndex + 1} of ${codes.length}`
-                            : "Pairing code for every environment listed"
+                            ? gt`Pairing code ${{ number: codeIndex + 1 }} of ${{ total: codes.length }}`
+                            : gt`Pairing code for every environment listed`
                         }
                       />
                     </div>
@@ -193,7 +199,7 @@ export function PairDeviceDialog({
                       <Button
                         size="icon-sm"
                         variant="ghost"
-                        aria-label="Next code"
+                        aria-label={gt`Next code`}
                         disabled={codeIndex === codes.length - 1}
                         onClick={() => showCode(codeIndex + 1)}
                       >
@@ -203,24 +209,24 @@ export function PairDeviceDialog({
                   </div>
                   {codes.length > 1 ? (
                     <p className="text-sm font-medium" aria-live="polite">
-                      Code {codeIndex + 1} of {codes.length}
+                      {gt`Code ${{ number: codeIndex + 1 }} of ${{ total: codes.length }}`}
                     </p>
                   ) : null}
                   <p className="text-center text-xs text-muted-foreground">
-                    Single use. Expires at {formatTime(expiresAt)}.
+                    {gt`Single use. Expires at ${{ time: formatTime(expiresAt) }}.`}
                     <br />
-                    Anyone with it can use every environment listed.
+                    {gt`Anyone with it can use every environment listed.`}
                   </p>
                 </div>
               ) : (
                 <Alert variant="error">
-                  <AlertDescription>No environment could make a pairing link.</AlertDescription>
+                  <AlertDescription>{gt`No environment could make a pairing link.`}</AlertDescription>
                 </Alert>
               )}
               {included.length > 0 ? (
                 <section className="space-y-1.5">
                   <h3 className="text-xs font-medium text-muted-foreground">
-                    Included ({included.length})
+                    {gt`Included (${{ count: included.length }})`}
                   </h3>
                   <ul className="space-y-1 text-sm">
                     {included.map((host) => (
@@ -232,13 +238,16 @@ export function PairDeviceDialog({
               {leftOut.length > 0 ? (
                 <section className="space-y-1.5">
                   <h3 className="text-xs font-medium text-muted-foreground">
-                    Left out ({leftOut.length})
+                    {gt`Left out (${{ count: leftOut.length }})`}
                   </h3>
                   <ul className="space-y-1 text-sm">
                     {leftOut.map((host) => (
                       <li key={host.environmentId}>
                         {host.label}
-                        <span className="text-muted-foreground"> · {host.detail}</span>
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · {FleetPairing.fleetDetailText(host, messages)}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -253,10 +262,10 @@ export function PairDeviceDialog({
             disabled={state._tag === "Loading"}
             onClick={() => void mint()}
           >
-            New link
+            {gt`New link`}
           </Button>
           <Button disabled={link === null} onClick={() => link && copyToClipboard(link)}>
-            {isCopied ? "Copied" : "Copy link"}
+            {isCopied ? gt`Copied` : gt`Copy link`}
           </Button>
         </DialogFooter>
       </DialogPopup>

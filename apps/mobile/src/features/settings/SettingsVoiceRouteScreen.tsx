@@ -188,6 +188,7 @@ function EnvironmentChoice({
 }
 
 function StreamingTranscriptionRow({ environmentId }: { environmentId: EnvironmentId }) {
+  const gt = useGT();
   const status = AsyncResult.getOrElse(
     useAtomValue(voiceSpeechStatusAtom(environmentId)),
     () => null,
@@ -197,11 +198,11 @@ function StreamingTranscriptionRow({ environmentId }: { environmentId: Environme
   const supported = status?.supported === true && status.supportsStreaming;
   return (
     <SettingsSwitchRow
-      label="Streaming transcription"
+      label={gt`Streaming transcription`}
       subtitle={
         supported
-          ? "Transcribe while recording. Turn off to transcribe after stopping, which may help when live transcription falls behind."
-          : "This model doesn’t support native streaming."
+          ? gt`Transcribe while recording. Turn off to transcribe after stopping, which may help when live transcription falls behind.`
+          : gt`This model doesn’t support native streaming.`
       }
       disabled={!supported || !AsyncResult.isSuccess(preferences)}
       value={AsyncResult.isSuccess(preferences) && preferences.value.speechStreaming !== false}
@@ -529,12 +530,12 @@ export function SettingsVoiceAdvancedRouteScreen() {
           })}
         </SettingsSection>
         <SettingsSection
-          title="Cleanup"
-          footer="Sends the transcript and nearby draft text, never audio, to the cleanup model of the draft’s environment. Choose that model in the environment’s Voice settings."
+          title={gt`Cleanup`}
+          footer={gt`Sends the transcript and nearby draft text, never audio, to the cleanup model of the draft’s environment. Choose that model in the environment’s Voice settings.`}
         >
           <SettingsSwitchRow
             icon="text.alignleft"
-            label="Clean up transcripts"
+            label={gt`Clean up transcripts`}
             disabled={!ready}
             value={ready && preferencesResult.value.transcriptCleanup === true}
             onValueChange={(transcriptCleanup) => savePreferences({ transcriptCleanup })}

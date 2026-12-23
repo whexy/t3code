@@ -1,5 +1,6 @@
-import { superThreadIdOfGroup, superThreadGroupId } from "@t3tools/contracts";
+import { superThreadGroupId, superThreadIdOfGroup } from "@t3tools/contracts/superThread";
 import * as DateTime from "effect/DateTime";
+import { mSource, msg, type M } from "gt-i18n";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
 import { type EnvironmentThreadShell, threadRuntimeIsActive } from "./models.ts";
@@ -88,9 +89,11 @@ export function superThreadAlarmState(
 }
 
 /** An alarm's interval as the thread list shows it: "45m", "3h", "1h 30m". */
-export function formatSuperThreadAlarmInterval(minutes: number): string {
+export function formatSuperThreadAlarmInterval(minutes: number, resolve: M = mSource): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  if (hours === 0) return `${rest}m`;
-  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+  if (hours === 0) return resolve(msg({ context: "duration" })`${{ minutes: rest }}m`);
+  return rest === 0
+    ? resolve(msg({ context: "duration" })`${{ hours }}h`)
+    : resolve(msg({ context: "duration" })`${{ hours }}h ${{ minutes: rest }}m`);
 }

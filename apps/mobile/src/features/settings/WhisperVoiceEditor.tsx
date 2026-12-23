@@ -6,18 +6,18 @@ import {
   unlockedWhisperEndpointPatch,
   whisperEndpointLocks,
 } from "@t3tools/client-runtime/voice-input";
+import type { SecretProviderId } from "@t3tools/contracts/secretReference";
+import type { ServerSettingsPatch } from "@t3tools/contracts/settings";
+import { isSecretReference } from "@t3tools/contracts/settingsSecretValue";
 import {
   CloudSpeechApiKey,
   CloudSpeechWhisperModel,
   CloudSpeechWhisperStreamingUrl,
   CloudSpeechWhisperUrl,
   DEFAULT_CLOUD_SPEECH_WHISPER_MODEL,
-  isSecretReference,
-  type SecretProviderId,
-  type ServerSettingsPatch,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/speech";
 import { cloudSpeechDisclosure } from "@t3tools/shared/speechCopy";
-import { useMessages } from "gt-react-native";
+import { msg, useGT, useMessages } from "gt-react-native";
 import * as Schema from "effect/Schema";
 import Constants from "expo-constants";
 import { useState } from "react";
@@ -27,6 +27,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Chip } from "../../components/ui/Chip";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListSection } from "../../components/ui/ListSection";
+import type { MessageResolver } from "../../i18n/messages";
 import type { EnvironmentPresentation } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -38,13 +39,13 @@ const isModel = Schema.is(CloudSpeechWhisperModel);
 const isStreamingUrl = Schema.is(CloudSpeechWhisperStreamingUrl);
 const FIELD = "rounded-lg bg-background px-3 py-2 text-foreground";
 
-function enableChoice(commit: () => void) {
+function enableChoice(commit: () => void, resolve: MessageResolver) {
   try {
     commit();
   } catch {
     Dialog.alert(
-      "Could not enable cloud dictation",
-      "Check device storage and choose the provider again.",
+      resolve(msg("Could not enable cloud dictation")),
+      resolve(msg("Check device storage and choose the provider again.")),
     );
   }
 }
@@ -70,6 +71,7 @@ export function WhisperVoiceEditor({
   onSaved: () => void;
   onBack: () => void;
 }) {
+  const gt = useGT();
   const messages = useMessages();
   const id = environment.environmentId;
   const settings = environment.serverConfig?.settings;
@@ -79,7 +81,7 @@ export function WhisperVoiceEditor({
     streamingUrl: "",
   };
   const stored = settings?.cloudSpeechCredentials?.whisper;
-  const locks = whisperEndpointLocks(environment.serverConfig?.managedPolicy);
+  const locks = whisperEndpointLocks(environment.serverConfig?.managedPolicy, messages);
   // Under a policy that pins the URL only the key is the user's to remove.
   const removesEndpoint = locks.url === undefined;
   const managed = locks.url ?? locks.model ?? locks.streamingUrl;
@@ -147,10 +149,10 @@ export function WhisperVoiceEditor({
     setSaving(false);
     if (result._tag !== "Success")
       return Dialog.alert(
-        "Could not save the endpoint",
-        "Check the environment connection and your settings permissions.",
+        gt`Could not save the endpoint`,
+        gt`Check the environment connection and your settings permissions.`,
       );
-    if (commit) enableChoice(commit);
+    if (commit) enableChoice(commit, messages);
     onSaved();
   };
   const save = () => {
@@ -176,20 +178,20 @@ export function WhisperVoiceEditor({
       {canManage ? (
         <>
           <ListSection
-            title="Endpoint"
+            title={gt`Endpoint`}
             footer={
               urlInvalid
-                ? "Enter a full http(s) URL without credentials."
+                ? gt`Enter a full http(s) URL without credentials.`
                 : streamingUrlInvalid
-                  ? "Enter a full wss:// streaming URL without credentials, or leave it empty."
+                  ? gt`Enter a full wss:// streaming URL without credentials, or leave it empty.`
                   : managed
-                    ? `${managed} Dimmed fields can’t be changed here.`
-                    : "Recordings are posted to this exact URL with the model below. An optional wss:// streaming URL lets web and desktop send audio while you speak."
+                    ? `${managed} ${gt`Dimmed fields can’t be changed here.`}`
+                    : gt`Recordings are posted to this exact URL with the model below. An optional wss:// streaming URL lets web and desktop send audio while you speak.`
             }
           >
             <View className="gap-3 px-4 py-3">
               <TextInput
-                accessibilityLabel="Whisper endpoint URL"
+                accessibilityLabel={gt`Whisper endpoint URL`}
                 placeholder="https://example.com/v1/audio/transcriptions"
                 keyboardType="url"
                 autoCapitalize="none"
@@ -203,7 +205,7 @@ export function WhisperVoiceEditor({
                 className={locks.url ? `${FIELD} opacity-50` : FIELD}
               />
               <TextInput
-                accessibilityLabel="Whisper model"
+                accessibilityLabel={gt`Whisper model`}
                 placeholder={DEFAULT_CLOUD_SPEECH_WHISPER_MODEL}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -216,8 +218,8 @@ export function WhisperVoiceEditor({
                 className={locks.model ? `${FIELD} opacity-50` : FIELD}
               />
               <TextInput
-                accessibilityLabel="Whisper streaming URL"
-                placeholder="Streaming URL (optional, wss://)"
+                accessibilityLabel={gt`Whisper streaming URL`}
+                placeholder={gt`Streaming URL (optional, wss://)`}
                 keyboardType="url"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -232,18 +234,18 @@ export function WhisperVoiceEditor({
             </View>
           </ListSection>
           <ListSection
-            title="API key (optional)"
+            title={gt`API key (optional)`}
             footer={
               draft && !credential
-                ? (source?.invalidReferenceMessage ?? "Enter a valid API key.")
-                : `Only for an endpoint that asks for one. It is sent as a Bearer token, and anyone with dictation access to ${environment.label} can use it.`
+                ? (source?.invalidReferenceMessage ?? gt`Enter a valid API key.`)
+                : gt`Only for an endpoint that asks for one. It is sent as a Bearer token, and anyone with dictation access to ${{ environment: environment.label }} can use it.`
             }
           >
             <View className="gap-3 px-4 py-3">
               {sources.length > 0 && (
                 <View className="flex-row flex-wrap gap-2">
                   <Chip
-                    label="Value"
+                    label={gt({ context: "enter the secret value directly" })`Value`}
                     size="small"
                     selected={sourceId === null}
                     disabled={saving}
@@ -270,11 +272,11 @@ export function WhisperVoiceEditor({
               <TextInput
                 key={sourceId ?? "literal"}
                 accessibilityLabel={
-                  sourceId ? "Whisper endpoint API key reference" : "Whisper endpoint API key"
+                  sourceId ? gt`Whisper endpoint API key reference` : gt`Whisper endpoint API key`
                 }
                 placeholder={
                   source?.referencePlaceholder ??
-                  (hasKey ? "Saved key · enter a new one to replace" : "API key")
+                  (hasKey ? gt`Saved key · enter a new one to replace` : gt`API key`)
                 }
                 secureTextEntry={sourceId === null}
                 autoCapitalize="none"
@@ -293,7 +295,7 @@ export function WhisperVoiceEditor({
           </ListSection>
           <ListSection>
             <ListActionRow
-              label={enable ? "Save and enable" : "Save"}
+              label={enable ? gt`Save and enable` : gt`Save`}
               loading={saving}
               disabled={!canSave}
               onPress={save}
@@ -302,15 +304,17 @@ export function WhisperVoiceEditor({
               <View className="border-t border-border-subtle">
                 <ListActionRow
                   tone="danger"
-                  label={removesEndpoint ? "Remove endpoint from environment" : "Remove API key"}
+                  label={
+                    removesEndpoint ? gt`Remove endpoint from environment` : gt`Remove API key`
+                  }
                   disabled={saving}
                   onPress={() =>
                     Dialog.confirm(
                       removesEndpoint
                         ? {
-                            title: `Remove the Whisper-compatible endpoint from ${environment.label}?`,
-                            message: "Everyone using it for dictation will lose access.",
-                            confirmText: "Remove endpoint",
+                            title: gt`Remove the Whisper-compatible endpoint from ${{ environment: environment.label }}?`,
+                            message: gt`Everyone using it for dictation will lose access.`,
+                            confirmText: gt`Remove endpoint`,
                             destructive: true,
                             onConfirm: () =>
                               void write(
@@ -325,9 +329,9 @@ export function WhisperVoiceEditor({
                               ),
                           }
                         : {
-                            title: `Remove the Whisper endpoint’s API key from ${environment.label}?`,
-                            message: "Dictation will reach the endpoint without a key.",
-                            confirmText: "Remove API key",
+                            title: gt`Remove the Whisper endpoint’s API key from ${{ environment: environment.label }}?`,
+                            message: gt`Dictation will reach the endpoint without a key.`,
+                            confirmText: gt`Remove API key`,
                             destructive: true,
                             onConfirm: () =>
                               void write({ cloudSpeechCredentials: { whisper: "" } }, false),
@@ -342,14 +346,14 @@ export function WhisperVoiceEditor({
       ) : (
         <ListSection>
           <ListActionRow
-            label="Ask an administrator to set up the endpoint"
+            label={gt`Ask an administrator to set up the endpoint`}
             disabled
             onPress={() => {}}
           />
         </ListSection>
       )}
       <ListSection>
-        <ListActionRow label="Back to providers" disabled={saving} onPress={onBack} />
+        <ListActionRow label={gt`Back to providers`} disabled={saving} onPress={onBack} />
       </ListSection>
     </>
   );

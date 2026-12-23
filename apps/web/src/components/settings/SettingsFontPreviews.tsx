@@ -51,7 +51,7 @@ export function PromptFontPreview() {
         contextRecords={EMPTY_COMPOSER_CONTEXT_RECORDS}
         skills={PREVIEW_SKILLS}
         disabled={false}
-        placeholder="Ask anything. @ files, $ skills, / commands"
+        placeholder={gt`Ask anything. @ files, $ skills, / commands`}
         className="max-h-42"
         onChange={onChange}
         onPaste={noop}

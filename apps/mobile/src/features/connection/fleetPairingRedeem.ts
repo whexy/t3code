@@ -1,7 +1,8 @@
 import { FleetPairing } from "@t3tools/client-runtime/connection";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
+import type { MessageResolver } from "../../i18n/messages";
 import * as Dialog from "../../components/ui/Dialog";
 import { redeemFleetPairing } from "../../connection/fleetPairing";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -14,8 +15,11 @@ export async function runFleetRedeem(
   return AsyncResult.isSuccess(result) ? result.value : null;
 }
 
-export function alertFleetRedeem(results: ReadonlyArray<FleetPairing.FleetRedeemResult>): void {
-  const summary = FleetPairing.summarizeFleetRedeem(results);
+export function alertFleetRedeem(
+  results: ReadonlyArray<FleetPairing.FleetRedeemResult>,
+  resolve: MessageResolver,
+): void {
+  const summary = FleetPairing.summarizeFleetRedeem(results, resolve);
   const pairedLine = summary.paired.length > 1 ? [summary.paired.join(", ")] : [];
   const message = [...pairedLine, ...summary.details].join("\n");
   Dialog.alert(summary.title, message === "" ? undefined : message);

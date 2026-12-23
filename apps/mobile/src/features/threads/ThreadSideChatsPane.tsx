@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react-native";
 import { ScrollView, View } from "react-native";
 
@@ -14,7 +14,7 @@ import { SheetPane } from "../../components/ui/SheetPane";
 import { cn } from "../../lib/cn";
 import { useSideChats } from "../../state/entities";
 import { useThreadListActions } from "../home/useThreadListActions";
-import { resolveThreadListStatus } from "./threadList";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-list";
 import { STATUS_LABEL_BY_STATUS } from "./thread-list-items";
 
 /** The thread's side chats, newest first, and where new ones start; a long press deletes one. */
@@ -38,13 +38,13 @@ export function ThreadSideChatsPane(props: {
   return (
     <SheetPane>
       <AppBar
-        title="Side chats"
+        title={gt`Side chats`}
         actions={
           isEmpty
             ? []
             : [
                 {
-                  accessibilityLabel: "New side chat",
+                  accessibilityLabel: gt`New side chat`,
                   icon: "plus",
                   disabled: !canStart,
                   onPress: props.onNewSideChat,
@@ -61,12 +61,14 @@ export function ThreadSideChatsPane(props: {
           {isEmpty ? (
             <EmptyState
               variant="plain"
-              title="No side chats yet"
+              title={gt`No side chats yet`}
               detail={
                 props.newSideChatUnavailableReason ??
-                "Ask a side question while this thread keeps working."
+                gt`Ask a side question while this thread keeps working.`
               }
-              {...(canStart ? { actionLabel: "New side chat", onAction: props.onNewSideChat } : {})}
+              {...(canStart
+                ? { actionLabel: gt`New side chat`, onAction: props.onNewSideChat }
+                : {})}
             />
           ) : (
             <>

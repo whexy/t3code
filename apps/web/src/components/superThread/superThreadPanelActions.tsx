@@ -1,9 +1,10 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { msg } from "gt-react";
 import { NetworkIcon } from "lucide-react";
 
 import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";
 
-export const SUPER_THREAD_SURFACE_TITLE = "Super thread";
+export const SUPER_THREAD_SURFACE_TITLE = msg("Super thread");
 
 export function SuperThreadSurfaceIcon() {
   return <NetworkIcon className="size-3 shrink-0" />;

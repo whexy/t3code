@@ -1,5 +1,5 @@
-/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { useGT } from "gt-react";
 import { NetworkIcon } from "lucide-react";
 
 import { selectActiveRightPanel, useRightPanelStore } from "../../rightPanelStore";
@@ -15,6 +15,7 @@ import { isSuperThreadCoordinator } from "@t3tools/shared/superThreadAwareness";
 
 /** A super thread's header label, which shows and hides its goal and task map. */
 export function SuperThreadBreadcrumb(props: { readonly threadRef: ScopedThreadRef }) {
+  const gt = useGT();
   const shell = useQuietThreadShell(props.threadRef);
   const showing = useRightPanelStore(
     (state) => selectActiveRightPanel(state.byThreadKey, props.threadRef) === "super-thread",
@@ -35,10 +36,10 @@ export function SuperThreadBreadcrumb(props: { readonly threadRef: ScopedThreadR
             }
           >
             <NetworkIcon aria-hidden className="size-3.5" />
-            <WorkspaceBreadcrumbText>Super thread</WorkspaceBreadcrumbText>
+            <WorkspaceBreadcrumbText>{gt`Super thread`}</WorkspaceBreadcrumbText>
           </TooltipTrigger>
           <TooltipPopup side="bottom">
-            {showing ? "Hide goal and task map" : "Show goal and task map"}
+            {showing ? gt`Hide goal and task map` : gt`Show goal and task map`}
           </TooltipPopup>
         </Tooltip>
       </WorkspaceBreadcrumbItem>

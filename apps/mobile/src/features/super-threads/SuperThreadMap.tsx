@@ -10,13 +10,13 @@ import {
   type SuperThreadMapMetrics,
   type SuperThreadMapNodeState,
 } from "@t3tools/client-runtime/state/super-thread-map";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   SuperThreadMap as SuperThreadMapState,
   SuperThreadMember,
-  ThreadId,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+} from "@t3tools/contracts/superThread";
+import * as Atom from "effect/reactivity/Atom";
+import { useGT, useMessages } from "gt-react-native";
 import { memo, useMemo, useState, type ReactNode } from "react";
 import {
   Platform,
@@ -150,19 +150,24 @@ const SuperThreadMapNode = memo(function SuperThreadMapNode(props: {
   readonly onPress: (nodeId: string, only: SuperThreadMember | null) => void;
   readonly onLongPress: (nodeId: string) => void;
 }) {
+  const gt = useGT();
+  const m = useMessages();
   const { node, x, y } = props.placed;
   const shells = useLinkedShells(node.threads);
   const { state, unreachable } = resolveSuperThreadMapNodeState(node.status, shells);
   const presentation = STATE_PRESENTATION[state];
+  const status = m(SUPER_THREAD_MAP_STATE_LABELS[state]);
   const only = node.threads?.length === 1 ? node.threads[0]! : null;
   const threadCount = node.threads?.length ?? 0;
   return (
     <Pressable
       accessibilityRole={only === null ? "button" : "link"}
-      accessibilityLabel={`${node.title}, ${SUPER_THREAD_MAP_STATE_LABELS[state]}${
-        props.isNew ? ", new since you looked" : ""
-      }`}
-      accessibilityHint={only === null ? "Shows its details" : "Opens its thread"}
+      accessibilityLabel={
+        props.isNew
+          ? gt`${{ title: node.title }}, ${{ status }}, new since you looked`
+          : `${node.title}, ${status}`
+      }
+      accessibilityHint={only === null ? gt`Shows its details` : gt`Opens its thread`}
       onPress={() => props.onPress(node.id, only)}
       onLongPress={() => props.onLongPress(node.id)}
       className={cn(
@@ -194,7 +199,7 @@ const SuperThreadMapNode = memo(function SuperThreadMapNode(props: {
           numberOfLines={1}
           className={cn("shrink text-xs font-t3-medium", presentation.className)}
         >
-          {SUPER_THREAD_MAP_STATE_LABELS[state]}
+          {status}
           {threadCount > 1 ? (
             <Text className="font-t3-regular text-foreground-muted"> · {threadCount}</Text>
           ) : null}
@@ -388,6 +393,7 @@ export function SuperThreadMap(props: {
   readonly onOpenThread: (thread: SuperThreadMember) => void;
   readonly onShowNode: (nodeId: string) => void;
 }) {
+  const gt = useGT();
   const window = useWindowDimensions();
   // The first measured width fixes the starting zoom, so a plan change never resets the user's.
   const [viewport, setViewport] = useState<{
@@ -401,7 +407,7 @@ export function SuperThreadMap(props: {
   if (props.map.nodes.length === 0) {
     return (
       <Text className="px-2 text-sm text-foreground-muted">
-        The agent has not drawn any work yet.
+        {gt`The agent has not drawn any work yet.`}
       </Text>
     );
   }
@@ -416,7 +422,7 @@ export function SuperThreadMap(props: {
         : Math.min(layout.height * zoom, Math.max(240, window.height * 0.55));
   return (
     <View
-      accessibilityLabel="Task map"
+      accessibilityLabel={gt`Task map`}
       className="overflow-hidden"
       style={{ height }}
       onLayout={(event) => {

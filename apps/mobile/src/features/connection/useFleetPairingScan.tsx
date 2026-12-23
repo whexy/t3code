@@ -1,9 +1,11 @@
 import { FleetPairing } from "@t3tools/client-runtime/connection";
 import * as Haptics from "expo-haptics";
+import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { AccessibilityInfo, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import type { MessageResolver } from "../../i18n/messages";
 import type { PairingOutcome } from "../../state/use-remote-environment-registry";
 import {
   EMPTY_BUNDLE_SCAN,
@@ -14,16 +16,17 @@ import {
 } from "./fleetPairingScan";
 import { alertFleetRedeem, runFleetRedeem } from "./fleetPairingRedeem";
 
-const REDEEM_FAILED = "Failed to pair with the environments.";
-
 interface FleetScanStatus {
   readonly message: string;
   readonly failures: ReadonlyArray<string>;
   readonly note: string | null;
 }
 
-function detailLines(results: ReadonlyArray<FleetPairing.FleetRedeemResult>) {
-  const summary = FleetPairing.summarizeFleetRedeem(results);
+function detailLines(
+  results: ReadonlyArray<FleetPairing.FleetRedeemResult>,
+  resolve: MessageResolver,
+) {
+  const summary = FleetPairing.summarizeFleetRedeem(results, resolve);
   return {
     failures: summary.failures,
     note: summary.alreadyNote,
@@ -32,17 +35,6 @@ function detailLines(results: ReadonlyArray<FleetPairing.FleetRedeemResult>) {
 
 type RedeemPlan = Extract<BundleScanPlan, { kind: "redeem" }>;
 
-const codeName = (part: number, parts: number) =>
-  parts > 1 ? `code ${part} of ${parts}` : "this code";
-
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-function retryHint(failedParts: ReadonlyArray<number>, parts: number): string {
-  if (parts === 1) return "Scan or paste the code again to retry.";
-  const codes = failedParts.join(", ");
-  return `Scan code${failedParts.length > 1 ? "s" : ""} ${codes} again to retry.`;
-}
-
 /**
  * Pairs from fleet codes scanned or pasted on the Add environment screen. Each code pairs as it is
  * scanned; once every code has been scanned, a run with no failures left hands its outcome to
@@ -50,6 +42,8 @@ function retryHint(failedParts: ReadonlyArray<number>, parts: number): string {
  * screen stays, and scanning a failed code again retries only its failed hosts.
  */
 export function useFleetPairingScan(onLinkUsed: () => void, addingRoute: boolean) {
+  const gt = useGT();
+  const m = useMessages();
   const state = useRef(EMPTY_BUNDLE_SCAN);
   // The camera reports a code several times a second; one redeem runs at a time.
   const busy = useRef(false);
@@ -63,7 +57,7 @@ export function useFleetPairingScan(onLinkUsed: () => void, addingRoute: boolean
   const redeem = async (plan: RedeemPlan) => {
     if (plan.parts > 1) {
       setStatus({
-        message: `Pairing ${codeName(plan.part, plan.parts)}…`,
+        message: gt`Pairing code ${{ number: plan.part }} of ${{ total: plan.parts }}…`,
         failures: [],
         note: null,
       });
@@ -81,17 +75,17 @@ export function useFleetPairingScan(onLinkUsed: () => void, addingRoute: boolean
     const redeemed = await redeem(plan);
     if (redeemed === null) {
       setStatus({
-        message: `Couldn't pair ${codeName(plan.part, plan.parts)}. Scan it again.`,
+        message: gt`Couldn't pair code ${{ number: plan.part }} of ${{ total: plan.parts }}. Scan it again.`,
         failures: [],
         note: null,
       });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
-    const summary = FleetPairing.summarizeFleetRedeem(redeemed.results);
+    const summary = FleetPairing.summarizeFleetRedeem(redeemed.results, m);
     setStatus({
-      message: `${summary.title} from ${codeName(plan.part, plan.parts)}. Scan code ${redeemed.report.nextPart}.`,
-      ...detailLines(redeemed.report.results),
+      message: gt`${{ outcome: summary.title }} from code ${{ number: plan.part }} of ${{ total: plan.parts }}. Scan code ${{ next: String(redeemed.report.nextPart) }}.`,
+      ...detailLines(redeemed.report.results, m),
     });
     void Haptics.notificationAsync(
       summary.outcome === "failed"
@@ -104,18 +98,24 @@ export function useFleetPairingScan(onLinkUsed: () => void, addingRoute: boolean
     const redeemed = await redeem(plan);
     if (redeemed === null) {
       setStatus(null);
-      return { ok: false, error: REDEEM_FAILED };
+      return { ok: false, error: gt`Failed to pair with the environments.` };
     }
     const { results, failedParts } = redeemed.report;
     if (failedParts.length === 0) {
       setStatus(null);
-      alertFleetRedeem(results);
+      alertFleetRedeem(results, m);
       return { ok: true, error: null };
     }
-    const summary = FleetPairing.summarizeFleetRedeem(results);
+    const outcome = FleetPairing.summarizeFleetRedeem(results, m).title;
+    const codes = failedParts.join(", ");
     setStatus({
-      message: `${summary.title}. ${retryHint(failedParts, plan.parts)}`,
-      ...detailLines(results),
+      message:
+        plan.parts === 1
+          ? gt`${{ outcome }}. Scan or paste the code again to retry.`
+          : failedParts.length > 1
+            ? gt`${{ outcome }}. Scan codes ${{ codes }} again to retry.`
+            : gt`${{ outcome }}. Scan code ${{ codes }} again to retry.`,
+      ...detailLines(results, m),
     });
     return { ok: false, error: null };
   };
@@ -130,8 +130,7 @@ export function useFleetPairingScan(onLinkUsed: () => void, addingRoute: boolean
     if (busy.current) return true;
     if (addingRoute) {
       setStatus({
-        message:
-          "This link pairs several environments. To add a route, use one environment's own pairing link.",
+        message: gt`This link pairs several environments. To add a route, use one environment's own pairing link.`,
         failures: [],
         note: null,
       });
@@ -140,7 +139,10 @@ export function useFleetPairingScan(onLinkUsed: () => void, addingRoute: boolean
     }
     if (plan.kind === "done") {
       setStatus({
-        message: `${capitalize(codeName(plan.part, plan.parts))} is already done.`,
+        message:
+          plan.parts > 1
+            ? gt`Code ${{ number: plan.part }} of ${{ total: plan.parts }} is already done.`
+            : gt`This code is already done.`,
         failures: [],
         note: null,
       });

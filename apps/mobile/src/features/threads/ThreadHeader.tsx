@@ -12,7 +12,6 @@ import {
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 
@@ -245,8 +244,9 @@ const NO_SIDE_CHATS_ATOM = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]).
 );
 
 function useSideChatsStatus(ref: ScopedThreadRef | null): string | null {
+  const m = useMessages();
   const sideChats = useAtomValue(
     ref === null ? NO_SIDE_CHATS_ATOM : environmentThreadShells.sideChatsAtom(ref),
   );
-  return describeSideChatsAwaitingUser(sideChats);
+  return describeSideChatsAwaitingUser(sideChats, m);
 }

@@ -2,16 +2,20 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
-import { AuthOrchestrationOperateScope, type EnvironmentId, WS_METHODS } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   REX_DESKTOP_GLOBAL,
   type RexDesktopBridge,
   type RexSelectOutcome,
 } from "@t3tools/contracts/rex";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
+import { useMessages } from "gt-react";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "~/connection/runtime";
 import { useEnvironmentQuery } from "~/state/query";
@@ -70,6 +74,7 @@ export interface RexOpenIn {
 
 /** `cwd` is the folder to open, or null when the picker targets a file. */
 export function useRexOpenIn(environmentId: EnvironmentId, cwd: string | null): RexOpenIn {
+  const m = useMessages();
   const macRex = useAtomValue(macRexAtom);
   const host = useEnvironmentQuery(
     macRex === false || macRex === undefined || cwd === null
@@ -93,8 +98,8 @@ export function useRexOpenIn(environmentId: EnvironmentId, cwd: string | null): 
       const error = Option.getOrNull(Cause.findErrorOption(opened.cause));
       toastManager.add({
         type: "error",
-        title: MAC_SIDE_FAILURE,
-        ...(error === null ? {} : { description: error.message }),
+        title: m(MAC_SIDE_FAILURE),
+        ...(error === null ? {} : { description: errorDisplayMessage(error, m) ?? error.message }),
       });
       return false;
     }
@@ -115,8 +120,8 @@ export function useRexOpenIn(environmentId: EnvironmentId, cwd: string | null): 
             : undefined;
       toastManager.add({
         type: "error",
-        title: MAC_SIDE_FAILURE,
-        ...(description === undefined ? {} : { description }),
+        title: m(MAC_SIDE_FAILURE),
+        ...(description === undefined ? {} : { description: m(description) }),
       });
     }
     return outcome === "selected";

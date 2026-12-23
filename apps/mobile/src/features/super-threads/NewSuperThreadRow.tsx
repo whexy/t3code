@@ -1,8 +1,10 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { useGT, useMessages } from "gt-react-native";
 import { useRef } from "react";
 import { Platform, Pressable, View } from "react-native";
 
@@ -17,9 +19,6 @@ import { createNewTaskDraft, waitForComposerDraftsLoaded } from "../../state/use
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { markSuperThreadDraft } from "./superThreadCreations";
 
-const TITLE = "New super thread";
-const SUBTITLE = "Coordinate threads across projects";
-
 /**
  * Opens a No project draft that becomes a super thread when sent, as web does. `option` is the
  * environment the No project row would use.
@@ -27,18 +26,21 @@ const SUBTITLE = "Coordinate threads across projects";
 export function NewSuperThreadRow(props: {
   readonly option: { readonly environmentId: EnvironmentId; readonly ready: boolean } | null;
 }) {
+  const gt = useGT();
+  const m = useMessages();
   const openScratch = useAtomCommand(projectEnvironment.openScratch, { reportFailure: false });
   const selectDetail = useSelectWorkspaceDetail();
   const inFlight = useRef(false);
   if (props.option === null) return null;
   const { environmentId, ready } = props.option;
+  const title = gt`New super thread`;
+  const subtitle = gt`Coordinate threads across projects`;
 
   const fail = (error: unknown) =>
     Dialog.alert(
-      "Could not start a super thread",
-      error instanceof Error
-        ? error.message
-        : "The folder for threads without a project could not be created.",
+      gt`Could not start a super thread`,
+      thrownErrorMessage(error, m) ??
+        gt`The folder for threads without a project could not be created.`,
     );
   const openDraft = async () => {
     const scratch = await openScratch({ environmentId, input: {} });
@@ -51,7 +53,7 @@ export function NewSuperThreadRow(props: {
     await markSuperThreadDraft(draftId);
     selectDetail({
       name: "Thread",
-      params: { draft: { environmentId, projectId: scratch.value.id, title: TITLE, draftId } },
+      params: { draft: { environmentId, projectId: scratch.value.id, title, draftId } },
     });
   };
   const start = async () => {
@@ -74,8 +76,8 @@ export function NewSuperThreadRow(props: {
       <View collapsable={false} className="overflow-hidden rounded-[28px] bg-grouped-card">
         <NavigationRow
           className="bg-grouped-card"
-          title={TITLE}
-          subtitle={SUBTITLE}
+          title={title}
+          subtitle={subtitle}
           disabled={!ready}
           onPress={() => void start()}
           leading={icon(22)}
@@ -87,8 +89,8 @@ export function NewSuperThreadRow(props: {
     <View collapsable={false} className="overflow-hidden rounded-[24px] bg-grouped-card">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={TITLE}
-        accessibilityHint={SUBTITLE}
+        accessibilityLabel={title}
+        accessibilityHint={subtitle}
         disabled={!ready}
         onPress={() => void start()}
         className={cn(
@@ -98,9 +100,9 @@ export function NewSuperThreadRow(props: {
       >
         <View className="h-7 w-7 items-center justify-center">{icon(18)}</View>
         <View className="min-w-0 flex-1">
-          <Text className="text-base font-t3-bold leading-snug">{TITLE}</Text>
+          <Text className="text-base font-t3-bold leading-snug">{title}</Text>
           <Text className="text-xs leading-snug text-foreground-muted" numberOfLines={1}>
-            {SUBTITLE}
+            {subtitle}
           </Text>
         </View>
         <SymbolView

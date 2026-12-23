@@ -176,7 +176,7 @@ export const voiceInputAtom = Atom.make((get) => {
     fileRecorder: recorder,
     createStream: () =>
       new AudioModule.AudioStream({ sampleRate: 16_000, channels: 1, encoding: "float32" }),
-    onError: (message) => void session.controller.interruptRecording({ message }),
+    onError: (failure) => void session.controller.interruptRecording(failure),
   });
   const readPreference = <A,>(read: (preferences: MobilePreferences) => A, fallback: A) => {
     const preferences = registry.get(mobilePreferencesAtom);

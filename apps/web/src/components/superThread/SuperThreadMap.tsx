@@ -9,8 +9,9 @@ import {
   superThreadMapChangesSince,
   type SuperThreadMapLayoutNode,
 } from "@t3tools/client-runtime/state/super-thread-map";
-import type { SuperThreadMap as SuperThreadMapState } from "@t3tools/contracts";
+import type { SuperThreadMap as SuperThreadMapState } from "@t3tools/contracts/superThread";
 import { Link } from "@tanstack/react-router";
+import { part, plural, useGT, useMessages } from "gt-react";
 import { HistoryIcon, LayersIcon, UnplugIcon, WorkflowIcon } from "lucide-react";
 import { memo, useState } from "react";
 
@@ -36,6 +37,8 @@ const SuperThreadMapNode = memo(function SuperThreadMapNode(props: {
   readonly relates: ReadonlyArray<Relation>;
   readonly isNew: boolean;
 }) {
+  const gt = useGT();
+  const m = useMessages();
   const { node, x, y } = props.placed;
   const shells = useAtomValue(linkedShellsAtom(threadsKey(node.threads)));
   const { state, unreachable } = resolveSuperThreadMapNodeState(node.status, shells);
@@ -58,21 +61,30 @@ const SuperThreadMapNode = memo(function SuperThreadMapNode(props: {
       <span className="flex min-w-0 items-center gap-1.5 text-xs">
         <span className={cn("inline-flex shrink-0 items-center gap-1 font-medium", className)}>
           <Icon aria-hidden className="size-3" />
-          {SUPER_THREAD_MAP_STATE_LABELS[state]}
+          {m(SUPER_THREAD_MAP_STATE_LABELS[state])}
         </span>
         {node.threads !== undefined && node.threads.length > 1 ? (
-          <span className="truncate text-secondary-label">· {node.threads.length} threads</span>
+          <span className="truncate text-secondary-label">
+            ·{" "}
+            {gt`${plural(
+              { count: node.threads.length },
+              {
+                one: part`${{ count: node.threads.length }} thread`,
+                other: part`${{ count: node.threads.length }} threads`,
+              },
+            )}`}
+          </span>
         ) : null}
         {unreachable ? (
           <UnplugIcon
-            aria-label="A thread can't be reached"
+            aria-label={gt`A thread can't be reached`}
             className="size-3 shrink-0 text-muted-foreground"
           />
         ) : null}
         {props.isNew ? (
           <span
             role="img"
-            aria-label="New since you looked"
+            aria-label={gt`New since you looked`}
             className="ml-auto size-1.5 shrink-0 rounded-full bg-primary"
           />
         ) : null}
@@ -115,8 +127,9 @@ const SuperThreadMapNode = memo(function SuperThreadMapNode(props: {
             <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
               {props.relates.map((relation) => (
                 <li key={relation.title}>
-                  Related to {relation.title}
-                  {relation.label ? `: ${relation.label}` : null}
+                  {relation.label
+                    ? gt`Related to ${{ title: relation.title }}: ${{ label: relation.label }}`
+                    : gt`Related to ${{ title: relation.title }}`}
                 </li>
               ))}
             </ul>
@@ -129,7 +142,7 @@ const SuperThreadMapNode = memo(function SuperThreadMapNode(props: {
                   <li key={scopedThreadKey(scopeThreadRef(thread.environmentId, thread.threadId))}>
                     {shell === null ? (
                       <span className="text-xs text-muted-foreground">
-                        A thread this client can't reach right now
+                        {gt`A thread this client can't reach right now`}
                       </span>
                     ) : (
                       <Link
@@ -161,6 +174,7 @@ export function SuperThreadMap(props: {
   /** When the person last looked before this look at the panel. */
   readonly seenAt: string | null | undefined;
 }) {
+  const gt = useGT();
   const { map } = props;
   const [availableWidth, setAvailableWidth] = useState<number>();
   const since = superThreadMapChangesSince(map, props.seenAt);
@@ -178,31 +192,34 @@ export function SuperThreadMap(props: {
   return (
     <>
       {since.changes.length > 0 ? (
-        <section aria-label="Changed since you looked" className="space-y-0.5">
+        <section aria-label={gt`Changed since you looked`} className="space-y-0.5">
           <SuperThreadPanelHeading
             icon={HistoryIcon}
-            title="Changed since you looked"
+            title={gt`Changed since you looked`}
             count={since.changes.length}
           />
           <ul className="flex flex-col gap-0.5 px-2.5 text-xs text-muted-foreground">
             {since.changes.map((change) => (
               <li key={change.revision}>
-                {change.reason}
                 {change.removed.length > 0
-                  ? ` · removed ${change.removed.map((node) => `"${node.title}"`).join(", ")}`
-                  : null}
+                  ? gt`${{ reason: change.reason }} · removed ${{ items: change.removed.map((node) => `"${node.title}"`).join(", ") }}`
+                  : change.reason}
               </li>
             ))}
           </ul>
         </section>
       ) : null}
-      <section aria-label="Task map" className="space-y-0.5">
+      <section aria-label={gt`Task map`} className="space-y-0.5">
         {labelled ? null : (
-          <SuperThreadPanelHeading icon={WorkflowIcon} title="Task map" count={map.nodes.length} />
+          <SuperThreadPanelHeading
+            icon={WorkflowIcon}
+            title={gt`Task map`}
+            count={map.nodes.length}
+          />
         )}
         {map.nodes.length === 0 ? (
           <p className="px-2.5 py-1 text-sm text-muted-foreground">
-            The agent has not drawn any work yet.
+            {gt`The agent has not drawn any work yet.`}
           </p>
         ) : (
           // -ml-2.5 lines the nodes up with the panel's headings; min-w-0 keeps a wide map
@@ -230,7 +247,9 @@ export function SuperThreadMap(props: {
                   >
                     <SuperThreadPanelHeading
                       icon={LayersIcon}
-                      title={lane.group ?? "Other"}
+                      title={
+                        lane.group ?? gt({ context: "task map items outside any group" })`Other`
+                      }
                       count={
                         layout.nodes.filter(({ node }) => (node.group ?? null) === lane.group)
                           .length

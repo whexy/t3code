@@ -4,8 +4,8 @@ import {
   type AuthPairingCredentialResult,
   type AuthSessionState,
   AuthStandardClientScopes,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { readPairingAppLink, resolveRemotePairingTarget } from "@t3tools/shared/remote";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -15,11 +15,18 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import type * as HttpClient from "effect/http/HttpClient";
+import { mSource, msg, part, plural, type M } from "gt-i18n";
 
 import { fetchRemoteSessionState } from "../authorization/remote.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import { environmentEndpointUrl } from "../environment/endpoint.ts";
+import {
+  detailFromError,
+  type MarkedText,
+  resolveMarkedText,
+  translatableDetail,
+} from "../errors/translatable.ts";
 import * as ManagedRelay from "../relay/managedRelay.ts";
 import {
   executeEnvironmentHttpRequest,
@@ -323,6 +330,16 @@ const livePrepared = Effect.fn("clientRuntime.fleetPairing.livePrepared")(functi
     .pipe(Effect.catchTags({ EnvironmentNotRegisteredError: () => Effect.succeedNone }));
 });
 
+/** Why a host was left out: English, with its marked text when it has one. */
+interface FleetDetail {
+  readonly detail: string;
+  readonly i18nMessage?: MarkedText;
+}
+
+/** A left-out or failed host's reason in the active language. */
+export const fleetDetailText = (reason: FleetDetail, resolve: M = mSource) =>
+  reason.i18nMessage === undefined ? reason.detail : resolveMarkedText(reason.i18nMessage, resolve);
+
 export type FleetHostPairing =
   | {
       readonly _tag: "Minted";
@@ -331,12 +348,11 @@ export type FleetHostPairing =
       readonly pairingUrl: string;
       readonly expiresAtEpochMs: number;
     }
-  | {
+  | ({
       readonly _tag: "Unavailable";
       readonly environmentId: EnvironmentId;
       readonly label: string;
-      readonly detail: string;
-    };
+    } & FleetDetail);
 
 export interface FleetPairing {
   /** Every minted host in one link, for copying. Null when no host minted a link. */
@@ -374,7 +390,7 @@ export const mintFleetPairing = Effect.fn("clientRuntime.fleetPairing.mint")(fun
           _tag: "Unavailable",
           environmentId,
           label,
-          detail: entry.enabled ? "Not connected" : "Turned off",
+          ...translatableDetail(entry.enabled ? msg("Not connected") : msg("Turned off")),
         };
       }
       return yield* mintPreparedHostPairingUrl(
@@ -392,7 +408,7 @@ export const mintFleetPairing = Effect.fn("clientRuntime.fleetPairing.mint")(fun
             _tag: "Unavailable",
             environmentId,
             label,
-            detail: mapRemoteEnvironmentError(error).detail,
+            ...detailFromError(mapRemoteEnvironmentError(error)),
           }),
         ),
       );
@@ -419,7 +435,7 @@ export type FleetRedeemResult =
       readonly label: string;
       readonly environmentId: EnvironmentId;
     }
-  | { readonly _tag: "Failed"; readonly label: string; readonly detail: string };
+  | ({ readonly _tag: "Failed"; readonly label: string } & FleetDetail);
 
 export interface FleetRedeemSummary {
   readonly outcome: "paired" | "partial" | "failed";
@@ -433,23 +449,29 @@ export interface FleetRedeemSummary {
   readonly details: ReadonlyArray<string>;
 }
 
-const sentence = (text: string) => (/[.!?]$/u.test(text.trim()) ? text.trim() : `${text.trim()}.`);
-
-const environments = (count: number) => `${count} environment${count === 1 ? "" : "s"}`;
+const failureLine = (label: string, detail: string, resolve: M) => {
+  const reason = detail.trim();
+  return /[.!?。！？]$/u.test(reason)
+    ? resolve(msg({ context: "host name, then why it failed" })`${{ label }}: ${{ reason }}`)
+    : resolve(msg({ context: "host name, then why it failed" })`${{ label }}: ${{ reason }}.`);
+};
 
 export function summarizeFleetRedeem(
   results: ReadonlyArray<FleetRedeemResult>,
+  resolve: M = mSource,
 ): FleetRedeemSummary {
   const paired = results.flatMap((result) => (result._tag === "Paired" ? [result.label] : []));
   const already = results.flatMap((result) =>
     result._tag === "AlreadyPaired" ? [result.label] : [],
   );
   const failed = results.flatMap((result) => (result._tag === "Failed" ? [result] : []));
-  const failures = failed.map((result) => `${result.label}: ${sentence(result.detail)}`);
+  const failures = failed.map((result) =>
+    failureLine(result.label, fleetDetailText(result, resolve), resolve),
+  );
   // With nothing paired or failed, the title already says every host was already paired.
   const alreadyNote =
     already.length > 0 && (paired.length > 0 || failed.length > 0)
-      ? `Already paired: ${already.join(", ")}.`
+      ? resolve(msg`Already paired: ${{ environments: already.join(", ") }}.`)
       : null;
   const attempted = results.length - already.length;
   const outcome =
@@ -458,17 +480,49 @@ export function summarizeFleetRedeem(
   const title =
     only !== undefined
       ? only._tag === "Paired"
-        ? `Paired ${only.label}`
+        ? resolve(msg`Paired ${{ environment: only.label }}`)
         : only._tag === "AlreadyPaired"
-          ? `Already paired with ${only.label}`
-          : `Could not pair ${only.label}`
+          ? resolve(msg`Already paired with ${{ environment: only.label }}`)
+          : resolve(msg`Could not pair ${{ environment: only.label }}`)
       : failed.length > 0
         ? paired.length === 0
-          ? `Could not pair ${environments(failed.length)}`
-          : `Paired ${paired.length} of ${environments(attempted)}`
+          ? resolve(
+              msg`${plural(
+                { count: failed.length },
+                {
+                  one: part`Could not pair ${{ count: failed.length }} environment`,
+                  other: part`Could not pair ${{ count: failed.length }} environments`,
+                },
+              )}`,
+            )
+          : resolve(
+              msg`${plural(
+                { count: attempted },
+                {
+                  one: part`Paired ${{ paired: paired.length }} of ${{ count: attempted }} environment`,
+                  other: part`Paired ${{ paired: paired.length }} of ${{ count: attempted }} environments`,
+                },
+              )}`,
+            )
         : paired.length === 0
-          ? `Already paired with all ${environments(already.length)}`
-          : `Paired ${environments(paired.length)}`;
+          ? resolve(
+              msg`${plural(
+                { count: already.length },
+                {
+                  one: part`Already paired with all ${{ count: already.length }} environment`,
+                  other: part`Already paired with all ${{ count: already.length }} environments`,
+                },
+              )}`,
+            )
+          : resolve(
+              msg`${plural(
+                { count: paired.length },
+                {
+                  one: part`Paired ${{ count: paired.length }} environment`,
+                  other: part`Paired ${{ count: paired.length }} environments`,
+                },
+              )}`,
+            );
   // A single host's title already says everything but a failure's reason.
   const single = only !== undefined;
   const shownNote = single ? null : alreadyNote;
@@ -516,7 +570,11 @@ export const redeemFleetPairing = Effect.fn("clientRuntime.fleetPairing.redeem")
         return {
           _tag: "Failed",
           label: httpBaseUrl === null ? url : new URL(httpBaseUrl).host,
-          detail: httpBaseUrl === null ? "Not a pairing link" : "Could not reach this environment",
+          ...translatableDetail(
+            httpBaseUrl === null
+              ? msg("Not a pairing link")
+              : msg("Could not reach this environment"),
+          ),
         };
       }
       const label = descriptor.value.label;
@@ -544,10 +602,9 @@ export const redeemFleetPairing = Effect.fn("clientRuntime.fleetPairing.redeem")
             Effect.succeed<FleetRedeemResult>({
               _tag: "Failed",
               label,
-              detail:
-                error._tag === "ConnectionBlockedError" && error.reason === "authentication"
-                  ? "This pairing link was already used or has expired"
-                  : error.message,
+              ...(error._tag === "ConnectionBlockedError" && error.reason === "authentication"
+                ? translatableDetail(msg("This pairing link was already used or has expired"))
+                : detailFromError(error)),
             }),
           ),
         );
