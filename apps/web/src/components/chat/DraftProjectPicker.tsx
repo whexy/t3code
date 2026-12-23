@@ -1,6 +1,7 @@
 import type { DraftId } from "~/composerDraftStore";
 import { composerDraftHasUserContent, useComposerDraftStore } from "~/composerDraftStore";
-import { resolveEnvironmentMachineKind, type ScopedProjectRef } from "@t3tools/contracts";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { T, useGT } from "gt-react";
@@ -64,8 +65,6 @@ import {
 const ADD_PROJECT_VALUE = "add-project";
 const NO_PROJECT_VALUE = "no-project";
 const SUPER_THREAD_VALUE = "super-thread";
-// Fork-only super thread UI, English until translated.
-const SUPER_THREAD_LABEL = "Super thread";
 
 interface PickerItem {
   readonly value: string;
@@ -165,7 +164,7 @@ export function DraftProjectPicker({
         ? []
         : [
             { value: NO_PROJECT_VALUE, label: gt`No project` },
-            { value: SUPER_THREAD_VALUE, label: SUPER_THREAD_LABEL },
+            { value: SUPER_THREAD_VALUE, label: gt`Super thread` },
           ]),
       { value: ADD_PROJECT_VALUE, label: gt`Add project` },
     ],
@@ -280,7 +279,7 @@ export function DraftProjectPicker({
   };
 
   const triggerName = isSuperDraft
-    ? SUPER_THREAD_LABEL
+    ? gt`Super thread`
     : isScratchDraft
       ? gt`No project`
       : (activeProjectTitle ?? gt`Choose a project`);
