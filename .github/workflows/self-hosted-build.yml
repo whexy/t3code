@@ -305,7 +305,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: cachix/install-nix-action@v31
-      # Pushes only the t3-server closure below, not every path the build makes.
+      # Pushes only the t3-server closure and its slow inputs below, not every
+      # path the build makes. Pull requests read them and push nothing.
       - uses: cachix/cachix-action@v17
         with:
           name: whexy-t3code
@@ -318,7 +319,8 @@ jobs:
       - if: github.event_name != 'pull_request'
         env:
           OUT: ${{ steps.check.outputs.out }}
-        run: cachix push whexy-t3code "$OUT"
+          INPUTS: ${{ steps.check.outputs.inputs }}
+        run: cachix push whexy-t3code "$OUT" $INPUTS
 
   nix-darwin:
     if: github.event_name != 'pull_request'
@@ -344,8 +346,9 @@ jobs:
 
       - env:
           OUT: ${{ steps.check.outputs.out }}
+          INPUTS: ${{ steps.check.outputs.inputs }}
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        run: cachix push whexy-t3code "$OUT"
+        run: cachix push whexy-t3code "$OUT" $INPUTS
 
   # The desktop app takes the t3-server's version, upstream's nightly plus the
   # commit's time (nix/t3-server.nix), so every commit gets its own release.
