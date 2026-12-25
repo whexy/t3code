@@ -206,6 +206,25 @@ jobs:
             echo "skipped=native fingerprint changed" >> "$GITHUB_OUTPUT"
           fi
 
+      # Metro keys each entry by the file's content and the transform's config,
+      # and Uniwind never stores the stylesheet it builds by scanning sources,
+      # so an older commit's cache is safe to start from. Uniwind fixes the
+      # store at <tmpdir>/metro-cache, which makes Expo's EXPO_METRO_CACHE_*
+      # directories do nothing. Entries only accumulate, so each week starts cold.
+      - name: Resolve Metro cache
+        id: metro-key
+        if: steps.fingerprint.outputs.skipped == ''
+        run: echo "prefix=metro-ios-v1-$RUNNER_OS-$(date -u +%G-%V)-" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Metro cache
+        id: metro
+        if: steps.fingerprint.outputs.skipped == ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/metro-cache
+          key: ${{ steps.metro-key.outputs.prefix }}${{ fromJSON(needs.plan.outputs.plan).commit }}
+          restore-keys: ${{ steps.metro-key.outputs.prefix }}
+
       - name: Export
         if: steps.fingerprint.outputs.skipped == ''
         working-directory: apps/mobile
@@ -214,6 +233,13 @@ jobs:
           ./node_modules/.bin/expo export --platform ios --output-dir "$RUNNER_TEMP/dist"
           ./node_modules/.bin/expo config --type public --json > "$RUNNER_TEMP/out/ios/expo-config.json"
           tar -C "$RUNNER_TEMP/dist" -czf "$RUNNER_TEMP/out/ios/dist.tgz" .
+
+      - name: Save Metro cache
+        if: steps.fingerprint.outputs.skipped == '' && steps.metro.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/metro-cache
+          key: ${{ steps.metro.outputs.cache-primary-key }}
 
       - if: steps.fingerprint.outputs.skipped == ''
         uses: actions/upload-artifact@v7
