@@ -279,8 +279,11 @@ jobs:
         run: |
           commit="$(jq -r .commit <<< "$PLAN")"
           message="$(jq -r .message <<< "$PLAN")"
-          for platform in $PLATFORMS; do
-            dir="ota/$platform"
+          # Side by side: most of each publish waits on its own upload and the
+          # OTA server's copy into S3. The server locks its pruning against
+          # publishes still in flight.
+          publish() {
+            local platform=$1 dir="ota/$1" response status
             if response="$(scripts/self-hosted/ota-publish.sh t3code dev "$platform" \
               "$(jq -r ".$platform.runtimeVersion" <<< "$PLAN")" \
               "$dir/dist.tgz" "$dir/expo-config.json" "$message" "$commit")"; then
@@ -291,7 +294,11 @@ jobs:
               status="failed(publish)"
             fi
             echo "$platform=$status" >> "$RUNNER_TEMP/status"
+          }
+          for platform in $PLATFORMS; do
+            publish "$platform" &
           done
+          wait
 
       - name: Summary
         if: always()
