@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - Validates explicit caller dates; never reads the host clock.
+// oxlint-disable effecttsgo/global-date -- Validates explicit caller dates; never reads the host clock.
 import {
   EnvironmentId,
   NonNegativeInt,

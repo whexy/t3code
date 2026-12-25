@@ -1728,8 +1728,11 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     const roleItems = role
       ? [
           {
-            id: role,
-            title: role === "promote" ? gt`Promote to super thread` : gt`Demote to regular thread`,
+            id: role.id,
+            title:
+              role.id === "promote" ? gt`Promote to super thread` : gt`Demote to regular thread`,
+            image: "point.3.connected.trianglepath.dotted",
+            attributes: { disabled: role.disabled },
           },
         ]
       : [];

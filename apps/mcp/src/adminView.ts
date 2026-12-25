@@ -209,7 +209,7 @@ function serverView(shell: Shell, server: ServerRecord, health: ServerHealth) {
   const id = escape(server.id);
   const disabled = !server.enabled || health.status === "too_old";
   return `${heading(
-    `${escape(server.name)}`,
+    escape(server.name),
     `<p class="${disabled ? "opacity-60" : ""} flex min-w-0 flex-wrap items-baseline gap-x-2 text-ink-muted"><code class="font-mono text-xs">${id}</code><span class="min-w-0 break-all">${escape(server.url)}</span></p>`,
   )}
 ${card(`<div class="flex items-start justify-between gap-3">

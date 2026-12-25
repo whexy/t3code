@@ -1882,6 +1882,46 @@
       }
     ]
   ],
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Aufgabenübersicht ", ["count"], "-mal aktualisiert"],
+        "other": ["Aufgabenübersicht ", ["count"], "-mal aktualisiert"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, die Aufgabenübersicht ", ["count"], "-mal zu aktualisieren"],
+        "other": ["Versucht, die Aufgabenübersicht ", ["count"], "-mal zu aktualisieren"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Aufgabenübersicht ", ["count"], "-mal gelesen"],
+        "other": ["Aufgabenübersicht ", ["count"], "-mal gelesen"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, die Aufgabenübersicht ", ["count"], "-mal zu lesen"],
+        "other": ["Versucht, die Aufgabenübersicht ", ["count"], "-mal zu lesen"]
+      }
+    ]
+  ],
   "53f35f1717b3e5fa": [
     [
       "count",
@@ -3602,6 +3642,25 @@
       }
     ]
   ],
+  "8e00706c54db167f": "Braucht dich",
+  "e74b79e5aacbcf63": "Fehlgeschlagen",
+  "424bdfd9228304c4": "Verworfen",
+  "cfc1b9bbb3705d4c": "In Arbeit",
+  "5688edfd37cf53fe": "Blockiert",
+  "7df199da73218550": "Fertig",
+  "6297256aa23e6fc6": "Aktiv",
+  "7ddb943026850fb4": "Geplant",
+  "8072ecc27c10f2a8": [["count"], " warten auf dich"],
+  "7f8197d64f1c635a": [["count"], " fehlgeschlagen"],
+  "56cf6361b22d48c5": [["count"], " verworfen"],
+  "0196c4440e8c7380": [["count"], " in Arbeit"],
+  "1ff3e65591af2ee8": [["count"], " blockiert"],
+  "0ee01105e9dd390a": [["count"], " fertig"],
+  "7293ee8fb3ac982a": [["count"], " aktiv"],
+  "9e85da1551fc0bc0": [["count"], " geplant"],
+  "3020b53b06a5cc76": [["minutes"], " Min."],
+  "c22558627b440595": [["hours"], " Std."],
+  "9dde4fb8575e231b": [["hours"], " Std. ", ["minutes"], " Min."],
   "f5655e9e3559a718": "Arbeitet",
   "8f87dd57633cf866": "Genehmigung nötig",
   "775c4a4f12684201": "Braucht deine Eingabe",
@@ -3940,6 +3999,53 @@
     ]
   ],
   "db330a304b3c7a17": "Nicht verbunden",
+  "2b2a670d42a82cb0": "Ausgeschaltet",
+  "130aaa8b4d3e57fa": [["label"], ": ", ["reason"]],
+  "093378f74a6c3b35": [["label"], ": ", ["reason"], "."],
+  "714e9c166d9547fe": ["Bereits gekoppelt: ", ["environments"], "."],
+  "ee0d9b6cfc3e87ae": [["environment"], " gekoppelt"],
+  "1a2300b4b33302fa": ["Bereits mit ", ["environment"], " gekoppelt"],
+  "6947b92915a76e0b": [["environment"], " konnte nicht gekoppelt werden"],
+  "b7e9789b3e82d134": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Umgebung konnte nicht gekoppelt werden"],
+        "other": [["count"], " Umgebungen konnten nicht gekoppelt werden"]
+      }
+    ]
+  ],
+  "e598ad466d4ac807": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["paired"], " von ", ["count"], " Umgebung gekoppelt"],
+        "other": [["paired"], " von ", ["count"], " Umgebungen gekoppelt"]
+      }
+    ]
+  ],
+  "8f1646e377e72360": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Bereits mit ", ["count"], " Umgebung gekoppelt"],
+        "other": ["Bereits mit allen ", ["count"], " Umgebungen gekoppelt"]
+      }
+    ]
+  ],
+  "ab175f4aae371674": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Umgebung gekoppelt"], "other": [["count"], " Umgebungen gekoppelt"] }
+    ]
+  ],
+  "b0680bebd1272442": "Kein Kopplungslink",
+  "e3adf1c688ee28f6": "Diese Umgebung konnte nicht erreicht werden",
+  "9a514fe6cb81f5ba": "Dieser Kopplungslink wurde bereits verwendet oder ist abgelaufen",
   "5bd53cc3c8ecec50": "Umgebungen werden geladen",
   "06a6837ef2355d03": "Gespeicherte Umgebungen auf diesem Gerät werden geprüft.",
   "476fd625ccf17b09": "Keine Umgebungen verbunden",
@@ -5840,6 +5946,12 @@
   "5ce2e1997e265e92": "Dieser Link verweist auf einen Pull Request, den T3 Code nicht lesen kann.",
   "7e2a2a42f64ae9aa": "Dieser Link enthält keinen Prompt.",
   "a1c2c8fb58478ef7": "Dieser Link verweist auf ein Repository, das T3 Code nicht lesen kann.",
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " sendet deine Audioaufnahme und Vokabelhinweise, einschließlich Projektnamen, an den Whisper-kompatiblen Endpunkt, der auf ",
+    ["environment"],
+    " konfiguriert ist: während du sprichst, wenn er eine Streaming-URL hat, sonst nachdem du gestoppt hast."
+  ],
   "f6dd82054d2c8b75": [
     "Wenn du stoppst, sendet ",
     ["environment"],
@@ -6084,7 +6196,6 @@
   "cae675e4fe1f0bae": ["wird in ", ["duration"], " zurückgesetzt"],
   "57b9b005b24f55c5": "Nur Text",
   "d09775b3946ffc98": "Assembly",
-  "2e90146a23faa738": "Frag einfach. @ Dateien, $ Skills, / Befehle",
   "33d049d4935616a6": "Kontextmenü",
   "e692e031f82cd6d3": "Editor",
   "9cabf6351248fa9d": "Im Editor öffnen",
@@ -8992,6 +9103,20 @@
     " Es erscheint in der Seitenleiste, sobald dieser Client aufgeholt hat."
   ],
   "d2c9a067a5175e4c": "T3 Code konnte das Projekt nicht hinzufügen.",
+  "6500258dbe8b0a01": "Umgebungen konnten nicht hinzugefügt werden",
+  "fd6eabcb3815f0f7": "Kopplung fehlgeschlagen.",
+  "ce80edb6b918a5ab": "Dieser Link koppelt mehrere Umgebungen. Um eine Route hinzuzufügen, verwende den eigenen Kopplungslink einer Umgebung.",
+  "b77e2de0823e91ec": [["outcome"], "."],
+  "9a8a6132eeddde9e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Umgebung hinzufügen?"],
+        "other": [["count"], " Umgebungen hinzufügen?"]
+      }
+    ]
+  ],
   "fb68ae7ea4686b5e": "Verbinde die ausgewählte Umgebung und versuche es erneut.",
   "12c17fc60b42a941": ["Verbinde ", ["environment"], " und versuche es erneut."],
   "03a98c96b3759e56": [["title"], " in der aktuellen Umgebung"],
@@ -9215,6 +9340,12 @@
   "3c508acf751e65ff": "Aufgezeichneter Inhalt nachher",
   "d3d4906c67de01ee": "Explorer",
   "3a046338454e5d36": "Dateien",
+  "68781fb20c69e5b5": ["Rex: ", ["reason"]],
+  "f6304058816ed362": "Öffne es über die T3-Desktop-App",
+  "541277974d1466ff": "Öffnen in Rex fehlgeschlagen",
+  "5c1d8118eb5424c0": "Rex hat die Sitzung nicht rechtzeitig gefunden. Sie öffnet sich dort möglicherweise noch.",
+  "0ce3946ab85200e0": "Schalte in den Rex-Einstellungen unter „General“ die Option „Remote Control“ ein.",
+  "0cab81444647f2e4": "Über diese Verbindung kann Rex hier nicht geöffnet werden",
   "76711c22a3f59fcb": "Die Zwischenablage-API ist beim Kopieren des Fehlerberichts nicht verfügbar.",
   "7a679c7892b828b7": "Der Fehlerbericht konnte nicht in die Zwischenablage kopiert werden.",
   "207c38a9d85f6d9a": "Ein unerwarteter Router-Fehler ist aufgetreten.",
@@ -9308,6 +9439,7 @@
   ],
   "8911e168161fd65e": "Der WSL-Status des Desktops ist nicht verfügbar.",
   "540fd44cfe628730": "Der WSL-Status konnte nicht geladen werden.",
+  "eb8b54f1dc89b231": "Dieser Server hat keine Dev-Updates.",
   "857a246a038cdef7": "Das Projekt ist nicht in der Desktop-App erschienen.",
   "408c27891222a45e": [["organization"], " hat Produktnutzungsdaten deaktiviert."],
   "004b2b37fbbf025e": ["Verwaltet von ", ["organization"], "."],
@@ -9596,7 +9728,6 @@
   "e2255e49d1938b75": "Dieser Server unterstützt keine Dateianhänge.",
   "986d460ef539bde2": "Eingabefeld vergrößern",
   "8c0b1d41a7ce30df": "Aktiviere einen Anbieter in den Einstellungen",
-  "409d88c5c6a1eabc": "Frag einfach...",
   "5f51a8d065816bd0": "Pull Request wird gesucht...",
   "c1f54d3646d691c0": "Skills im Arbeitsbereich werden durchsucht...",
   "162c2231ff3c1679": "Dateien im Arbeitsbereich werden durchsucht...",
@@ -9607,7 +9738,7 @@
   "a3bbbf319e38df99": "Wähle oben eine Option",
   "f0974c4ebb196184": "Gib deine Antwort ein",
   "5ab6871c01dee1db": "Gib deine eigene Antwort ein oder lass das Feld leer, um die ausgewählte Option zu verwenden",
-  "dda50387fe076103": "Wähle oben ein Projekt, um einen Thread zu starten",
+  "1136ac40b47b66ed": "Wähle unten ein Projekt, um einen Thread zu starten",
   "94722bcbd8fb621e": "Aktiviere einen Anbieter in den Einstellungen, um eine Nachricht zu senden",
   "aa043d5d3cbc027c": "Vorgeschlagenen Prompt verwenden",
   "6f4555929091e289": "Schlüssel schützen",
@@ -9946,6 +10077,7 @@
   "99c183d2407cd36d": "Füge ein Projekt hinzu, um zu starten",
   "90f531e74be9f1ea": ["Was sollen wir in ", ["project"], " bauen?"],
   "e89f7d6b263386e0": "Was sollen wir bauen?",
+  "1be7ec199d635d16": "Super-Thread",
   "2c283e575bd29741": "Medien",
   "b03fcaabf3fbb5a4": "Screenshot anzeigen",
   "f25f86888fdd2484": "Barrierefreiheits-JSON anzeigen",
@@ -12981,6 +13113,7 @@
   "72676bb6ee0259c2": "Status",
   "b41dac24853bef0c": "Beteiligung",
   "5bcb1854d06fdb27": [["hidden"], " ausgeblendet"],
+  "ec1f615c2a8302a1": "Upstream",
   "e339f34bb2e4ad66": "Beliebig",
   "2b234896c0ffea22": [
     [
@@ -13068,7 +13201,6 @@
   "e97ae06dbdd1bb66": "Zugriff",
   "11940688ec3a7047": "Verbinden",
   "f5ccb1b5c018dcf4": "Verbinde dich zuerst mit einer Umgebung.",
-  "035b7343f23df8b2": "T3 Connect ist in diesem Build nicht verfügbar.",
   "3086b6040d9dca6a": "Was kann die App?",
   "b3ef59c48894e675": ["Was darf ", ["app"], " tun?"],
   "d3be0244005cb3ff": "Führt Befehle aus und bearbeitet Dateien, ohne zu fragen",
@@ -13092,6 +13224,10 @@
     " diese Adresse. Jede App braucht trotzdem deine Genehmigung."
   ],
   "0433d09e488ada99": ["Verbinde dich zuerst mit ", ["environment"], "."],
+  "50c4f62343135ad0": [
+    ["environment"],
+    " hat keine öffentliche Adresse. Starte den Server mit einer öffentlichen Adresse in T3CODE_PUBLIC_URL."
+  ],
   "dfeb121b3d5b58c6": ["T3 Code auf ", ["environment"], " aktualisieren"],
   "77270e69fabec88c": [
     "Dieses Gerät braucht die Berechtigung „Relay anzeigen“ auf ",
@@ -14655,6 +14791,8 @@
   "dc7b9a7105f8a050": "Keine Reviews",
   "7b3f43b0c3409434": "Bestanden",
   "b2343e2cb2022cae": "Fehlgeschlagen",
+  "d37f0a047715718a": "Upstream ausblenden",
+  "567b7b3faacf25e6": "Nur Upstream",
   "6160bfe9a5c803d3": "Nicht verfügbar",
   "301b6a247f93d3b3": "Autoren durchsuchen",
   "1361771d4805f012": [
@@ -16819,6 +16957,9 @@
     " Min. offline. Laufende Agenten werden beim Neustart beendet."
   ],
   "c56b618d212bf018": "Neu starten und zurückgewinnen",
+  "6c79c9dfe766943e": "Dev-Updates konnten nicht geändert werden",
+  "b734cf364e905a5b": "Dev-Updates",
+  "f8d224986f791235": "Neu laden fehlgeschlagen",
   "2f712bd044f73b7d": "Umgebungen werden geprüft…",
   "3da1c6c4ef6f1238": [["failed"], " von ", ["total"], " fehlgeschlagen"],
   "9687446be04c134d": "Verbindungsprüfungen erfolgreich",
@@ -17996,6 +18137,26 @@
   "c25215fb0fe7b236": "Open-Source-Hinweise sind nicht verfügbar",
   "dfabc4c20ab78d41": "Keine Lizenzen entsprechen dieser Suche.",
   "a6f0345697704afa": "Open-Source-Hinweise werden geladen…",
+  "63c413a1d389645f": "Die Zwischenablage-API ist beim Kopieren des Kopplungslinks nicht verfügbar.",
+  "1aa131cb2d227297": "Der Kopplungslink konnte nicht in die Zwischenablage kopiert werden.",
+  "27d42ac90bfc2feb": "Der Kopplungslink konnte nicht kopiert werden",
+  "62bb0f7abc28bead": "Kopplungslinks konnten nicht erstellt werden.",
+  "25b93acb997e0268": "Gerät koppeln",
+  "4de4220a384d0aa0": "Scanne diesen Code mit der T3 Code-App auf dem iPhone oder iPad oder füge den Link auf einem anderen Computer unter „Umgebung hinzufügen“ ein.",
+  "a7fa46c1b642b9e2": "Kopplungslinks werden erstellt…",
+  "66853eaf81faef10": "Dieser Code ist abgelaufen. Erstelle einen neuen.",
+  "37250c55ccf37ede": "Scanne die Codes nacheinander, um alle Umgebungen hinzuzufügen.",
+  "91d14d72475c13db": "Vorheriger Code",
+  "bf1c2e857c86eafa": ["Kopplungscode ", ["number"], " von ", ["total"]],
+  "d9d0971027092e54": "Kopplungscode für alle aufgeführten Umgebungen",
+  "f63576632439aa2a": "Nächster Code",
+  "c924fb68635ba767": ["Code ", ["number"], " von ", ["total"]],
+  "8be864434e6ab443": ["Einmal verwendbar. Läuft um ", ["time"], " ab."],
+  "166418f2e99ea329": "Jeder, der ihn hat, kann alle aufgeführten Umgebungen nutzen.",
+  "54087d3fd4baad4e": "Keine Umgebung konnte einen Kopplungslink erstellen.",
+  "d3187ae126cdfa1e": ["Enthalten (", ["count"], ")"],
+  "b84f01af6c846daa": ["Ausgelassen (", ["count"], ")"],
+  "716914810e1620b8": "Neuer Link",
   "b52370a0dcac31a2": "Vorschau der Panel-Animation erneut abspielen",
   "1ecf552066a9867c": [["signal"], " senden"],
   "7048eb1a797cac72": [
@@ -19147,6 +19308,7 @@
   "52057c74d550af7f": "Open-Source-Lizenzen",
   "473ea76fac6331f3": "Navigationspfad der Einstellungen",
   "57943d12141efe5b": "Vorschau der Prompt-Schrift",
+  "2e90146a23faa738": "Frag einfach. @ Dateien, $ Skills, / Befehle",
   "854fe94fefc3a156": "Vorschau der Terminal-Schrift",
   "be28117a8a56a863": "Oberflächenschrift",
   "75824e151ce4baeb": "Prompt-Schrift",
@@ -21061,6 +21223,7 @@
   "8315d9aff8b15b04": "Keine Sprache erkannt. Versuch es erneut.",
   "170505c0489f4421": "Modelltest schließen",
   "a836a4f621b15434": "Apple Speech (nicht verfügbar)",
+  "361b316b31b4a775": "Endpunkt verwalten",
   "f08f50f15e5fb4d4": "Schlüssel verwalten",
   "a00f790f49e96b07": "Nicht heruntergeladen",
   "5d91deb6e6c5cb88": "Bereit",
@@ -21093,6 +21256,7 @@
   "a80be162a9d3b484": "Stillefilter",
   "8a0ee30310422da0": "Apple Speech verarbeitet Stille selbst.",
   "faa84e2e7a110a61": "OpenAI handhabt Stille selbst.",
+  "b8410fad137129cf": "Der Endpunkt verarbeitet Stille selbst.",
   "3483526c02430954": "Stille und Hintergrundgeräusche vor dem Transkribieren überspringen.",
   "668fb6a958fc31ba": "Füllwörter entfernen",
   "0d6a19b554e8592c": "Mit Apple Speech nicht verfügbar.",
@@ -21144,6 +21308,62 @@
   ],
   "625f25278bc683ba": "Gewählte Umgebung (nicht verfügbar)",
   "e69e34d4f44d4136": "Integriert",
+  "75815a45e1ec17a5": "Whisper-kompatiblen Endpunkt entfernen?",
+  "8a33d5dee0618e42": "API-Schlüssel des Whisper-Endpunkts entfernen?",
+  "532025cf28c2d98f": "Whisper-kompatiblen Endpunkt verwalten",
+  "fb1d7af7e209da5a": "Einen Whisper-kompatiblen Endpunkt zum Diktieren verwenden?",
+  "21d95436be799385": [
+    "Alle, die ihn auf ",
+    ["environment"],
+    " zum Diktieren verwenden, verlieren den Zugriff."
+  ],
+  "ef20a3bc31d4636a": [
+    "Beim Diktieren auf ",
+    ["environment"],
+    " wird der Endpunkt ohne Schlüssel angesprochen."
+  ],
+  "4cdd96830536db7c": [
+    "Verbinde dich mit Diktierzugriff mit ",
+    ["environment"],
+    ", um fortzufahren."
+  ],
+  "b0117f0a0834286c": "Endpunkt erneut laden",
+  "f9973ee0d0126560": "Endpunkt wird geprüft…",
+  "0a30c7d5e40f33e0": [
+    "Aktualisiere ",
+    ["environment"],
+    ", um einen Whisper-kompatiblen Endpunkt zu verwenden."
+  ],
+  "f5b1b8a844c0bd76": "Endpunkt-URL",
+  "1e15b6eeec0bbc55": "Gib eine vollständige http(s)-URL ohne Anmeldedaten ein.",
+  "59de15638c7bf5ac": "Aufnahmen werden an genau diese URL gesendet.",
+  "28bc9f82aec92d9b": "Streaming-URL (optional)",
+  "23b2abbe4608a29c": "Gib eine vollständige wss://-URL ohne Anmeldedaten ein.",
+  "c233f0a91ba13cf3": "Wenn festgelegt, wird Audio schon beim Sprechen übertragen, sodass der Text kurz nach dem Stoppen bereit ist.",
+  "5b0a41a3a0a0caba": "API-Schlüssel ersetzen",
+  "c7ec163ddf52506e": "API-Schlüssel des Whisper-Endpunkts",
+  "8adcc8493475dda0": "Leer lassen, um den gespeicherten Schlüssel zu behalten. Er wird als Bearer-Token gesendet.",
+  "d410ba6ddb428c8c": [
+    "Nur für Endpunkte, die einen verlangen. Er wird als Bearer-Token gesendet, und alle mit Diktierzugriff auf ",
+    ["environment"],
+    " können ihn nutzen."
+  ],
+  "c4c64bfb74fc3ff4": [
+    "Sendet Aufnahmen an ",
+    ["url"],
+    ". Diese Auswahl gilt nur für dieses Gerät. Wähle „Aus“, um das Teilen zu beenden."
+  ],
+  "3407c0dbf86fd43b": "Sendet Aufnahmen an den konfigurierten Endpunkt. Diese Auswahl gilt nur für dieses Gerät. Wähle „Aus“, um das Teilen zu beenden.",
+  "25675b394847d018": [
+    "Bitte einen Administrator auf ",
+    ["environment"],
+    ", den Endpunkt einzurichten."
+  ],
+  "4ada80ec93a7f516": "Endpunkt entfernen…",
+  "53f68440a02aa3ed": "API-Schlüssel entfernen…",
+  "6c7c9c53aa995d17": "Endpunkt entfernen",
+  "dbdc6724e0998dd7": "API-Schlüssel entfernen",
+  "a7ac11ee4915026f": "Whisper-kompatiblen Endpunkt verwenden",
   "cddc988a3dec56bf": "Verwendet den neuesten Commit des verfolgten Remote-Branches des Basis-Branches, auch wenn der Name abweicht. Andernfalls den gleichnamigen Branch auf origin. Fehlt dieser Remote-Branch, wird dein lokaler Branch verwendet.",
   "16c4d5f3c37666d0": "Neue Worktrees starten vom Remote auf Standard zurücksetzen",
   "d013fecdabd3c75f": "Neue Worktrees standardmäßig vom Remote starten",
@@ -21186,6 +21406,30 @@
     ["choiceId"],
     "“ wird doppelt verwendet."
   ],
+  "0bd8a75359f1d0c2": [
+    "Dieser Browser erhält Release ",
+    ["version"],
+    ". Schalte es ein, um jeden Build von dev zu erhalten."
+  ],
+  "1e3291b2934c59ad": [
+    "Dieser Browser erhält dev ",
+    ["build"],
+    ", gebaut für Release ",
+    ["version"],
+    "."
+  ],
+  "f71ef2791be81f72": [
+    "Für Release ",
+    ["version"],
+    " gibt es noch keinen Dev-Build, daher erhält dieser Browser das Release."
+  ],
+  "6e5cb6a3789d04d8": "Zum Anwenden neu laden.",
+  "bcabbc36456648a5": ["Dev ", ["build"], " läuft auf Release ", ["version"], "."],
+  "b7ecd86dbb6ca119": ["Release ", ["version"], " läuft."],
+  "479af865ab0f5096": ["Beim nächsten Start läuft Release ", ["version"], "."],
+  "165d3442eb162eb0": "Schalte es ein, um jeden Build von dev zu erhalten.",
+  "37ed4a6982a1d6fc": ["Beim nächsten Start läuft dev ", ["build"], "."],
+  "5405e6da13633bc5": "Dev-Builds werden im Hintergrund heruntergeladen und beim nächsten Start angewendet.",
   "5f56e603cfa1d39e": "Mehrere Hosts passen zu diesem SSH-Ziel. Wähle die Umgebung, um ihre Hosts zu bearbeiten.",
   "95718a00df63ac3d": "Expo-Simulatoren",
   "7d2a93d7aab29b08": [
@@ -21576,7 +21820,7 @@
   "5d79960ab601b701": "Tastenkürzel wählen",
   "2fbd421139ce3c29": "Zurück",
   "c4828c33d09ed09c": "Vorwärts",
-  "18600b36873c0a35": "T3-Code-Startseite",
+  "01ec80685c3c94fa": "W4-Code-Startseite",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -22200,6 +22444,59 @@
     ["version"],
     " erneut über die Update-Schaltfläche."
   ],
+  "c62281071bf89bcb": ["alle ", ["interval"]],
+  "9466e35d7128cbdd": "Der Countdown beginnt, sobald dieser Turn endet",
+  "4341435efee84463": ["Nächste Prüfung bis ", ["time"]],
+  "6a07e0ea67de7faa": "Wecker",
+  "0e8c0a7e0751eed0": "Ziel und Aufgabenübersicht ausblenden",
+  "f50086f70ef96a6e": "Ziel und Aufgabenübersicht anzeigen",
+  "dd6316c05ad584a6": "Aufgabenübersicht",
+  "62f862ca86904c9f": [["done"], "/", ["total"], " fertig"],
+  "f315f0bbff4f106f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Aufgabe braucht dich"],
+        "other": [["count"], " Aufgaben brauchen dich"]
+      }
+    ]
+  ],
+  "a65327f4ddcbaafc": "Super-Threads benötigen Thread-Gruppen auf diesem Rechner.",
+  "f85b72acf9997fab": "Beschreibe das Ziel. Er startet Threads in deinen Projekten und stellt den Plan als Übersicht dar.",
+  "4bee410927b9b65c": "Thread-Gruppen einschalten",
+  "d95855c349d15cb6": [
+    ["count", "plural", { "one": [["count"], " Thread"], "other": [["count"], " Threads"] }]
+  ],
+  "b459d501e20c5197": "Ein Thread ist nicht erreichbar",
+  "a45d57442e991305": "Neu seit deinem letzten Blick",
+  "3fe3c10aa2ead015": ["Verwandt mit ", ["title"], ": ", ["label"]],
+  "0624f2051a202ce2": ["Verwandt mit ", ["title"]],
+  "f287d3238e727755": "Ein Thread, den dieser Client gerade nicht erreicht",
+  "95aa1b0b979fe3c0": "Geändert seit deinem letzten Blick",
+  "f097daf27e5e928f": [["reason"], " · entfernt: ", ["items"]],
+  "68abaaf9a43c335b": "Der Agent hat noch keine Aufgaben eingezeichnet.",
+  "9d570d79b9035770": "Sonstiges",
+  "044ccc42667e5060": "Ein Thread auf einer anderen Umgebung, den dieser Client gerade nicht erreicht",
+  "4cbf407b2a191262": [
+    "Ein Thread auf ",
+    ["environment"],
+    ", den dieser Client gerade nicht erreicht"
+  ],
+  "454dfdd24f00b8f2": "Ein gelöschter Thread",
+  "c8d9c14603c36316": "Nicht in der Übersicht",
+  "65c8a6ad3967a16e": "Threads, die der Agent startet, treten seiner Gruppe bei und erscheinen hier.",
+  "e9b7b38917b433ed": "Ganzes Ziel anzeigen",
+  "e48b1e2333194fdc": [["count"], " in der Übersicht"],
+  "c14e5e4a50ac8532": "Kein Super-Thread",
+  "20874316a52ebb6b": "Nur ein Super-Thread hat ein Ziel und eine Aufgabenübersicht.",
+  "bf5053d6faabe4d0": "Ziel",
+  "09ddee29724ace1f": "Noch kein Ziel. Der Agent schreibt es, sobald er einen Plan hat.",
+  "9f6b439458af058c": "Wird verbunden",
+  "6709f3d2bb833134": "Verbindung wird wiederhergestellt",
+  "a7c7e020c4e22e3b": "Wird eingerichtet",
+  "3e1325a7c4923f84": "Braucht dich",
+  "ec995772023006bb": "Super-Thread konnte nicht gestartet werden",
   "9e415f0ae5ad30e1": "Anbieter-Update unterbrochen",
   "aed147971ae54e39": "Kopieren fehlgeschlagen",
   "6f1987ad33d55517": ["Sättigung und Helligkeit von ", ["label"]],

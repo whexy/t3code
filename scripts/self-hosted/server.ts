@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalDate:off globalFetch:off globalTimers:off - Runs alone in a Node-only image, without workspace dependencies.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console, effecttsgo/global-date, effecttsgo/global-fetch, effecttsgo/global-timers -- Runs alone in a Node-only image, without workspace dependencies.
 /**
  * The web hub: a hosted web build, one shared connection catalog, and, with
  * `T3CODE_RELEASE` set, the dev OTA lane's bundle for browsers that opt in. The

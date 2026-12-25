@@ -2081,11 +2081,13 @@ function threadRowMenu(input: {
     const roleItems = role
       ? [
           {
-            id: role,
+            id: role.id,
             title:
-              role === "promote"
+              role.id === "promote"
                 ? m(msg("Promote to super thread"))
                 : m(msg("Demote to regular thread")),
+            image: "point.3.connected.trianglepath.dotted",
+            disabled: role.disabled,
           },
         ]
       : [];

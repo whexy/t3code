@@ -86,6 +86,7 @@ vi.mock(import("~/state/entities"), async (importOriginal) => {
           runtime: null,
           pullRequests: state.pullRequests,
           issues: state.issues,
+          source: {},
         };
   return {
     ...(await importOriginal()),

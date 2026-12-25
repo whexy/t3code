@@ -6347,6 +6347,46 @@
       }
     ]
   ],
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Aufgabenübersicht ", ["count"], "-mal aktualisiert"],
+        "other": ["Aufgabenübersicht ", ["count"], "-mal aktualisiert"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, die Aufgabenübersicht ", ["count"], "-mal zu aktualisieren"],
+        "other": ["Versucht, die Aufgabenübersicht ", ["count"], "-mal zu aktualisieren"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Aufgabenübersicht ", ["count"], "-mal gelesen"],
+        "other": ["Aufgabenübersicht ", ["count"], "-mal gelesen"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, die Aufgabenübersicht ", ["count"], "-mal zu lesen"],
+        "other": ["Versucht, die Aufgabenübersicht ", ["count"], "-mal zu lesen"]
+      }
+    ]
+  ],
   "53f35f1717b3e5fa": [
     [
       "count",
@@ -7370,6 +7410,52 @@
   "db50d2b507e02eee": "Der Endpunkt der Umgebung wurde nicht gefunden.",
   "4ae4eca99dafb0dc": "Dieses Gerät wartet auf die Genehmigung auf dem Host.",
   "c168c9fffdde7ad8": "Die Umgebung konnte die Verbindung nicht autorisieren.",
+  "130aaa8b4d3e57fa": [["label"], ": ", ["reason"]],
+  "093378f74a6c3b35": [["label"], ": ", ["reason"], "."],
+  "714e9c166d9547fe": ["Bereits gekoppelt: ", ["environments"], "."],
+  "ee0d9b6cfc3e87ae": [["environment"], " gekoppelt"],
+  "1a2300b4b33302fa": ["Bereits mit ", ["environment"], " gekoppelt"],
+  "6947b92915a76e0b": [["environment"], " konnte nicht gekoppelt werden"],
+  "b7e9789b3e82d134": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Umgebung konnte nicht gekoppelt werden"],
+        "other": [["count"], " Umgebungen konnten nicht gekoppelt werden"]
+      }
+    ]
+  ],
+  "e598ad466d4ac807": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["paired"], " von ", ["count"], " Umgebung gekoppelt"],
+        "other": [["paired"], " von ", ["count"], " Umgebungen gekoppelt"]
+      }
+    ]
+  ],
+  "8f1646e377e72360": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Bereits mit ", ["count"], " Umgebung gekoppelt"],
+        "other": ["Bereits mit allen ", ["count"], " Umgebungen gekoppelt"]
+      }
+    ]
+  ],
+  "ab175f4aae371674": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Umgebung gekoppelt"], "other": [["count"], " Umgebungen gekoppelt"] }
+    ]
+  ],
+  "b0680bebd1272442": "Kein Kopplungslink",
+  "e3adf1c688ee28f6": "Diese Umgebung konnte nicht erreicht werden",
+  "9a514fe6cb81f5ba": "Dieser Kopplungslink wurde bereits verwendet oder ist abgelaufen",
   "306dc7a7b3d1ea18": [["host"], " war ", ["seconds"], " s lang eingefroren"],
   "3fefb8cc98706b0e": [
     "Die CPU ist überlastet (Last ",
@@ -8062,6 +8148,25 @@
   ],
   "cb0cedce492117a7": "Aus dem Cache",
   "37c2334897cd002b": ["Phase ", ["number"]],
+  "8e00706c54db167f": "Braucht dich",
+  "e74b79e5aacbcf63": "Fehlgeschlagen",
+  "424bdfd9228304c4": "Verworfen",
+  "cfc1b9bbb3705d4c": "In Arbeit",
+  "5688edfd37cf53fe": "Blockiert",
+  "7df199da73218550": "Fertig",
+  "6297256aa23e6fc6": "Aktiv",
+  "7ddb943026850fb4": "Geplant",
+  "8072ecc27c10f2a8": [["count"], " warten auf dich"],
+  "7f8197d64f1c635a": [["count"], " fehlgeschlagen"],
+  "56cf6361b22d48c5": [["count"], " verworfen"],
+  "0196c4440e8c7380": [["count"], " in Arbeit"],
+  "1ff3e65591af2ee8": [["count"], " blockiert"],
+  "0ee01105e9dd390a": [["count"], " fertig"],
+  "7293ee8fb3ac982a": [["count"], " aktiv"],
+  "9e85da1551fc0bc0": [["count"], " geplant"],
+  "3020b53b06a5cc76": [["minutes"], " Min."],
+  "c22558627b440595": [["hours"], " Std."],
+  "9dde4fb8575e231b": [["hours"], " Std. ", ["minutes"], " Min."],
   "8d8b53f61fcb4f53": [
     [
       "count",
@@ -10316,6 +10421,12 @@
   "5ce2e1997e265e92": "Dieser Link verweist auf einen Pull Request, den T3 Code nicht lesen kann.",
   "7e2a2a42f64ae9aa": "Dieser Link enthält keinen Prompt.",
   "a1c2c8fb58478ef7": "Dieser Link verweist auf ein Repository, das T3 Code nicht lesen kann.",
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " sendet deine Audioaufnahme und Vokabelhinweise, einschließlich Projektnamen, an den Whisper-kompatiblen Endpunkt, der auf ",
+    ["environment"],
+    " konfiguriert ist: während du sprichst, wenn er eine Streaming-URL hat, sonst nachdem du gestoppt hast."
+  ],
   "f6dd82054d2c8b75": [
     "Wenn du stoppst, sendet ",
     ["environment"],
@@ -10588,6 +10699,7 @@
   "5a9071da109c45cb": "Diese Design-Datei ist kein gültiges JSON.",
   "891e0ec4c7b45484": "VS-Code-Design",
   "a7bcc4ed3e4e3383": "Dieses VS-Code-Design hat keine Farbe „editor.background“, daher lässt sich keine Palette daraus erstellen.",
+  "5ba182767f475b66": "Weiteres Gerät koppeln",
   "816a5b426cba009e": "Archiv",
   "16da8b4d8924a6a2": "Chat",
   "e16a5f04ad34bea6": "Geplante Aufgabe bearbeiten",
@@ -11414,6 +11526,26 @@
     },
     ", um eine hinzuzufügen."
   ],
+  "5ef29f6a9c459fac": "Zeigt einen Code, der ein anderes Gerät mit all deinen Umgebungen koppelt.",
+  "7fcab52e6bac9ac8": "Kopplungscode konnte nicht erstellt werden.",
+  "f8ddb28e46fc5a98": "Kopplungscode wird erstellt…",
+  "be6755929e6f4cca": "Neuer Code",
+  "66853eaf81faef10": "Dieser Code ist abgelaufen. Erstelle einen neuen.",
+  "572d3bc637b24c4a": "Keine Umgebung konnte einen Kopplungscode erstellen.",
+  "bf1c2e857c86eafa": ["Kopplungscode ", ["number"], " von ", ["total"]],
+  "95d855dfc0ec30bf": "Kopplungscode für deine Umgebungen",
+  "91d14d72475c13db": "Vorheriger Code",
+  "c924fb68635ba767": ["Code ", ["number"], " von ", ["total"]],
+  "f63576632439aa2a": "Nächster Code",
+  "07a35f031cf1375f": "Öffne auf dem anderen Gerät „Umgebung hinzufügen“ und scanne die Codes nacheinander oder füge dort den Link ein.",
+  "dd9facdb3dbe7414": "Scanne dies auf dem anderen Gerät über „Umgebung hinzufügen“ oder füge dort den Link ein.",
+  "3b0aa870a56e2e11": [
+    "Einmal verwendbar. Läuft um ",
+    ["time"],
+    " ab. Er gewährt Zugriff auf alle unten enthaltenen Umgebungen."
+  ],
+  "c4c8b5aab3fd01ec": "Enthalten",
+  "53b662fae4c6403b": "Ausgelassen",
   "b745d481a18e6108": "Aus",
   "c0c0088eed04bdaa": "Versionskontrollanfragen in dieser Umgebung behalten.",
   "66767f7dc1521327": "PRs lesen",
@@ -11428,6 +11560,45 @@
   "98ea6718b81be04d": ["Die Berechtigungen für ", ["environment"], " haben sich geändert"],
   "84e3d9146dd3e79f": "Diese Verbindung verwendet noch die alten Berechtigungen, daher sind einige Aktionen möglicherweise nicht mehr verfügbar. Kopple erneut über einen neuen Link mit den benötigten Berechtigungen.",
   "c3aeaa45820bf6e8": "Verstanden",
+  "c4e2ff1e38a66d38": ["Code ", ["number"], " von ", ["total"], " wird gekoppelt…"],
+  "e546e45ec5b51197": [
+    "Code ",
+    ["number"],
+    " von ",
+    ["total"],
+    " konnte nicht gekoppelt werden. Scanne ihn erneut."
+  ],
+  "537f99212d9dd759": [
+    "Code ",
+    ["number"],
+    " von ",
+    ["total"],
+    ": ",
+    ["outcome"],
+    ". Scanne Code ",
+    ["next"],
+    "."
+  ],
+  "20be65dfa2477f80": "Die Umgebungen konnten nicht gekoppelt werden.",
+  "12319941b4ac69b1": [
+    ["outcome"],
+    ". Scanne den Code erneut oder füge ihn erneut ein, um es noch einmal zu versuchen."
+  ],
+  "0e16681c72e27f2d": [
+    ["outcome"],
+    ". Scanne die Codes ",
+    ["codes"],
+    " erneut, um es noch einmal zu versuchen."
+  ],
+  "c38fb73b26299d3f": [
+    ["outcome"],
+    ". Scanne Code ",
+    ["codes"],
+    " erneut, um es noch einmal zu versuchen."
+  ],
+  "ce80edb6b918a5ab": "Dieser Link koppelt mehrere Umgebungen. Um eine Route hinzuzufügen, verwende den eigenen Kopplungslink einer Umgebung.",
+  "658e381de3314936": ["Code ", ["number"], " von ", ["total"], " ist bereits erledigt."],
+  "3a8fbcb4140dc7b9": "Dieser Code ist bereits erledigt.",
   "31951cb0a84889e1": "Home",
   "a24a6ab86b80bbe6": "Gerät maximieren",
   "fbe5b2ed4be9d1cc": "Gerätesteuerung ausblenden",
@@ -11558,6 +11729,9 @@
   "c4664e872a13bbbb": "Threads nach Umgebung filtern",
   "52df2c66071357de": "Threads nach Projekt filtern",
   "e0b74d6b4e32d3af": "Thread-Filter zurücksetzen",
+  "0397436821f30f0f": "Erledigter Super-Thread",
+  "7909b8cf69c66c4e": "Zurückgestellter Super-Thread",
+  "dfd991723ba9c130": "Losgelöster Super-Thread",
   "f046283284b14165": "Öffnet die Umgebungseinstellungen",
   "c9490daa2b447b64": "Entwurf verwerfen?",
   "002002033d8524aa": ["„", ["title"], "“ wird entfernt."],
@@ -11607,10 +11781,13 @@
   "051acc34eaf9d1df": "Aktivität",
   "a315f1af55e1949b": "Kommentare konnten nicht geladen werden.",
   "9d82ebf35bfb4043": "Hier ist noch nichts passiert.",
+  "d37f0a047715718a": "Upstream ausblenden",
+  "567b7b3faacf25e6": "Nur Upstream",
   "352b007b8041ec80": "Labels…",
   "57d8ca854c22553f": ["Labels (", ["count"], ")…"],
   "94cfaf9b5d917194": "Zugewiesene Person…",
   "17aa68259c0c3649": ["Zugewiesen: ", ["name"], "…"],
+  "ec1f615c2a8302a1": "Upstream",
   "6fe4f3dc8564a2e4": "Weitere Issues werden geladen",
   "916ef61df1b2381a": "Laden weiterer Issues wiederholen",
   "ceb3277ddbff1866": "Weitere Issues laden",
@@ -12137,6 +12314,10 @@
   "9c239cd8bbce4799": "Kontoname",
   "58e26374ba52ebca": [["provider"], "-Konfigurationsordner"],
   "2ba0f280f63fb82d": [["provider"], "-Modelle suchen"],
+  "b204bdc3fd6cfece": "Tippen, um den Endpunkt zu verwalten",
+  "4e776b6c3a9f60b9": "Endpunkt eingerichtet",
+  "9f44e0ce0cd885bb": "Richte einen Endpunkt ein, um diesen Anbieter zu nutzen",
+  "7e13160df3640aad": "Bitte einen Administrator der Umgebung, einen Endpunkt einzurichten",
   "37f9b68c26ad0411": ["Referenz für ", ["provider"], "-API-Schlüssel"],
   "3f8f50ccfe32de0f": "Gespeicherter Schlüssel · gib einen neuen ein, um ihn zu ersetzen",
   "b42f1e77c4462130": "Alle, die ihn zum Diktieren verwenden, verlieren den Zugriff.",
@@ -12396,8 +12577,14 @@
   ],
   "8555dc2bbbcff497": "Diktieren auf diesem Gerät erfordert Android 12 oder neuer und Google-Sprachdienste, die deine Sprache unterstützen. Die Spracheingabe deiner Tastatur ist davon unabhängig.",
   "f643b88554b29310": "Diktieren auf diesem Gerät erfordert iOS 26 oder neuer, ein unterstütztes Gerät und eine unterstützte Sprache. Das Diktieren deiner Tastatur ist davon unabhängig.",
+  "ab732b0fa2fbcd09": "Streaming-Transkription",
+  "ee06631d954671d1": "Transkribiert während der Aufnahme. Schalte es aus, um erst nach dem Stoppen zu transkribieren, falls die Live-Transkription nicht hinterherkommt.",
+  "8fa4062d32019264": "Dieses Modell unterstützt kein natives Streaming.",
   "e24e7413a7f190ff": "Die Spracheingabe verwendet das erste verbundene Mikrofon in dieser Liste. Ein kabelgebundenes oder Bluetooth-Mikrofon wird beim ersten Diktieren mit ihm namentlich hinzugefügt; bis dahin fällt es unter „Sonstige“. Wische auf einem benannten Mikrofon nach links, um es zu vergessen. Android verwendet eventuell trotzdem ein anderes Mikrofon, wenn das bevorzugte nicht geroutet werden kann.",
   "a8d3f1c412a28aa6": "Die Spracheingabe verwendet das erste verbundene Mikrofon in dieser Liste. Ein kabelgebundenes oder Bluetooth-Mikrofon wird beim ersten Diktieren mit ihm namentlich hinzugefügt; bis dahin fällt es unter „Sonstige“. Wische auf einem benannten Mikrofon nach links, um es zu vergessen.",
+  "9672487a555c8e95": "Bereinigung",
+  "d2e33d2324e87ae2": "Sendet das Transkript und angrenzenden Entwurfstext, nie Audio, an das Bereinigungsmodell der Umgebung des Entwurfs. Wähle dieses Modell in den Spracheinstellungen der Umgebung.",
+  "745975a3581da25c": "Transkripte bereinigen",
   "149b7764c5cbf7b3": [["title"], ", ", ["kind"], ", ", ["position"], " von ", ["count"]],
   "a71ffae963a09dca": "Einstellung auswählen",
   "d7b41088e0164ff1": "Ziehe ein Element hierher, um es auszublenden.",
@@ -12445,6 +12632,31 @@
     },
     " % Fehler)"
   ],
+  "df6ef4b2c7281b3b": "Endpunkt konnte nicht gespeichert werden",
+  "bab3015c5f978c87": "Endpunkt",
+  "1e15b6eeec0bbc55": "Gib eine vollständige http(s)-URL ohne Anmeldedaten ein.",
+  "8ceb4076efe62d20": "Gib eine vollständige wss://-Streaming-URL ohne Anmeldedaten ein oder lass das Feld leer.",
+  "19ab38081f183aee": "Abgeblendete Felder können hier nicht geändert werden.",
+  "b9ce8e852a5393c2": "Aufnahmen werden mit dem Modell unten an genau diese URL gesendet. Über eine optionale wss://-Streaming-URL können Web und Desktop Audio senden, während du sprichst.",
+  "110b7e146d7e045d": "URL des Whisper-Endpunkts",
+  "e6931596f24ab00a": "Whisper-Modell",
+  "f8fe0331e089d9dc": "Whisper-Streaming-URL",
+  "1e51148779b34471": "Streaming-URL (optional, wss://)",
+  "88f5cba93a760f4f": "API-Schlüssel (optional)",
+  "d410ba6ddb428c8c": [
+    "Nur für Endpunkte, die einen verlangen. Er wird als Bearer-Token gesendet, und alle mit Diktierzugriff auf ",
+    ["environment"],
+    " können ihn nutzen."
+  ],
+  "981f578abf8f1be8": "Referenz auf den API-Schlüssel des Whisper-Endpunkts",
+  "c7ec163ddf52506e": "API-Schlüssel des Whisper-Endpunkts",
+  "9dfb9fee1aa5a447": "Endpunkt aus der Umgebung entfernen",
+  "dbdc6724e0998dd7": "API-Schlüssel entfernen",
+  "6c7f6c8da06dc432": ["Whisper-kompatiblen Endpunkt von ", ["environment"], " entfernen?"],
+  "6c7c9c53aa995d17": "Endpunkt entfernen",
+  "349b88b61c615bb9": ["API-Schlüssel des Whisper-Endpunkts von ", ["environment"], " entfernen?"],
+  "358620f915e9e3c4": "Beim Diktieren wird der Endpunkt ohne Schlüssel angesprochen.",
+  "5888dd007332a8f5": "Bitte einen Administrator, den Endpunkt einzurichten",
   "ac6e291d0364e865": [
     "Versionen konnten nicht geprüft werden (",
     ["status"],
@@ -12525,6 +12737,54 @@
   "349238065faa8a28": ["Die Größe von '", ["name"], "' konnte nicht ermittelt werden."],
   "bcf3678c7b69f65d": "Ein geteiltes Element war kein unterstütztes Bild.",
   "605b0c558dad1c54": ["'", ["name"], "' ist kein unterstützter Bildtyp."],
+  "9c95abb5ec1d0e96": "Threads projektübergreifend koordinieren",
+  "ec995772023006bb": "Super-Thread konnte nicht gestartet werden",
+  "a65327f4ddcbaafc": "Super-Threads benötigen Thread-Gruppen auf diesem Rechner.",
+  "ef843a7ecb2093b2": "Beschreibe das Ziel. Sein Agent startet Threads in deinen Projekten und stellt den Plan als Übersicht dar.",
+  "4bee410927b9b65c": "Thread-Gruppen einschalten",
+  "982fab5f18926932": [["title"], ", ", ["status"], ", neu seit deinem letzten Blick"],
+  "b566fc06f9cb2169": "Zeigt die Details",
+  "45a5bbd83ba89487": "Öffnet den zugehörigen Thread",
+  "68abaaf9a43c335b": "Der Agent hat noch keine Aufgaben eingezeichnet.",
+  "dd6316c05ad584a6": "Aufgabenübersicht",
+  "e772682a326f6b66": "Übersicht",
+  "5a9532f7bebfbd28": "Übersicht schließen",
+  "ccff4cbf0057370f": "Zum Lesen vergrößern",
+  "30b018f62207f40c": "Ganze Übersicht anzeigen",
+  "bf0d72f1d1aae1e4": "Details schließen",
+  "cd47b5348c7cb06e": [["status"], " · ein Thread ist nicht erreichbar"],
+  "ec5f399588aa4939": "Der Agent hat keine Notizen hinzugefügt.",
+  "667f5da1ac9e6ee6": "Ein Thread, den dieses Gerät gerade nicht erreicht",
+  "0624f2051a202ce2": ["Verwandt mit ", ["title"]],
+  "08aa6ebe58420ec1": ["Wartet auf ", ["title"]],
+  "ec16a09192911931": [["title"], " wartet hierauf"],
+  "dabb197f2fb9a3af": "Verwandte Aufgaben",
+  "1be7ec199d635d16": "Super-Thread",
+  "225d8552173a2303": "Übersicht im Vollbild öffnen",
+  "c14e5e4a50ac8532": "Kein Super-Thread",
+  "11a98eddbde68f5b": "Dieser Thread hat keine Aufgabenübersicht.",
+  "bf5053d6faabe4d0": "Ziel",
+  "d782338cfb1777f0": "Plan wird geladen…",
+  "09ddee29724ace1f": "Noch kein Ziel. Der Agent schreibt es, sobald er einen Plan hat.",
+  "9970842fee175383": "Der Plan hat sich seit deinem letzten Blick geändert",
+  "7aacfe7c70f11a20": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Der Plan hat sich seit deinem letzten Blick ", ["count"], "-mal geändert"],
+        "other": ["Der Plan hat sich seit deinem letzten Blick ", ["count"], "-mal geändert"]
+      }
+    ]
+  ],
+  "f097daf27e5e928f": [["reason"], " · entfernt: ", ["items"]],
+  "d6d6da6955245845": "Zurück zur Übersicht",
+  "f311209e30c985f6": ["Wecker alle ", ["interval"]],
+  "9466e35d7128cbdd": "Der Countdown beginnt, sobald dieser Turn endet",
+  "4341435efee84463": ["Nächste Prüfung bis ", ["time"]],
+  "e9b7b38917b433ed": "Ganzes Ziel anzeigen",
+  "65c8a6ad3967a16e": "Threads, die der Agent startet, treten seiner Gruppe bei und erscheinen hier.",
+  "c8d9c14603c36316": "Nicht in der Übersicht",
   "06714781700eb884": "Terminal-Ausgabe wird angezeigt.",
   "a2921f05005996dc": "Natives Terminal nicht verfügbar. Textansicht wird verwendet.",
   "44cf6b259a833938": "Öffne das Terminal, um eine Shell zu starten.",
@@ -12983,7 +13243,7 @@
   "f174b5d3c91658f9": "Der Thread zieht mit seiner Unterhaltung und seinem Code um, einschließlich nicht gepushter Commits und nicht committeter Änderungen. Diese Kopie wird schreibgeschützt.",
   "a87c05459518cd4a": "Auf diesem Gerät wartet noch eine Nachricht auf den Versand. Sende oder verwirf sie zuerst.",
   "7fa8a4d836b4d075": "Dieser Rechner hat keine verknüpften Rechner. Verknüpfe einen in den Einstellungen der Desktop- oder Web-App.",
-  "195408eb265c7db4": "Dateien schließen",
+  "cc818b9c04ff70a3": "Bereiche",
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",
   "86fd51626c947328": "Audio pausieren",
@@ -13043,6 +13303,9 @@
   "0492d000917ad57f": "Dein Prompt enthält „ultrathink“ im Text. Entferne es, um diese Option zu ändern.",
   "cd31d4062208981f": "Alle Anbieter",
   "7e1628e78b2e4870": "Optionen",
+  "9f2a43af80632028": "Neuer Nebenchat",
+  "90b1480474c08321": "Noch keine Nebenchats",
+  "e00d3a5841d2ccdc": "Stelle eine Nebenfrage, während dieser Thread weiterarbeitet.",
   "33b3a991b631fde5": ["Nebenchat ", ["title"], " öffnen"],
   "fb66d39aaa1fec32": ["Nebenchat ", ["title"], " öffnen, Genehmigung erforderlich"],
   "3ed6c4abd72e6b31": ["Nebenchat ", ["title"], " öffnen, Eingabe erforderlich"],
@@ -13146,6 +13409,26 @@
   "432b9348e3be0d06": "Der Server konnte die Triage nicht vorbereiten.",
   "d709f5b9ca38b7d9": "Wird gesendet…",
   "55122b5dbc32e6d1": "Anbietererkennung fehlgeschlagen.",
+  "a697aa18a2a93569": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Nebenchat braucht eine Genehmigung"],
+        "other": [["count"], " Nebenchats brauchen eine Genehmigung"]
+      }
+    ]
+  ],
+  "9e1091c87773bd81": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Nebenchat braucht eine Eingabe"],
+        "other": [["count"], " Nebenchats brauchen eine Eingabe"]
+      }
+    ]
+  ],
   "346e42415ac6d374": "Frühere Ausgabe nicht angezeigt",
   "fcbb0fb807f28ffe": "Anbieterkonto anzeigen",
   "ee1504893044fff8": "Thread maximieren",
@@ -13317,6 +13600,19 @@
   "96e3b0357ff09b65": ["Gib stattdessen ", ["command"], " ein."],
   "bd3eb121e41826a9": "Entwürfe konnten nicht geladen werden.",
   "2fb50136186574af": "Triage",
+  "355edb1c86402d5e": "Updates konnten nicht umgestellt werden",
+  "5e2b7ffd23b0f3f2": "Dev-Updates konnten nicht abgerufen werden",
+  "6e69d22011c419fe": "Noch kein Dev-Update",
+  "01352a2b0536f1cc": ["Für ", ["release"], " wurde noch nichts aus dev veröffentlicht."],
+  "60def29c726f9eb4": "Neustart fehlgeschlagen",
+  "9350424e71a2d256": ["Dev · ", ["build"]],
+  "b73df96c8f8c74bd": "Integriert",
+  "de185cc99c2f627f": ["Mit dev neu laden · ", ["build"]],
+  "32ef7b767a78fdaf": "Mit integriertem Paket neu laden",
+  "b734cf364e905a5b": "Dev-Updates",
+  "696aa98e11e94897": "Client-Builds aus dem dev-Branch für dieses Release. Sie laufen ab dem nächsten Start; beim Ausschalten kehrst du zu dem Paket zurück, das mit diesem Build ausgeliefert wurde.",
+  "2aeb163fb5ddb59d": "Release",
+  "227f7d3a9f587898": "Aktiv",
   "ca910cc23088a216": "Das Update konnte nicht heruntergeladen werden.",
   "2c04f3c4fc32a199": "Ausstehender Zustand konnte nicht gespeichert werden.",
   "e73066565ec617af": "Heruntergeladen, aber die App konnte nicht neu gestartet werden.",
@@ -13478,14 +13774,18 @@
   "d1c32e217a2344a5": "Anbieter-Transkripte werden gescannt…",
   "49c4cd88ca4d260a": "Keine Aktivität in diesem Zeitraum.",
   "a3edb5a4f8bb2dce": "Fehler der Spracheingabe schließen",
+  "1729510a38d64340": "Live-Transkription",
   "e530f384a0d19632": "Diktieren abbrechen",
   "27462e1470f4846e": "Spracheingabe wird vorbereitet",
+  "9aeb601a0c4445ad": "Bereinigung überspringen",
   "af3f008d527296eb": "Spracheingabe stoppen",
   "90a904efa41ed1d8": "Mikrofoneinstellungen öffnen",
   "7b24d6356be51736": "Diktieren starten",
   "6cd19936ba9f9f89": "Diktieren wiederholen",
   "136e886dfbe5951a": "Die Sprachaufnahme ist nicht bereit. Versuch es erneut.",
+  "f8ae85c23297e07c": "Dieses Mikrofon kann kein Audio für die Live-Transkription streamen.",
   "8aa3e3ac3bbc5255": "Aktualisiere T3 Code, um in einer Umgebung zu transkribieren.",
+  "938f5efb7e51aab1": "Wird bereinigt",
   "60fbd9ca94b40a70": ["Begründung für ", ["title"]],
   "5609160185fd6322": [
     "gefragt",

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The service's listener is a Node HTTP boundary.
+// oxlint-disable effecttsgo/node-builtin-import -- The service's listener is a Node HTTP boundary.
 import * as NodeHttp from "node:http";
 import * as NodePath from "node:path";
 

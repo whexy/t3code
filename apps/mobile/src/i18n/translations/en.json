@@ -6265,6 +6265,46 @@
       }
     ]
   ],
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Updated the task map ", ["count"], " time"],
+        "other": ["Updated the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to update the task map ", ["count"], " time"],
+        "other": ["Tried to update the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read the task map ", ["count"], " time"],
+        "other": ["Read the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read the task map ", ["count"], " time"],
+        "other": ["Tried to read the task map ", ["count"], " times"]
+      }
+    ]
+  ],
   "53f35f1717b3e5fa": [
     [
       "count",
@@ -7262,6 +7302,55 @@
   "db50d2b507e02eee": "The environment endpoint could not be found.",
   "4ae4eca99dafb0dc": "This device is waiting for approval on the host.",
   "c168c9fffdde7ad8": "The environment could not authorize the connection.",
+  "130aaa8b4d3e57fa": [["label"], ": ", ["reason"]],
+  "093378f74a6c3b35": [["label"], ": ", ["reason"], "."],
+  "714e9c166d9547fe": ["Already paired: ", ["environments"], "."],
+  "ee0d9b6cfc3e87ae": ["Paired ", ["environment"]],
+  "1a2300b4b33302fa": ["Already paired with ", ["environment"]],
+  "6947b92915a76e0b": ["Could not pair ", ["environment"]],
+  "b7e9789b3e82d134": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Could not pair ", ["count"], " environment"],
+        "other": ["Could not pair ", ["count"], " environments"]
+      }
+    ]
+  ],
+  "e598ad466d4ac807": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Paired ", ["paired"], " of ", ["count"], " environment"],
+        "other": ["Paired ", ["paired"], " of ", ["count"], " environments"]
+      }
+    ]
+  ],
+  "8f1646e377e72360": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Already paired with all ", ["count"], " environment"],
+        "other": ["Already paired with all ", ["count"], " environments"]
+      }
+    ]
+  ],
+  "ab175f4aae371674": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Paired ", ["count"], " environment"],
+        "other": ["Paired ", ["count"], " environments"]
+      }
+    ]
+  ],
+  "b0680bebd1272442": "Not a pairing link",
+  "e3adf1c688ee28f6": "Could not reach this environment",
+  "9a514fe6cb81f5ba": "This pairing link was already used or has expired",
   "306dc7a7b3d1ea18": [["host"], " froze for ", ["seconds"], "s"],
   "3fefb8cc98706b0e": [
     "Its CPU is overloaded (load ",
@@ -7893,6 +7982,25 @@
   ],
   "cb0cedce492117a7": "Cached",
   "37c2334897cd002b": ["Phase ", ["number"]],
+  "8e00706c54db167f": "Needs you",
+  "e74b79e5aacbcf63": "Failed",
+  "424bdfd9228304c4": "Dropped",
+  "cfc1b9bbb3705d4c": "Working",
+  "5688edfd37cf53fe": "Blocked",
+  "7df199da73218550": "Done",
+  "6297256aa23e6fc6": "Active",
+  "7ddb943026850fb4": "Planned",
+  "8072ecc27c10f2a8": [["count"], " needs you"],
+  "7f8197d64f1c635a": [["count"], " failed"],
+  "56cf6361b22d48c5": [["count"], " dropped"],
+  "0196c4440e8c7380": [["count"], " working"],
+  "1ff3e65591af2ee8": [["count"], " blocked"],
+  "0ee01105e9dd390a": [["count"], " done"],
+  "7293ee8fb3ac982a": [["count"], " active"],
+  "9e85da1551fc0bc0": [["count"], " planned"],
+  "3020b53b06a5cc76": [["minutes"], "m"],
+  "c22558627b440595": [["hours"], "h"],
+  "9dde4fb8575e231b": [["hours"], "h ", ["minutes"], "m"],
   "8d8b53f61fcb4f53": [
     [
       "count",
@@ -10109,6 +10217,12 @@
   "5ce2e1997e265e92": "This link names a pull request T3 Code cannot read.",
   "7e2a2a42f64ae9aa": "This link has no prompt.",
   "a1c2c8fb58478ef7": "This link names a repository T3 Code cannot read.",
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " sends your audio and vocabulary hints, including project names, to the Whisper-compatible endpoint configured on ",
+    ["environment"],
+    ": while you speak when it has a streaming URL, otherwise after you stop."
+  ],
   "f6dd82054d2c8b75": [
     "After you stop, ",
     ["environment"],
@@ -10369,6 +10483,7 @@
   "5a9071da109c45cb": "That theme file is not valid JSON.",
   "891e0ec4c7b45484": "VS Code theme",
   "a7bcc4ed3e4e3383": "That VS Code theme has no \"editor.background\" color, so there is nothing to build a palette from.",
+  "5ba182767f475b66": "Pair another device",
   "816a5b426cba009e": "Archive",
   "16da8b4d8924a6a2": "Chat",
   "e16a5f04ad34bea6": "Edit scheduled task",
@@ -11178,6 +11293,26 @@
     },
     " to add one."
   ],
+  "5ef29f6a9c459fac": "Show a code that pairs another device with all your environments.",
+  "7fcab52e6bac9ac8": "Couldn't create a pairing code.",
+  "f8ddb28e46fc5a98": "Creating a pairing code…",
+  "be6755929e6f4cca": "New code",
+  "66853eaf81faef10": "This code expired. Make a new one.",
+  "572d3bc637b24c4a": "No environment could create a pairing code.",
+  "bf1c2e857c86eafa": ["Pairing code ", ["number"], " of ", ["total"]],
+  "95d855dfc0ec30bf": "Pairing code for your environments",
+  "91d14d72475c13db": "Previous code",
+  "c924fb68635ba767": ["Code ", ["number"], " of ", ["total"]],
+  "f63576632439aa2a": "Next code",
+  "07a35f031cf1375f": "On the other device, open Add environment and scan each code in turn, or paste the link there.",
+  "dd9facdb3dbe7414": "On the other device, scan this from Add environment, or paste the link there.",
+  "3b0aa870a56e2e11": [
+    "Single use. Expires at ",
+    ["time"],
+    ". It grants access to every environment included below."
+  ],
+  "c4c8b5aab3fd01ec": "Included",
+  "53b662fae4c6403b": "Left out",
   "b745d481a18e6108": "Off",
   "c0c0088eed04bdaa": "Keep source control requests on this environment.",
   "66767f7dc1521327": "Read PRs",
@@ -11192,6 +11327,25 @@
   "98ea6718b81be04d": ["Permissions have changed for ", ["environment"]],
   "84e3d9146dd3e79f": "This connection still uses the old permissions, so some actions may no longer be available. Pair again using a new link with the permissions you need.",
   "c3aeaa45820bf6e8": "Got it",
+  "c4e2ff1e38a66d38": ["Pairing code ", ["number"], " of ", ["total"], "…"],
+  "e546e45ec5b51197": ["Couldn't pair code ", ["number"], " of ", ["total"], ". Scan it again."],
+  "537f99212d9dd759": [
+    ["outcome"],
+    " from code ",
+    ["number"],
+    " of ",
+    ["total"],
+    ". Scan code ",
+    ["next"],
+    "."
+  ],
+  "20be65dfa2477f80": "Failed to pair with the environments.",
+  "12319941b4ac69b1": [["outcome"], ". Scan or paste the code again to retry."],
+  "0e16681c72e27f2d": [["outcome"], ". Scan codes ", ["codes"], " again to retry."],
+  "c38fb73b26299d3f": [["outcome"], ". Scan code ", ["codes"], " again to retry."],
+  "ce80edb6b918a5ab": "This link pairs several environments. To add a route, use one environment's own pairing link.",
+  "658e381de3314936": ["Code ", ["number"], " of ", ["total"], " is already done."],
+  "3a8fbcb4140dc7b9": "This code is already done.",
   "31951cb0a84889e1": "Home",
   "a24a6ab86b80bbe6": "Maximize device",
   "fbe5b2ed4be9d1cc": "Hide device controls",
@@ -11322,6 +11476,9 @@
   "c4664e872a13bbbb": "Filter threads by environment",
   "52df2c66071357de": "Filter threads by project",
   "e0b74d6b4e32d3af": "Reset thread filters",
+  "0397436821f30f0f": "Settled super thread",
+  "7909b8cf69c66c4e": "Snoozed super thread",
+  "dfd991723ba9c130": "Unpinned super thread",
   "f046283284b14165": "Opens environment settings",
   "c9490daa2b447b64": "Discard draft?",
   "002002033d8524aa": ["“", ["title"], "” will be removed."],
@@ -11371,10 +11528,13 @@
   "051acc34eaf9d1df": "Activity",
   "a315f1af55e1949b": "Comments could not be loaded.",
   "9d82ebf35bfb4043": "Nothing has happened here yet.",
+  "d37f0a047715718a": "Hide upstream",
+  "567b7b3faacf25e6": "Upstream only",
   "352b007b8041ec80": "Labels…",
   "57d8ca854c22553f": ["Labels (", ["count"], ")…"],
   "94cfaf9b5d917194": "Assignee…",
   "17aa68259c0c3649": ["Assignee: ", ["name"], "…"],
+  "ec1f615c2a8302a1": "Upstream",
   "6fe4f3dc8564a2e4": "Loading more issues",
   "916ef61df1b2381a": "Retry loading more issues",
   "ceb3277ddbff1866": "Load more issues",
@@ -11910,6 +12070,10 @@
   "9c239cd8bbce4799": "Account name",
   "58e26374ba52ebca": [["provider"], " config folder"],
   "2ba0f280f63fb82d": ["Search ", ["provider"], " models"],
+  "b204bdc3fd6cfece": "Tap to manage endpoint",
+  "4e776b6c3a9f60b9": "Endpoint set up",
+  "9f44e0ce0cd885bb": "Set up an endpoint to use this provider",
+  "7e13160df3640aad": "Ask an environment administrator to set up an endpoint",
   "37f9b68c26ad0411": [["provider"], " API key reference"],
   "3f8f50ccfe32de0f": "Saved key · enter a new one to replace",
   "b42f1e77c4462130": "Everyone using it for dictation will lose access.",
@@ -12167,8 +12331,14 @@
   ],
   "8555dc2bbbcff497": "Dictation on this device needs Android 12 or later and Google speech services that support your language. Your keyboard’s voice typing is separate.",
   "f643b88554b29310": "Dictation on this device needs iOS 26 or later, a supported device, and a supported language. Your keyboard’s dictation is separate.",
+  "ab732b0fa2fbcd09": "Streaming transcription",
+  "ee06631d954671d1": "Transcribe while recording. Turn off to transcribe after stopping, which may help when live transcription falls behind.",
+  "8fa4062d32019264": "This model doesn’t support native streaming.",
   "e24e7413a7f190ff": "Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it. Android may still use a different microphone if the preferred one can’t be routed.",
   "a8d3f1c412a28aa6": "Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it.",
+  "9672487a555c8e95": "Cleanup",
+  "d2e33d2324e87ae2": "Sends the transcript and nearby draft text, never audio, to the cleanup model of the draft’s environment. Choose that model in the environment’s Voice settings.",
+  "745975a3581da25c": "Clean up transcripts",
   "149b7764c5cbf7b3": [["title"], ", ", ["kind"], ", ", ["position"], " of ", ["count"]],
   "a71ffae963a09dca": "Select a setting",
   "d7b41088e0164ff1": "Drag an item here to hide it.",
@@ -12216,6 +12386,31 @@
     },
     "% error)"
   ],
+  "df6ef4b2c7281b3b": "Could not save the endpoint",
+  "bab3015c5f978c87": "Endpoint",
+  "1e15b6eeec0bbc55": "Enter a full http(s) URL without credentials.",
+  "8ceb4076efe62d20": "Enter a full wss:// streaming URL without credentials, or leave it empty.",
+  "19ab38081f183aee": "Dimmed fields can’t be changed here.",
+  "b9ce8e852a5393c2": "Recordings are posted to this exact URL with the model below. An optional wss:// streaming URL lets web and desktop send audio while you speak.",
+  "110b7e146d7e045d": "Whisper endpoint URL",
+  "e6931596f24ab00a": "Whisper model",
+  "f8fe0331e089d9dc": "Whisper streaming URL",
+  "1e51148779b34471": "Streaming URL (optional, wss://)",
+  "88f5cba93a760f4f": "API key (optional)",
+  "d410ba6ddb428c8c": [
+    "Only for an endpoint that asks for one. It is sent as a Bearer token, and anyone with dictation access to ",
+    ["environment"],
+    " can use it."
+  ],
+  "981f578abf8f1be8": "Whisper endpoint API key reference",
+  "c7ec163ddf52506e": "Whisper endpoint API key",
+  "9dfb9fee1aa5a447": "Remove endpoint from environment",
+  "dbdc6724e0998dd7": "Remove API key",
+  "6c7f6c8da06dc432": ["Remove the Whisper-compatible endpoint from ", ["environment"], "?"],
+  "6c7c9c53aa995d17": "Remove endpoint",
+  "349b88b61c615bb9": ["Remove the Whisper endpoint’s API key from ", ["environment"], "?"],
+  "358620f915e9e3c4": "Dictation will reach the endpoint without a key.",
+  "5888dd007332a8f5": "Ask an administrator to set up the endpoint",
   "ac6e291d0364e865": ["Could not check releases (", ["status"], "). Try again."],
   "fd5639b545281ae6": "Could not check for updates.",
   "caa740edef55246a": "Checking for updates timed out. Try again.",
@@ -12290,6 +12485,54 @@
   "349238065faa8a28": ["The size of '", ["name"], "' could not be determined."],
   "bcf3678c7b69f65d": "One shared item was not a supported image.",
   "605b0c558dad1c54": ["'", ["name"], "' is not a supported image type."],
+  "9c95abb5ec1d0e96": "Coordinate threads across projects",
+  "ec995772023006bb": "Could not start a super thread",
+  "a65327f4ddcbaafc": "Super threads need Thread groups on this machine.",
+  "ef843a7ecb2093b2": "Describe the goal. Its agent launches threads across your projects and maps the plan.",
+  "4bee410927b9b65c": "Turn on Thread groups",
+  "982fab5f18926932": [["title"], ", ", ["status"], ", new since you looked"],
+  "b566fc06f9cb2169": "Shows its details",
+  "45a5bbd83ba89487": "Opens its thread",
+  "68abaaf9a43c335b": "The agent has not drawn any work yet.",
+  "dd6316c05ad584a6": "Task map",
+  "e772682a326f6b66": "Map",
+  "5a9532f7bebfbd28": "Close the map",
+  "ccff4cbf0057370f": "Zoom in to read",
+  "30b018f62207f40c": "Show the whole map",
+  "bf0d72f1d1aae1e4": "Close details",
+  "cd47b5348c7cb06e": [["status"], " · a thread can't be reached"],
+  "ec5f399588aa4939": "The agent added no notes.",
+  "667f5da1ac9e6ee6": "A thread this device can't reach right now",
+  "0624f2051a202ce2": ["Related to ", ["title"]],
+  "08aa6ebe58420ec1": ["Waits for ", ["title"]],
+  "ec16a09192911931": [["title"], " waits for this"],
+  "dabb197f2fb9a3af": "Related work",
+  "1be7ec199d635d16": "Super thread",
+  "225d8552173a2303": "Open the map full screen",
+  "c14e5e4a50ac8532": "Not a super thread",
+  "11a98eddbde68f5b": "This thread has no task map.",
+  "bf5053d6faabe4d0": "Goal",
+  "d782338cfb1777f0": "Loading the plan…",
+  "09ddee29724ace1f": "No goal yet. The agent writes it once it has a plan.",
+  "9970842fee175383": "The plan changed since you looked",
+  "7aacfe7c70f11a20": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["The plan changed ", ["count"], " time since you looked"],
+        "other": ["The plan changed ", ["count"], " times since you looked"]
+      }
+    ]
+  ],
+  "f097daf27e5e928f": [["reason"], " · removed ", ["items"]],
+  "d6d6da6955245845": "Back to the map",
+  "f311209e30c985f6": ["Alarm every ", ["interval"]],
+  "9466e35d7128cbdd": "Counts down once this turn ends",
+  "4341435efee84463": ["Next check by ", ["time"]],
+  "e9b7b38917b433ed": "Show full goal",
+  "65c8a6ad3967a16e": "Threads the agent launches join its group and show up here.",
+  "c8d9c14603c36316": "Not on the map",
   "06714781700eb884": "Viewing terminal output.",
   "a2921f05005996dc": "Native terminal unavailable. Using text fallback.",
   "44cf6b259a833938": "Open terminal to start a shell.",
@@ -12727,7 +12970,7 @@
   "f174b5d3c91658f9": "The thread moves with its conversation and its code, including commits you have not pushed and uncommitted changes. This copy becomes read-only.",
   "a87c05459518cd4a": "A message is still waiting to send from this device. Send or discard it first.",
   "7fa8a4d836b4d075": "This machine has no linked machines. Link one in Settings on desktop or web.",
-  "195408eb265c7db4": "Close files",
+  "cc818b9c04ff70a3": "Panels",
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",
   "86fd51626c947328": "Pause audio",
@@ -12787,6 +13030,9 @@
   "0492d000917ad57f": "Your prompt contains \"ultrathink\" in the text. Remove it to change this option.",
   "cd31d4062208981f": "All providers",
   "7e1628e78b2e4870": "Options",
+  "9f2a43af80632028": "New side chat",
+  "90b1480474c08321": "No side chats yet",
+  "e00d3a5841d2ccdc": "Ask a side question while this thread keeps working.",
   "33b3a991b631fde5": ["Open side chat ", ["title"]],
   "fb66d39aaa1fec32": ["Open side chat ", ["title"], ", needs approval"],
   "3ed6c4abd72e6b31": ["Open side chat ", ["title"], ", needs input"],
@@ -12883,6 +13129,26 @@
   "432b9348e3be0d06": "The server could not prepare triage.",
   "d709f5b9ca38b7d9": "Sending…",
   "55122b5dbc32e6d1": "Provider discovery failed.",
+  "a697aa18a2a93569": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " side chat needs approval"],
+        "other": [["count"], " side chats need approval"]
+      }
+    ]
+  ],
+  "9e1091c87773bd81": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " side chat needs input"],
+        "other": [["count"], " side chats need input"]
+      }
+    ]
+  ],
   "346e42415ac6d374": "Earlier output not shown",
   "fcbb0fb807f28ffe": "Show provider account",
   "ee1504893044fff8": "Maximize thread",
@@ -13054,6 +13320,19 @@
   "96e3b0357ff09b65": ["Type ", ["command"], " instead."],
   "bd3eb121e41826a9": "Drafts could not be loaded.",
   "2fb50136186574af": "Triage",
+  "355edb1c86402d5e": "Couldn't switch updates",
+  "5e2b7ffd23b0f3f2": "Couldn't get dev updates",
+  "6e69d22011c419fe": "No dev update yet",
+  "01352a2b0536f1cc": ["Nothing from dev has been published for ", ["release"], " yet."],
+  "60def29c726f9eb4": "Couldn't restart",
+  "9350424e71a2d256": ["Dev · ", ["build"]],
+  "b73df96c8f8c74bd": "Built-in",
+  "de185cc99c2f627f": ["Reload into dev · ", ["build"]],
+  "32ef7b767a78fdaf": "Reload into built-in",
+  "b734cf364e905a5b": "Dev updates",
+  "696aa98e11e94897": "Client builds from the dev branch for this release. They run from the next launch; turning this off returns to the bundle this build shipped with.",
+  "2aeb163fb5ddb59d": "Release",
+  "227f7d3a9f587898": "Running",
   "ca910cc23088a216": "Could not download the update.",
   "2c04f3c4fc32a199": "Could not save pending state.",
   "e73066565ec617af": "Downloaded, but could not restart the app.",
@@ -13215,14 +13494,18 @@
   "d1c32e217a2344a5": "Scanning provider transcripts…",
   "49c4cd88ca4d260a": "No activity in this window.",
   "a3edb5a4f8bb2dce": "Dismiss voice input error",
+  "1729510a38d64340": "Live transcription",
   "e530f384a0d19632": "Cancel dictation",
   "27462e1470f4846e": "Preparing voice input",
+  "9aeb601a0c4445ad": "Skip cleanup",
   "af3f008d527296eb": "Stop voice input",
   "90a904efa41ed1d8": "Open microphone settings",
   "7b24d6356be51736": "Start dictation",
   "6cd19936ba9f9f89": "Retry dictation",
   "136e886dfbe5951a": "The voice recorder isn’t ready. Try again.",
+  "f8ae85c23297e07c": "This microphone can’t stream audio for live transcription.",
   "8aa3e3ac3bbc5255": "Update T3 Code to transcribe on an environment.",
+  "938f5efb7e51aab1": "Cleaning up",
   "60fbd9ca94b40a70": ["Reason for ", ["title"]],
   "5609160185fd6322": [
     "asked",

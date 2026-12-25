@@ -1,7 +1,7 @@
-/* oxlint-disable t3code/no-untranslated-copy -- fork-only super thread UI, English until translated */
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
+import { useGT } from "gt-react";
 import { ListIcon } from "lucide-react";
 import { memo } from "react";
 
@@ -17,6 +17,7 @@ const SuperThreadMemberItem = memo(function SuperThreadMemberItem(props: {
   readonly projectDisplayNameByKey: ReadonlyMap<string, string>;
   readonly environmentLabelById: ReadonlyMap<EnvironmentId, string>;
 }) {
+  const gt = useGT();
   const { environmentId, threadId } = props.member;
   const shell = useQuietThreadShell(scopeThreadRef(environmentId, threadId));
   const environment = props.environmentLabelById.get(environmentId);
@@ -24,8 +25,10 @@ const SuperThreadMemberItem = memo(function SuperThreadMemberItem(props: {
     return (
       <li className="list-none px-2.5 py-1.5 text-xs text-muted-foreground">
         {shell === null
-          ? `A thread on ${environment ?? "another environment"} that this client can't reach right now`
-          : "A deleted thread"}
+          ? environment === undefined
+            ? gt`A thread on another environment that this client can't reach right now`
+            : gt`A thread on ${{ environment }} that this client can't reach right now`
+          : gt`A deleted thread`}
       </li>
     );
   }
@@ -42,7 +45,9 @@ const SuperThreadMemberItem = memo(function SuperThreadMemberItem(props: {
             {shell.title}
           </span>
           {shell.settledOverride === "settled" ? (
-            <span className="shrink-0 text-xs text-secondary-label">Settled</span>
+            <span className="shrink-0 text-xs text-secondary-label">{gt({
+              context: "thread status",
+            })`Settled`}</span>
           ) : (
             <SuperThreadStatus thread={shell} />
           )}
@@ -58,8 +63,10 @@ const SuperThreadMemberItem = memo(function SuperThreadMemberItem(props: {
 /** Members, settled ones included; the sidebar shows only unsettled ones. */
 export function SuperThreadMembers(props: {
   readonly members: ReadonlyArray<ScopedThreadRef>;
-  readonly title: "Threads" | "Not on the map";
+  /** Whether the panel also shows a map, which already lists some of the group's threads. */
+  readonly besideMap: boolean;
 }) {
+  const gt = useGT();
   const projectGroups = useSidebarProjectGroups();
   const environments = useEnvironmentIdentities();
   const projectDisplayNameByKey = new Map(
@@ -72,13 +79,14 @@ export function SuperThreadMembers(props: {
   const environmentLabelById = new Map(
     environments.map((environment) => [environment.environmentId, environment.label] as const),
   );
-  if (props.title === "Not on the map" && props.members.length === 0) return null;
+  if (props.besideMap && props.members.length === 0) return null;
+  const title = props.besideMap ? gt`Not on the map` : gt`Threads`;
   return (
-    <section aria-label={props.title} className="space-y-0.5">
-      <SuperThreadPanelHeading icon={ListIcon} title={props.title} count={props.members.length} />
+    <section aria-label={title} className="space-y-0.5">
+      <SuperThreadPanelHeading icon={ListIcon} title={title} count={props.members.length} />
       {props.members.length === 0 ? (
         <p className="px-2.5 py-1 text-sm text-muted-foreground">
-          Threads the agent launches join its group and show up here.
+          {gt`Threads the agent launches join its group and show up here.`}
         </p>
       ) : (
         <ul className="flex flex-col gap-px">

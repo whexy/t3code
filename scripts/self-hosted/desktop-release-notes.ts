@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - The release job runs this with plain Node and no install, so effect is unavailable.
+// oxlint-disable effecttsgo/node-builtin-import -- The release job runs this with plain Node and no install, so effect is unavailable.
 import * as NodeFS from "node:fs";
 import * as NodeURL from "node:url";
 

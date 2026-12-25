@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - Callback connections are checked at Node's DNS lookup.
 import * as NodeDns from "node:dns";
 import * as NodeNet from "node:net";
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";

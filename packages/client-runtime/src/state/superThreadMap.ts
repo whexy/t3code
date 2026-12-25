@@ -5,6 +5,9 @@ import type {
   SuperThreadMapNode,
   SuperThreadMapNodeStatus,
 } from "@t3tools/contracts";
+import { msg } from "gt-i18n";
+
+import type { Marked } from "../errors/translatable.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import { superThreadMemberIsWorking, superThreadMemberNeedsInput } from "./superThreads.ts";
 
@@ -18,15 +21,30 @@ export type SuperThreadMapNodeState =
   | "active"
   | "planned";
 
-export const SUPER_THREAD_MAP_STATE_LABELS: Record<SuperThreadMapNodeState, string> = {
-  "needs-you": "Needs you",
-  failed: "Failed",
-  dropped: "Dropped",
-  working: "Working",
-  blocked: "Blocked",
-  done: "Done",
-  active: "Active",
-  planned: "Planned",
+export const SUPER_THREAD_MAP_STATE_LABELS: Record<SuperThreadMapNodeState, Marked> = {
+  "needs-you": msg({ context: "task map item status" })`Needs you`,
+  failed: msg({ context: "task map item status" })`Failed`,
+  dropped: msg({ context: "task map item status" })`Dropped`,
+  working: msg({ context: "task map item status" })`Working`,
+  blocked: msg({ context: "task map item status" })`Blocked`,
+  done: msg({ context: "task map item status" })`Done`,
+  active: msg({ context: "task map item status" })`Active`,
+  planned: msg({ context: "task map item status" })`Planned`,
+};
+
+/** How many of the map's items show each state, for the panel's footer. */
+export const SUPER_THREAD_MAP_STATE_COUNTS: Record<
+  SuperThreadMapNodeState,
+  (count: number) => Marked
+> = {
+  "needs-you": (count) => msg({ context: "task map item count" })`${{ count }} needs you`,
+  failed: (count) => msg({ context: "task map item count" })`${{ count }} failed`,
+  dropped: (count) => msg({ context: "task map item count" })`${{ count }} dropped`,
+  working: (count) => msg({ context: "task map item count" })`${{ count }} working`,
+  blocked: (count) => msg({ context: "task map item count" })`${{ count }} blocked`,
+  done: (count) => msg({ context: "task map item count" })`${{ count }} done`,
+  active: (count) => msg({ context: "task map item count" })`${{ count }} active`,
+  planned: (count) => msg({ context: "task map item count" })`${{ count }} planned`,
 };
 
 type LinkedThread = Pick<

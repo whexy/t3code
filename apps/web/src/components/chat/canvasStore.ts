@@ -7,6 +7,7 @@ import {
   resolveChatCanvasLayout,
   type ChatCanvasPreview,
 } from "./chatCanvasLayout";
+import { resolvePinnedTipRail } from "./pinnedTipRail";
 import { resolveThreadDetailsCardLayout } from "./threadDetailsCardLayout";
 
 interface CanvasEdges {
@@ -239,6 +240,10 @@ export function resolveChatCanvasModel({
     overlapsDetailsCard: openLayout.overlapsDetailsCard,
     topInset: detailsCardTopInset,
   });
+  const tipRail =
+    detailsCardInlineOpen && preview === null
+      ? resolvePinnedTipRail(detailsCardPlacement, measuredHeight)
+      : null;
   const detailsCardMode: ThreadPanelPresentation = detailsCardPlacement ? "inline" : "popover";
   return {
     container,
@@ -248,6 +253,7 @@ export function resolveChatCanvasModel({
     detailsCardTopInset,
     preferredDetailsCard,
     detailsCardPlacement,
+    tipRail,
     detailsCardMode,
   };
 }

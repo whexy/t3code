@@ -3,6 +3,7 @@ import {
   type ManagedPolicySummary,
   type ServerSettingsPatch,
 } from "@t3tools/contracts";
+import { mSource, msg, type M } from "gt-i18n";
 
 type WhisperEndpointPatch = NonNullable<ServerSettingsPatch["cloudSpeechWhisper"]>;
 export type WhisperEndpointLocks = Readonly<Record<keyof WhisperEndpointPatch, string | undefined>>;
@@ -10,10 +11,11 @@ export type WhisperEndpointLocks = Readonly<Record<keyof WhisperEndpointPatch, s
 /** "Managed by <organization>." for each Whisper endpoint field the environment's policy locks. */
 export function whisperEndpointLocks(
   policy: ManagedPolicySummary | undefined,
+  resolve: M = mSource,
 ): WhisperEndpointLocks {
   const reason = (field: keyof WhisperEndpointPatch) =>
     policy !== undefined && isManagedSettingPath(policy, `cloudSpeechWhisper.${field}`)
-      ? `Managed by ${policy.organization}.`
+      ? resolve(msg`Managed by ${{ organization: policy.organization }}.`)
       : undefined;
   return { url: reason("url"), model: reason("model"), streamingUrl: reason("streamingUrl") };
 }

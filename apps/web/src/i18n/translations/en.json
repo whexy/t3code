@@ -1847,6 +1847,46 @@
       }
     ]
   ],
+  "8d1b562484440fff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Updated the task map ", ["count"], " time"],
+        "other": ["Updated the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "68dc4632b0641af4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to update the task map ", ["count"], " time"],
+        "other": ["Tried to update the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "8fa7f6f0bad6b6ce": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read the task map ", ["count"], " time"],
+        "other": ["Read the task map ", ["count"], " times"]
+      }
+    ]
+  ],
+  "687cc14724476dc5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read the task map ", ["count"], " time"],
+        "other": ["Tried to read the task map ", ["count"], " times"]
+      }
+    ]
+  ],
   "53f35f1717b3e5fa": [
     [
       "count",
@@ -3480,6 +3520,25 @@
       }
     ]
   ],
+  "8e00706c54db167f": "Needs you",
+  "e74b79e5aacbcf63": "Failed",
+  "424bdfd9228304c4": "Dropped",
+  "cfc1b9bbb3705d4c": "Working",
+  "5688edfd37cf53fe": "Blocked",
+  "7df199da73218550": "Done",
+  "6297256aa23e6fc6": "Active",
+  "7ddb943026850fb4": "Planned",
+  "8072ecc27c10f2a8": [["count"], " needs you"],
+  "7f8197d64f1c635a": [["count"], " failed"],
+  "56cf6361b22d48c5": [["count"], " dropped"],
+  "0196c4440e8c7380": [["count"], " working"],
+  "1ff3e65591af2ee8": [["count"], " blocked"],
+  "0ee01105e9dd390a": [["count"], " done"],
+  "7293ee8fb3ac982a": [["count"], " active"],
+  "9e85da1551fc0bc0": [["count"], " planned"],
+  "3020b53b06a5cc76": [["minutes"], "m"],
+  "c22558627b440595": [["hours"], "h"],
+  "9dde4fb8575e231b": [["hours"], "h ", ["minutes"], "m"],
   "f5655e9e3559a718": "Working",
   "8f87dd57633cf866": "Needs approval",
   "775c4a4f12684201": "Needs your input",
@@ -3804,6 +3863,56 @@
     ]
   ],
   "db330a304b3c7a17": "Not connected",
+  "2b2a670d42a82cb0": "Turned off",
+  "130aaa8b4d3e57fa": [["label"], ": ", ["reason"]],
+  "093378f74a6c3b35": [["label"], ": ", ["reason"], "."],
+  "714e9c166d9547fe": ["Already paired: ", ["environments"], "."],
+  "ee0d9b6cfc3e87ae": ["Paired ", ["environment"]],
+  "1a2300b4b33302fa": ["Already paired with ", ["environment"]],
+  "6947b92915a76e0b": ["Could not pair ", ["environment"]],
+  "b7e9789b3e82d134": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Could not pair ", ["count"], " environment"],
+        "other": ["Could not pair ", ["count"], " environments"]
+      }
+    ]
+  ],
+  "e598ad466d4ac807": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Paired ", ["paired"], " of ", ["count"], " environment"],
+        "other": ["Paired ", ["paired"], " of ", ["count"], " environments"]
+      }
+    ]
+  ],
+  "8f1646e377e72360": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Already paired with all ", ["count"], " environment"],
+        "other": ["Already paired with all ", ["count"], " environments"]
+      }
+    ]
+  ],
+  "ab175f4aae371674": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Paired ", ["count"], " environment"],
+        "other": ["Paired ", ["count"], " environments"]
+      }
+    ]
+  ],
+  "b0680bebd1272442": "Not a pairing link",
+  "e3adf1c688ee28f6": "Could not reach this environment",
+  "9a514fe6cb81f5ba": "This pairing link was already used or has expired",
   "5bd53cc3c8ecec50": "Loading environments",
   "06a6837ef2355d03": "Checking saved environments on this device.",
   "476fd625ccf17b09": "No environments connected",
@@ -5680,6 +5789,12 @@
   "5ce2e1997e265e92": "This link names a pull request T3 Code cannot read.",
   "7e2a2a42f64ae9aa": "This link has no prompt.",
   "a1c2c8fb58478ef7": "This link names a repository T3 Code cannot read.",
+  "825e0c3c9b995c18": [
+    ["environment"],
+    " sends your audio and vocabulary hints, including project names, to the Whisper-compatible endpoint configured on ",
+    ["environment"],
+    ": while you speak when it has a streaming URL, otherwise after you stop."
+  ],
   "f6dd82054d2c8b75": [
     "After you stop, ",
     ["environment"],
@@ -5916,7 +6031,6 @@
   "cae675e4fe1f0bae": ["resets in ", ["duration"]],
   "57b9b005b24f55c5": "Plain text",
   "d09775b3946ffc98": "Assembly",
-  "2e90146a23faa738": "Ask anything. @ files, $ skills, / commands",
   "33d049d4935616a6": "Context menu",
   "e692e031f82cd6d3": "Editor",
   "9cabf6351248fa9d": "Open in editor",
@@ -8754,6 +8868,20 @@
   "9415847bb6dca558": [["error"], " The project is in ", ["path"], "."],
   "6d9a543832f6486a": [["error"], " It will appear in the sidebar once this client catches up."],
   "d2c9a067a5175e4c": "T3 Code could not add the project.",
+  "6500258dbe8b0a01": "Could not add environments",
+  "fd6eabcb3815f0f7": "Pairing failed.",
+  "ce80edb6b918a5ab": "This link pairs several environments. To add a route, use one environment's own pairing link.",
+  "b77e2de0823e91ec": [["outcome"], "."],
+  "9a8a6132eeddde9e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Add ", ["count"], " environment?"],
+        "other": ["Add ", ["count"], " environments?"]
+      }
+    ]
+  ],
   "fb68ae7ea4686b5e": "Connect the selected environment and try again.",
   "12c17fc60b42a941": ["Connect ", ["environment"], " and try again."],
   "03a98c96b3759e56": [["title"], " on the current environment"],
@@ -8978,6 +9106,12 @@
   "3c508acf751e65ff": "Recorded content after",
   "d3d4906c67de01ee": "File Explorer",
   "3a046338454e5d36": "Files",
+  "68781fb20c69e5b5": ["Rex: ", ["reason"]],
+  "f6304058816ed362": "Open from the T3 desktop app",
+  "541277974d1466ff": "Couldn't open in Rex",
+  "5c1d8118eb5424c0": "Rex didn't find the session in time. It may still open there.",
+  "0ce3946ab85200e0": "Turn on Remote Control in Rex's Settings under General.",
+  "0cab81444647f2e4": "This connection can't open Rex here",
   "76711c22a3f59fcb": "Clipboard API is unavailable while copying error-report.",
   "7a679c7892b828b7": "Failed to copy error-report to the clipboard.",
   "207c38a9d85f6d9a": "An unexpected router error occurred.",
@@ -9071,6 +9205,7 @@
   ],
   "8911e168161fd65e": "Desktop WSL state is unavailable.",
   "540fd44cfe628730": "Failed to load WSL state.",
+  "eb8b54f1dc89b231": "This server has no dev updates.",
   "857a246a038cdef7": "The project did not appear in the desktop app.",
   "408c27891222a45e": [["organization"], " turned off product usage data."],
   "004b2b37fbbf025e": ["Managed by ", ["organization"], "."],
@@ -9359,7 +9494,6 @@
   "e2255e49d1938b75": "This server does not support file attachments.",
   "986d460ef539bde2": "Expand composer",
   "8c0b1d41a7ce30df": "Enable a provider in Settings",
-  "409d88c5c6a1eabc": "Ask anything...",
   "5f51a8d065816bd0": "Finding pull request...",
   "c1f54d3646d691c0": "Searching workspace skills...",
   "162c2231ff3c1679": "Searching workspace files...",
@@ -9370,7 +9504,7 @@
   "a3bbbf319e38df99": "Choose an option above",
   "f0974c4ebb196184": "Type your answer",
   "5ab6871c01dee1db": "Type your own answer, or leave this blank to use the selected option",
-  "dda50387fe076103": "Choose a project above to start a thread",
+  "1136ac40b47b66ed": "Choose a project below to start a thread",
   "94722bcbd8fb621e": "Enable a provider in Settings to send a message",
   "aa043d5d3cbc027c": "Use suggested prompt",
   "6f4555929091e289": "Secure key",
@@ -9692,6 +9826,7 @@
   "99c183d2407cd36d": "Add a project to start",
   "90f531e74be9f1ea": ["What should we build in ", ["project"], "?"],
   "e89f7d6b263386e0": "What should we build?",
+  "1be7ec199d635d16": "Super thread",
   "2c283e575bd29741": "Media",
   "b03fcaabf3fbb5a4": "Show screenshot",
   "f25f86888fdd2484": "Show accessibility JSON",
@@ -12649,6 +12784,7 @@
   "72676bb6ee0259c2": "State",
   "b41dac24853bef0c": "Involvement",
   "5bcb1854d06fdb27": [["hidden"], " hidden"],
+  "ec1f615c2a8302a1": "Upstream",
   "e339f34bb2e4ad66": "Any",
   "2b234896c0ffea22": [
     [
@@ -12736,7 +12872,6 @@
   "e97ae06dbdd1bb66": "Access",
   "11940688ec3a7047": "Connect",
   "f5ccb1b5c018dcf4": "Connect to an environment first.",
-  "035b7343f23df8b2": "T3 Connect is not available in this build.",
   "3086b6040d9dca6a": "What can the app do?",
   "b3ef59c48894e675": ["What can ", ["app"], " do?"],
   "d3be0244005cb3ff": "Runs commands and edits files without asking",
@@ -12756,6 +12891,10 @@
     " that address. Each app still needs your approval."
   ],
   "0433d09e488ada99": ["Connect to ", ["environment"], " first."],
+  "50c4f62343135ad0": [
+    ["environment"],
+    " has no public address. Start its server with T3CODE_PUBLIC_URL set to one."
+  ],
   "dfeb121b3d5b58c6": ["Update T3 Code on ", ["environment"]],
   "77270e69fabec88c": ["This device needs the View relay permission on ", ["environment"], "."],
   "a9698336bd4db2c3": ["Fix: ", ["fix"]],
@@ -14377,6 +14516,8 @@
   "dc7b9a7105f8a050": "No reviews",
   "7b3f43b0c3409434": "Passing",
   "b2343e2cb2022cae": "Failing",
+  "d37f0a047715718a": "Hide upstream",
+  "567b7b3faacf25e6": "Upstream only",
   "6160bfe9a5c803d3": "Unavailable",
   "301b6a247f93d3b3": "Search authors",
   "1361771d4805f012": [
@@ -16538,6 +16679,9 @@
     " min. Running agents stop when it restarts."
   ],
   "c56b618d212bf018": "Restart and reclaim",
+  "6c79c9dfe766943e": "Could not change dev updates",
+  "b734cf364e905a5b": "Dev updates",
+  "f8d224986f791235": "Could not reload",
   "2f712bd044f73b7d": "Checking environments…",
   "3da1c6c4ef6f1238": [["failed"], " of ", ["total"], " failed"],
   "9687446be04c134d": "Connection checks passed",
@@ -17693,6 +17837,26 @@
   "c25215fb0fe7b236": "Open-source notices are unavailable",
   "dfabc4c20ab78d41": "No licenses match that search.",
   "a6f0345697704afa": "Loading open-source notices…",
+  "63c413a1d389645f": "Clipboard API is unavailable while copying the pairing link.",
+  "1aa131cb2d227297": "Failed to copy the pairing link to the clipboard.",
+  "27d42ac90bfc2feb": "Could not copy the pairing link",
+  "62bb0f7abc28bead": "Could not make pairing links.",
+  "25b93acb997e0268": "Pair a device",
+  "4de4220a384d0aa0": "Scan this code with the T3 Code app on iPhone or iPad, or paste the link into Add environment on another computer.",
+  "a7fa46c1b642b9e2": "Making pairing links…",
+  "66853eaf81faef10": "This code expired. Make a new one.",
+  "37250c55ccf37ede": "Scan each code in turn to add every environment.",
+  "91d14d72475c13db": "Previous code",
+  "bf1c2e857c86eafa": ["Pairing code ", ["number"], " of ", ["total"]],
+  "d9d0971027092e54": "Pairing code for every environment listed",
+  "f63576632439aa2a": "Next code",
+  "c924fb68635ba767": ["Code ", ["number"], " of ", ["total"]],
+  "8be864434e6ab443": ["Single use. Expires at ", ["time"], "."],
+  "166418f2e99ea329": "Anyone with it can use every environment listed.",
+  "54087d3fd4baad4e": "No environment could make a pairing link.",
+  "d3187ae126cdfa1e": ["Included (", ["count"], ")"],
+  "b84f01af6c846daa": ["Left out (", ["count"], ")"],
+  "716914810e1620b8": "New link",
   "b52370a0dcac31a2": "Replay panel animation preview",
   "1ecf552066a9867c": ["Send ", ["signal"]],
   "7048eb1a797cac72": [
@@ -18854,6 +19018,7 @@
   "52057c74d550af7f": "Open source licenses",
   "473ea76fac6331f3": "Settings breadcrumb",
   "57943d12141efe5b": "Prompt font preview",
+  "2e90146a23faa738": "Ask anything. @ files, $ skills, / commands",
   "854fe94fefc3a156": "Terminal font preview",
   "be28117a8a56a863": "Interface font",
   "75824e151ce4baeb": "Prompt font",
@@ -20729,6 +20894,7 @@
   "8315d9aff8b15b04": "No speech recognized. Try again.",
   "170505c0489f4421": "Close model test",
   "a836a4f621b15434": "Apple Speech (unavailable)",
+  "361b316b31b4a775": "Manage endpoint",
   "f08f50f15e5fb4d4": "Manage key",
   "a00f790f49e96b07": "Not downloaded",
   "5d91deb6e6c5cb88": "Ready",
@@ -20758,6 +20924,7 @@
   "a80be162a9d3b484": "Silence filtering",
   "8a0ee30310422da0": "Apple Speech handles silence itself.",
   "faa84e2e7a110a61": "OpenAI handles silence itself.",
+  "b8410fad137129cf": "The endpoint handles silence itself.",
   "3483526c02430954": "Skip silence and background noise before transcribing.",
   "668fb6a958fc31ba": "Remove filler words",
   "0d6a19b554e8592c": "Not available with Apple Speech.",
@@ -20808,6 +20975,46 @@
   ],
   "625f25278bc683ba": "Chosen environment (unavailable)",
   "e69e34d4f44d4136": "Built-in",
+  "75815a45e1ec17a5": "Remove the Whisper-compatible endpoint?",
+  "8a33d5dee0618e42": "Remove the Whisper endpoint’s API key?",
+  "532025cf28c2d98f": "Manage Whisper-compatible endpoint",
+  "fb1d7af7e209da5a": "Use a Whisper-compatible endpoint for dictation?",
+  "21d95436be799385": [
+    "Everyone using it for dictation on ",
+    ["environment"],
+    " will lose access."
+  ],
+  "ef20a3bc31d4636a": ["Dictation on ", ["environment"], " will reach the endpoint without a key."],
+  "4cdd96830536db7c": ["Connect to ", ["environment"], " with dictation access to continue."],
+  "b0117f0a0834286c": "Retry loading the endpoint",
+  "f9973ee0d0126560": "Checking the endpoint…",
+  "0a30c7d5e40f33e0": ["Update ", ["environment"], " to use a Whisper-compatible endpoint."],
+  "f5b1b8a844c0bd76": "Endpoint URL",
+  "1e15b6eeec0bbc55": "Enter a full http(s) URL without credentials.",
+  "59de15638c7bf5ac": "Recordings are posted to this exact URL.",
+  "28bc9f82aec92d9b": "Streaming URL (optional)",
+  "23b2abbe4608a29c": "Enter a full wss:// URL without credentials.",
+  "c233f0a91ba13cf3": "When set, audio streams while you speak, so text is ready soon after you stop.",
+  "5b0a41a3a0a0caba": "Replace API key",
+  "c7ec163ddf52506e": "Whisper endpoint API key",
+  "8adcc8493475dda0": "Leave blank to keep the saved key. It is sent as a Bearer token.",
+  "d410ba6ddb428c8c": [
+    "Only for an endpoint that asks for one. It is sent as a Bearer token, and anyone with dictation access to ",
+    ["environment"],
+    " can use it."
+  ],
+  "c4c64bfb74fc3ff4": [
+    "Sends recordings to ",
+    ["url"],
+    ". This choice applies only to this device. Choose Off to stop sharing."
+  ],
+  "3407c0dbf86fd43b": "Sends recordings to the configured endpoint. This choice applies only to this device. Choose Off to stop sharing.",
+  "25675b394847d018": ["Ask an administrator on ", ["environment"], " to set up the endpoint."],
+  "4ada80ec93a7f516": "Remove endpoint…",
+  "53f68440a02aa3ed": "Remove API key…",
+  "6c7c9c53aa995d17": "Remove endpoint",
+  "dbdc6724e0998dd7": "Remove API key",
+  "a7ac11ee4915026f": "Use Whisper-compatible",
   "cddc988a3dec56bf": "Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.",
   "16c4d5f3c37666d0": "Reset new worktrees start from remote to default",
   "d013fecdabd3c75f": "Start new worktrees from remote by default",
@@ -20844,6 +21051,30 @@
   "d2093947a3362732": ["Option ", ["position"], " needs at least one choice."],
   "34a4998e4c2bc901": ["Option ", ["position"], " has a choice without a value."],
   "57566b470456f551": ["Option ", ["position"], ": choice \"", ["choiceId"], "\" is used twice."],
+  "0bd8a75359f1d0c2": [
+    "This browser gets release ",
+    ["version"],
+    ". Turn on to get each build from dev."
+  ],
+  "1e3291b2934c59ad": [
+    "This browser gets dev ",
+    ["build"],
+    ", built for release ",
+    ["version"],
+    "."
+  ],
+  "f71ef2791be81f72": [
+    "No dev build for release ",
+    ["version"],
+    " yet, so this browser gets the release."
+  ],
+  "6e5cb6a3789d04d8": "Reload to apply.",
+  "bcabbc36456648a5": ["Running dev ", ["build"], " on release ", ["version"], "."],
+  "b7ecd86dbb6ca119": ["Running release ", ["version"], "."],
+  "479af865ab0f5096": ["The next launch runs release ", ["version"], "."],
+  "165d3442eb162eb0": "Turn on to get each build from dev.",
+  "37ed4a6982a1d6fc": ["The next launch runs dev ", ["build"], "."],
+  "5405e6da13633bc5": "Dev builds download in the background and apply at the next launch.",
   "5f56e603cfa1d39e": "Multiple hosts match this SSH destination. Select the environment to edit its hosts.",
   "95718a00df63ac3d": "Expo Simulators",
   "7d2a93d7aab29b08": [
@@ -21220,7 +21451,7 @@
   "5d79960ab601b701": "Choose shortcut",
   "2fbd421139ce3c29": "Go back",
   "c4828c33d09ed09c": "Go forward",
-  "18600b36873c0a35": "T3 Code home",
+  "01ec80685c3c94fa": "W4 Code home",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -21831,6 +22062,52 @@
     ["version"],
     " again from the update button."
   ],
+  "c62281071bf89bcb": ["every ", ["interval"]],
+  "9466e35d7128cbdd": "Counts down once this turn ends",
+  "4341435efee84463": ["Next check by ", ["time"]],
+  "6a07e0ea67de7faa": "Alarm",
+  "0e8c0a7e0751eed0": "Hide goal and task map",
+  "f50086f70ef96a6e": "Show goal and task map",
+  "dd6316c05ad584a6": "Task map",
+  "62f862ca86904c9f": [["done"], "/", ["total"], " done"],
+  "f315f0bbff4f106f": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " piece needs you"], "other": [["count"], " pieces need you"] }
+    ]
+  ],
+  "a65327f4ddcbaafc": "Super threads need Thread groups on this machine.",
+  "f85b72acf9997fab": "Describe the goal. It launches threads across your projects and maps the plan.",
+  "4bee410927b9b65c": "Turn on Thread groups",
+  "d95855c349d15cb6": [
+    ["count", "plural", { "one": [["count"], " thread"], "other": [["count"], " threads"] }]
+  ],
+  "b459d501e20c5197": "A thread can't be reached",
+  "a45d57442e991305": "New since you looked",
+  "3fe3c10aa2ead015": ["Related to ", ["title"], ": ", ["label"]],
+  "0624f2051a202ce2": ["Related to ", ["title"]],
+  "f287d3238e727755": "A thread this client can't reach right now",
+  "95aa1b0b979fe3c0": "Changed since you looked",
+  "f097daf27e5e928f": [["reason"], " · removed ", ["items"]],
+  "68abaaf9a43c335b": "The agent has not drawn any work yet.",
+  "9d570d79b9035770": "Other",
+  "044ccc42667e5060": "A thread on another environment that this client can't reach right now",
+  "4cbf407b2a191262": ["A thread on ", ["environment"], " that this client can't reach right now"],
+  "454dfdd24f00b8f2": "A deleted thread",
+  "c8d9c14603c36316": "Not on the map",
+  "65c8a6ad3967a16e": "Threads the agent launches join its group and show up here.",
+  "e9b7b38917b433ed": "Show full goal",
+  "e48b1e2333194fdc": [["count"], " on the map"],
+  "c14e5e4a50ac8532": "Not a super thread",
+  "20874316a52ebb6b": "Only a super thread has a goal and a task map.",
+  "bf5053d6faabe4d0": "Goal",
+  "09ddee29724ace1f": "No goal yet. The agent writes it once it has a plan.",
+  "9f6b439458af058c": "Connecting",
+  "6709f3d2bb833134": "Reconnecting",
+  "a7c7e020c4e22e3b": "Setting up",
+  "3e1325a7c4923f84": "Needs you",
+  "ec995772023006bb": "Could not start a super thread",
   "9e415f0ae5ad30e1": "Provider update interrupted",
   "aed147971ae54e39": "Failed to copy",
   "6f1987ad33d55517": [["label"], " saturation and brightness"],

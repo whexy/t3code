@@ -1,4 +1,5 @@
 import type { ContextMenuItem, KeybindingCommand, ThreadGroup } from "@t3tools/contracts";
+import type { CoordinatorAction } from "@t3tools/client-runtime/state/super-threads";
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { mSource, msg } from "gt-react";
 
@@ -56,11 +57,13 @@ function coordinatorItems(
   return action
     ? [
         {
-          id: action,
+          id: action.id,
           label:
-            action === "promote"
+            action.id === "promote"
               ? resolve(msg("Promote to super thread"))
               : resolve(msg("Demote to regular thread")),
+          icon: "network",
+          disabled: action.disabled,
         },
       ]
     : [];
@@ -130,7 +133,7 @@ export interface ThreadActionMenuState {
   readonly isPoppedOut?: boolean;
   /** False where no inline title editor is rendered, such as sidebar search results. */
   readonly canRename?: boolean;
-  readonly coordinatorAction?: "promote" | "demote" | undefined;
+  readonly coordinatorAction?: CoordinatorAction | undefined;
   readonly grouped?: boolean;
   /** The groups this thread can join. */
   readonly groups?: ReadonlyArray<ThreadGroup>;
@@ -437,7 +440,7 @@ export function buildSidebarThreadMenuItems(
       : []),
   ];
   const organize: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
-    ...coordinatorItems(state.coordinatorAction, resolve),
+    ...coordinatorItems(state.coordinatorAction, resolve).map(({ icon: _icon, ...item }) => item),
     ...(state.grouped !== undefined
       ? [
           {
