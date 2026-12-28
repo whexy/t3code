@@ -4,26 +4,13 @@ import {
   homeLimitPercent,
   homeLimitVerdict,
   homeSectionView,
-  homeStatusHeadline,
   planHomeCards,
   type HomeSectionView,
 } from "@t3tools/client-runtime/home-cards";
-import type {
-  HomeCardsSettings,
-  HomeLimits,
-  HomeStatus,
-  HomeUsage,
-} from "@t3tools/contracts/homeCards";
+import type { HomeLimits, HomeUsage } from "@t3tools/contracts/homeCards";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { useGT, useLocale } from "gt-react";
-import {
-  ChartNoAxesColumnIcon,
-  CircleCheckIcon,
-  CircleHelpIcon,
-  CircleXIcon,
-  GaugeIcon,
-  TriangleAlertIcon,
-} from "lucide-react";
+import { ChartNoAxesColumnIcon, GaugeIcon, TriangleAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ProviderInstanceIcon } from "../components/chat/ProviderInstanceIcon";
@@ -38,15 +25,10 @@ import {
   useHomeCardsSettings,
 } from "./homeCardsState";
 import { HomeLimitCard } from "./HomeLimitCard";
-import { HomeStatusCard } from "./HomeStatusCard";
 import { HomeUsageCard } from "./HomeUsageCard";
 
-/**
- * Usage limits, usage and service status as one line at the bottom of a new thread. Each reading
- * opens its card. The line takes only the space the centered composer leaves, so it can never move
- * the composer.
- */
-export function HomeCards() {
+/** Usage limits and usage as one line. Each reading opens its card. */
+function useHomeCardsLine(): { readonly planned: boolean; readonly line: ReactNode } {
   const gt = useGT();
   const environmentId = useAtomValue(homeCardsEnvironmentIdAtom);
   const settings = useHomeCardsSettings(environmentId);
@@ -54,39 +36,76 @@ export function HomeCards() {
   const { data } = useHomeCardsQuery(plan === null ? null : environmentId);
   const now = Date.parse(`${useNowMinute()}:00Z`);
 
-  if (settings === null || plan === null || data === null) return null;
+  if (plan === null || data === null) return { planned: plan !== null, line: null };
 
   const limits = homeSectionView(data.limits);
   const usage = homeSectionView(data.usage);
-  const status = homeSectionView(data.status);
   const limitsFailed = plan.limits.length > 0 && limits.state === "failed";
   const usageFailed = plan.usage && usage.state === "failed";
+  return {
+    planned: true,
+    line: (
+      <>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1">
+          {limitsFailed
+            ? null
+            : plan.limits.map((id) => <LimitItem key={id} id={id} view={limits} now={now} />)}
+          {/* Once for the source: beside a provider's logo it would read as that provider's outage. */}
+          {limitsFailed || usageFailed ? (
+            <SourceFailure>{gt`AI Quota unreachable`}</SourceFailure>
+          ) : null}
+        </div>
+        {plan.usage && !usageFailed ? <UsageItem view={usage} now={now} /> : null}
+      </>
+    ),
+  };
+}
+
+/**
+ * The line at the bottom of a new thread. It takes only the space the centered composer leaves, so
+ * it can never move the composer.
+ */
+export function HomeCards() {
+  const { line } = useHomeCardsLine();
+  if (line === null) return null;
   return (
     <div data-home-cards className="chat-composer-lane flex min-h-0 w-full flex-[1_1_0%] flex-col">
       <div className="mx-auto min-h-0 w-full max-w-(--chat-content-max-width) flex-1 [container:home-cards/size]">
         {/* A window without room for the line, as with an open phone keyboard, shows none. */}
         <div className="flex h-full flex-wrap content-end items-center justify-between gap-x-4 gap-y-1 px-2 pb-3 [@container_home-cards_(max-height:4rem)]:hidden">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1">
-            {limitsFailed
-              ? null
-              : plan.limits.map((id) => <LimitItem key={id} id={id} view={limits} now={now} />)}
-            {/* Once for the source: beside a provider's logo it would read as that provider's outage. */}
-            {limitsFailed || usageFailed ? (
-              <SourceFailure>{gt`AI Quota unreachable`}</SourceFailure>
-            ) : null}
-          </div>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1">
-            {!plan.status ? null : status.state === "failed" ? (
-              <SourceFailure>{gt`Prometheus unreachable`}</SourceFailure>
-            ) : (
-              <StatusItem settings={settings} view={status} now={now} />
-            )}
-            {plan.usage && !usageFailed ? <UsageItem view={usage} now={now} /> : null}
-          </div>
+          {line}
         </div>
       </div>
       <div aria-hidden className="h-[env(safe-area-inset-bottom)]" />
     </div>
+  );
+}
+
+/** The space below a docked composer, which holds the line when there is one. */
+export function DockedHomeCards() {
+  const { planned, line } = useHomeCardsLine();
+  return (
+    <>
+      {planned ? (
+        // Its height is held while loading, so the composer does not move when the line arrives.
+        <div
+          data-home-cards
+          className="@container/docked-home-cards pt-1 pb-1.5 [@media(max-height:34rem)]:hidden"
+        >
+          <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 px-2 sm:min-h-6">
+            {line}
+          </div>
+        </div>
+      ) : null}
+      <div
+        aria-hidden
+        className={cn(
+          "h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]",
+          planned &&
+            "[@media(min-height:34.01rem)]:h-[env(safe-area-inset-bottom)] sm:[@media(min-height:34.01rem)]:h-[env(safe-area-inset-bottom)]",
+        )}
+      />
+    </>
   );
 }
 
@@ -188,7 +207,9 @@ function LimitItem({
         <span
           className={cn(
             "tabular-nums",
-            homeLimitIsUrgent(verdict, now) && "text-warning-foreground",
+            homeLimitIsUrgent(verdict, now)
+              ? "text-warning-foreground"
+              : "@max-md/docked-home-cards:hidden",
           )}
         >
           {runsOut}
@@ -222,43 +243,6 @@ function UsageItem({
       ) : (
         <NoReading />
       )}
-    </LineItem>
-  );
-}
-
-function StatusItem({
-  settings,
-  view,
-  now,
-}: {
-  readonly settings: HomeCardsSettings;
-  readonly view: HomeSectionView<HomeStatus>;
-  readonly now: number;
-}) {
-  const gt = useGT();
-  const headline = view.state === "ready" ? homeStatusHeadline(settings, view.data) : null;
-  const text = () => {
-    if (headline === null) return null;
-    const { state, name, count } = headline;
-    if (state === "up") return gt`All ${{ count }} up`;
-    if (state === "down") return name === null ? gt`${{ count }} down` : gt`${{ name }} down`;
-    return name === null ? gt`${{ count }} not found` : gt`${{ name }} not found`;
-  };
-  return (
-    <LineItem
-      label={gt({ context: "health of services and machines" })`Status`}
-      stale={isStale(view)}
-      align="end"
-      card={<HomeStatusCard settings={settings} view={view} now={now} />}
-    >
-      {headline?.state === "down" ? (
-        <CircleXIcon aria-hidden className="text-error-foreground" />
-      ) : headline?.state === "up" ? (
-        <CircleCheckIcon aria-hidden />
-      ) : (
-        <CircleHelpIcon aria-hidden className={cn(headline && "text-warning-foreground")} />
-      )}
-      {headline === null ? <NoReading /> : <span>{text()}</span>}
     </LineItem>
   );
 }

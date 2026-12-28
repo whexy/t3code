@@ -51,9 +51,7 @@ export function HomeCardPicker({
       items={[...byId.keys()]}
       itemToStringLabel={(id: string) => byId.get(id)?.label ?? id}
       filter={(id: string, query) => {
-        const option = byId.get(id);
-        // Every word must match, so "media plex" finds plex in the media namespace.
-        const text = foldSearchText(`${option?.label ?? id} ${option?.group ?? ""}`);
+        const text = foldSearchText(byId.get(id)?.label ?? id);
         return foldSearchText(query)
           .split(/\s+/)
           .every((word) => text.includes(word));
@@ -104,12 +102,11 @@ export function HomeCardPicker({
                 <span dir="ltr" className="min-w-0 truncate">
                   {option?.label ?? id}
                 </span>
-                <span className="ms-auto flex min-w-0 shrink-0 gap-2 text-xs text-muted-foreground">
-                  {option?.group ? <bdi>{option.group}</bdi> : null}
-                  {option?.found === false ? (
-                    <span className="text-warning-foreground">{gt`Not found`}</span>
-                  ) : null}
-                </span>
+                {option?.found === false ? (
+                  <span className="ms-auto shrink-0 text-xs text-warning-foreground">
+                    {gt`Not found`}
+                  </span>
+                ) : null}
               </ComboboxItem>
             );
           }}

@@ -67,11 +67,8 @@
     "homeCards": {
       "value": {
         "quotaUrl": "",
-        "prometheusUrl": "",
         "usage": true,
-        "limits": ["claude", "codex"],
-        "services": [],
-        "machines": []
+        "limits": ["claude", "codex"]
       },
       "locked": true
     },

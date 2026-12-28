@@ -4,8 +4,8 @@ import * as Rpc from "effect/rpc/Rpc";
 
 import { EnvironmentAuthorizationError } from "./auth.ts";
 
-// The fork's usage and status cards on the new-thread page. The server reads an AI Quota service
-// and a Prometheus server, because neither answers cross-origin browser requests.
+// The fork's limit and usage cards at the bottom of a thread. The server reads an AI Quota service,
+// because it does not answer cross-origin browser requests.
 
 export const HOME_CARDS_WS_METHODS = {
   homeCardsRead: "homeCards.read",
@@ -38,28 +38,19 @@ const HomeCardsIds = Schema.Array(Schema.String.check(Schema.isMaxLength(512))).
 export const HomeCardsSettings = Schema.Struct({
   /** Origin of the AI Quota service; the server adds `/api/usage` and `/api/usage/quota`. */
   quotaUrl: HomeCardsUrl.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  /** Origin of the Prometheus server; the server adds `/api/v1/query`. */
-  prometheusUrl: HomeCardsUrl.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   /** Whether the tokens and cost card shows. */
   usage: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** `HomeLimitPool.id` of each limit card, in the order they show. */
   limits: HomeCardsIds.pipe(
     Schema.withDecodingDefault(Effect.succeed(["claude", "codex"] as readonly string[])),
   ),
-  /** `HomeStatusTarget.id` of the services on the status card. */
-  services: HomeCardsIds.pipe(Schema.withDecodingDefault(Effect.succeed([] as readonly string[]))),
-  /** `HomeStatusTarget.id` of the machines on the status card. */
-  machines: HomeCardsIds.pipe(Schema.withDecodingDefault(Effect.succeed([] as readonly string[]))),
 });
 export type HomeCardsSettings = typeof HomeCardsSettings.Type;
 
 export const HomeCardsSettingsPatch = Schema.Struct({
   quotaUrl: Schema.optionalKey(HomeCardsUrl),
-  prometheusUrl: Schema.optionalKey(HomeCardsUrl),
   usage: Schema.optionalKey(Schema.Boolean),
   limits: Schema.optionalKey(HomeCardsIds),
-  services: Schema.optionalKey(HomeCardsIds),
-  machines: Schema.optionalKey(HomeCardsIds),
 });
 
 /** Times are Unix milliseconds; amounts are percentage points, 100 per account. */
@@ -111,23 +102,6 @@ export const HomeUsage = Schema.Struct({
 });
 export type HomeUsage = typeof HomeUsage.Type;
 
-export const HomeStatusTarget = Schema.Struct({
-  /** Stable across reads: `deployment/<namespace>/<name>` or the machine's scrape instance. */
-  id: Schema.String,
-  label: Schema.String,
-  /** A service's namespace, which tells same-named services apart. */
-  group: Schema.NullOr(Schema.String),
-  up: Schema.Boolean,
-});
-export type HomeStatusTarget = typeof HomeStatusTarget.Type;
-
-export const HomeStatus = Schema.Struct({
-  /** Everything discovered, chosen or not, so settings can list it. */
-  services: Schema.Array(HomeStatusTarget),
-  machines: Schema.Array(HomeStatusTarget),
-});
-export type HomeStatus = typeof HomeStatus.Type;
-
 const section = <S extends Schema.Top>(data: S) =>
   Schema.Struct({
     /** The last good reading; null before the first one. */
@@ -138,10 +112,9 @@ const section = <S extends Schema.Top>(data: S) =>
   });
 
 export const HomeCardsSnapshot = Schema.Struct({
-  /** A section is null while its source URL is unset. */
+  /** A section is null while the source URL is unset. */
   limits: Schema.NullOr(section(HomeLimits)),
   usage: Schema.NullOr(section(HomeUsage)),
-  status: Schema.NullOr(section(HomeStatus)),
 });
 export type HomeCardsSnapshot = typeof HomeCardsSnapshot.Type;
 

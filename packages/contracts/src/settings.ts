@@ -1617,11 +1617,8 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(
       Effect.succeed({
         quotaUrl: "",
-        prometheusUrl: "",
         usage: true,
         limits: ["claude", "codex"],
-        services: [],
-        machines: [],
       }),
     ),
   ),

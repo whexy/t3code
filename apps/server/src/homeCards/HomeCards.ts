@@ -3,8 +3,6 @@ import type {
   HomeCardsSnapshot,
   HomeLimitPool,
   HomeLimits,
-  HomeStatus,
-  HomeStatusTarget,
   HomeUsage,
 } from "@t3tools/contracts/homeCards";
 import * as Cache from "effect/Cache";
@@ -82,34 +80,6 @@ const UsageResponse = Schema.Struct({
   points: Schema.Array(Schema.Struct({ point: Schema.String })),
 });
 
-const PrometheusResponse = Schema.Struct({
-  status: Schema.Literal("success"),
-  data: Schema.Struct({
-    resultType: Schema.Literal("vector"),
-    result: Schema.Array(
-      Schema.Struct({
-        metric: Schema.Record(Schema.String, Schema.String),
-        value: Schema.Tuple([Schema.Number, Schema.String]),
-      }),
-    ),
-  }),
-});
-
-const WORKLOADS = [
-  {
-    kind: "deployment",
-    wanted: "kube_deployment_spec_replicas",
-    ready: "kube_deployment_status_replicas_available",
-  },
-  {
-    kind: "statefulset",
-    wanted: "kube_statefulset_replicas",
-    ready: "kube_statefulset_status_replicas_ready",
-  },
-] as const;
-
-const STATUS_QUERY = `{__name__=~"${WORKLOADS.flatMap(({ wanted, ready }) => [wanted, ready]).join("|")}"} or up{job="node"}`;
-
 const zip = <A>(times: ReadonlyArray<number>, values: ReadonlyArray<A>) =>
   times
     .slice(0, values.length)
@@ -173,47 +143,6 @@ function toUsage(response: typeof UsageResponse.Type): HomeUsage {
     totalTokens: response.totals.processed,
     totalCost: response.pricing?.enabled ? (response.totals.cost ?? null) : null,
   };
-}
-
-function toStatus(response: typeof PrometheusResponse.Type): HomeStatus {
-  const samples = response.data.result.map(({ metric, value }) => ({
-    metric,
-    value: Number(value[1]),
-  }));
-  // Several scrapes can report one target, so any healthy one counts.
-  const collect = (targets: ReadonlyArray<HomeStatusTarget>) => {
-    const byId = new Map<string, HomeStatusTarget>();
-    for (const target of targets) {
-      if (!byId.get(target.id)?.up) byId.set(target.id, target);
-    }
-    return [...byId.values()].toSorted(
-      (left, right) => left.label.localeCompare(right.label) || left.id.localeCompare(right.id),
-    );
-  };
-  const services = WORKLOADS.flatMap(({ kind, wanted, ready }) => {
-    const idOf = (metric: Readonly<Record<string, string>>) =>
-      `${kind}/${metric.namespace ?? ""}/${metric[kind] ?? ""}`;
-    const running = new Set(
-      samples
-        .filter((sample) => sample.metric.__name__ === ready && sample.value >= 1)
-        .map((sample) => idOf(sample.metric)),
-    );
-    return samples
-      .filter((sample) => sample.metric.__name__ === wanted && sample.value > 0)
-      .map(({ metric }) => ({
-        id: idOf(metric),
-        label: metric[kind] ?? "",
-        group: metric.namespace ?? null,
-        up: running.has(idOf(metric)),
-      }));
-  });
-  const machines = samples
-    .filter((sample) => sample.metric.__name__ === "up")
-    .map(({ metric, value }) => {
-      const id = metric.instance ?? "";
-      return { id, label: id.replace(/^([^:]+|\[.+\]):\d+$/, "$1"), group: null, up: value === 1 };
-    });
-  return { services: collect(services), machines: collect(machines) };
 }
 
 /** The zone's canonical name, since the quota service knows named zones but not bare offsets. */
@@ -354,22 +283,15 @@ const make = Effect.gen(function* () {
       endpoint(url, "/api/usage", { range: "30d", group: "family", tz: timeZone }),
     ).pipe(Effect.map(toUsage)),
   );
-  const status = yield* makeSection("status", (url) =>
-    getJson(PrometheusResponse, endpoint(url, "/api/v1/query", { query: STATUS_QUERY })).pipe(
-      Effect.map(toStatus),
-    ),
-  );
-
   const read = Effect.fn("HomeCards.read")(function* (input: HomeCardsReadInput) {
-    const { quotaUrl, prometheusUrl } = yield* settingsService.getSettings.pipe(
-      Effect.map((settings) => settings.homeCards),
-      Effect.orElseSucceed(() => ({ quotaUrl: "", prometheusUrl: "" })),
+    const quotaUrl = yield* settingsService.getSettings.pipe(
+      Effect.map((settings) => settings.homeCards.quotaUrl),
+      Effect.orElseSucceed(() => ""),
     );
     return yield* Effect.all(
       {
         limits: limits(quotaUrl),
         usage: usage(quotaUrl, usableTimeZone(input.timeZone)),
-        status: status(prometheusUrl),
       },
       { concurrency: "unbounded" },
     );

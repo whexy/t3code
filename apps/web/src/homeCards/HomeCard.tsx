@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { usePrimarySettings } from "../hooks/useSettings";
 import { formatDayAwareTimestamp } from "../timestampFormat";
 
-/** What a reading on the new-thread page opens. The popover around it supplies the frame. */
+/** What a reading at the bottom of a thread opens. The popover around it supplies the frame. */
 export function HomeCard({
   icon,
   title,
