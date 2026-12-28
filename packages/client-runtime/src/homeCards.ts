@@ -49,7 +49,8 @@ export function homeSectionView<S extends Section>(
 const QUOTA_PROVIDER_KINDS: Readonly<Record<string, UsageProviderKind>> = {
   claude: "claude",
   codex: "codex",
-  xai: "grok",
+  // Grok Build runs on the cursor driver; the grok driver is its retired ACP version.
+  xai: "cursor",
   "opencode-go": "opencode",
   meta: "muse",
 };
@@ -57,7 +58,7 @@ const QUOTA_PROVIDER_KINDS: Readonly<Record<string, UsageProviderKind>> = {
 const FAMILY_PROVIDER_KINDS: Readonly<Record<string, UsageProviderKind>> = {
   claude: "claude",
   gpt: "codex",
-  grok: "grok",
+  grok: "cursor",
   gemini: "antigravity",
 };
 
