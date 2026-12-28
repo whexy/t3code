@@ -33,7 +33,6 @@ import {
   SettingsRow,
   SettingsSection,
 } from "./settingsLayout";
-import { HomeCardsSettingsSection } from "../../homeCards/HomeCardsSettings";
 import { useSearchableSetting } from "./settingsSearch";
 import { AdvancedSettings } from "./AdvancedSettings";
 import { PanelAnimationsPreview } from "./PanelAnimationsPreview";
@@ -555,7 +554,6 @@ export function AppearanceSettingsPanel() {
         </AdvancedSettings>
       </SettingsSection>
 
-      <HomeCardsSettingsSection />
       <TypographySection />
     </SettingsPageContainer>
   );

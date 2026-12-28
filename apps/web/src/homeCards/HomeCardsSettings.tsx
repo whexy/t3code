@@ -1,9 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { homeCardOptions, homeSectionView } from "@t3tools/client-runtime/home-cards";
+import { homeSectionView } from "@t3tools/client-runtime/home-cards";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { HomeCardsUrl } from "@t3tools/contracts/homeCards";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
-import type { ServerSettingsPatch } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { useState } from "react";
@@ -24,21 +23,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
-import { Switch } from "../components/ui/switch";
 import { type EnvironmentPresentation, useEnvironments } from "../state/environments";
 import { localEnvironmentIdAtom } from "../state/primaryEnvironment";
-import { HomeCardPicker } from "./HomeCardPicker";
-import { limitProvider } from "./homeCardPresentation";
 import { homeCardsEnvironmentIdAtom, useHomeCardsQuery } from "./homeCardsState";
-
-type HomeCardsPatch = NonNullable<ServerSettingsPatch["homeCards"]>;
 
 const isHomeCardsUrl = Schema.is(HomeCardsUrl);
 
-/** Appearance has no machine picker of its own, so this section brings one for its server settings. */
-export function HomeCardsSettingsSection() {
+/** The page has no machine picker of its own, so this section brings one for its server setting. */
+export function AiQuotaSettingsSection() {
   const gt = useGT();
-  const searchableSetting = useSearchableSetting();
   const { environments } = useEnvironments();
   const supplierId = useAtomValue(homeCardsEnvironmentIdAtom);
   const localId = useAtomValue(localEnvironmentIdAtom);
@@ -53,8 +46,7 @@ export function HomeCardsSettingsSection() {
   if (selected === undefined) return null;
   return (
     <SettingsSection
-      {...searchableSetting("limits-and-usage")}
-      description={gt`Limits and usage at the bottom of each thread. Click one for its details. They come from this app's own environment if it has an address below, otherwise from the first connected one that has.`}
+      title={gt`Limits and usage`}
       headerAction={
         connected.length > 1 ? (
           <MachineSelect machines={connected} selected={selected} onSelect={setPickedId} />
@@ -125,82 +117,25 @@ function MachineSelect({
 
 function HomeCardsRows({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
-  const settings = useScopedSettings((all) => all.homeCards);
+  const searchableSetting = useSearchableSetting();
+  const quotaUrl = useScopedSettings((all) => all.homeCards.quotaUrl);
   const updateSettings = useUpdateScopedSettings();
-  const hasQuota = settings.quotaUrl !== "";
-  const { data, error } = useHomeCardsQuery(hasQuota ? environmentId : null);
-  const update = (homeCards: HomeCardsPatch) => updateSettings({ homeCards });
-
-  const limits = homeSectionView(data?.limits);
-  const pools =
-    limits.state === "ready"
-      ? limits.data.pools.map(({ id, label }) => ({
-          id,
-          label: limitProvider(id)?.label ?? label,
-        }))
-      : [];
-  const quotaUnreachable = gt`Could not reach the AI Quota service.`;
-  const emptyMessage =
-    data === null && error !== null
-      ? error
-      : limits.state === "loading"
-        ? gt`Loading…`
-        : limits.state === "failed"
-          ? quotaUnreachable
-          : gt`Nothing found at this address.`;
-
+  const { data } = useHomeCardsQuery(quotaUrl === "" ? null : environmentId);
+  const unreachable = quotaUrl !== "" && homeSectionView(data?.limits).state === "failed";
   return (
-    <>
-      <SettingsRow
-        title={gt`AI Quota address`}
-        description={gt`The AI Quota service that supplies limits and usage. Leave it empty to turn them off.`}
-        serverScoped
-        managedPaths={["homeCards.quotaUrl"]}
-        status={hasQuota && limits.state === "failed" ? quotaUnreachable : null}
-        control={
-          <UrlField
-            label={gt`AI Quota address`}
-            value={settings.quotaUrl}
-            onSave={(quotaUrl) => update({ quotaUrl })}
-          />
-        }
-      />
-      <SettingsRow
-        title={gt`Limits`}
-        description={gt`The providers to show, in the order you tick them.`}
-        serverScoped
-        managedPaths={["homeCards.limits"]}
-        control={
-          <HomeCardPicker
-            label={gt`Limits`}
-            searchPlaceholder={gt`Search providers`}
-            options={homeCardOptions(settings.limits, pools).map((option) =>
-              option.found
-                ? option
-                : { ...option, label: limitProvider(option.id)?.label ?? option.label },
-            )}
-            chosen={settings.limits}
-            onChange={(next) => update({ limits: next })}
-            empty={emptyMessage}
-            disabled={!hasQuota}
-          />
-        }
-      />
-      <SettingsRow
-        title={gt({ context: "tokens used" })`Usage`}
-        description={gt`Show the tokens of the last 30 days. Details add each day and the estimated cost.`}
-        serverScoped
-        managedPaths={["homeCards.usage"]}
-        control={
-          <Switch
-            checked={settings.usage}
-            onCheckedChange={(checked) => update({ usage: Boolean(checked) })}
-            aria-label={gt({ context: "tokens used" })`Usage`}
-            disabled={!hasQuota}
-          />
-        }
-      />
-    </>
+    <SettingsRow
+      {...searchableSetting("ai-quota")}
+      serverScoped
+      managedPaths={["homeCards.quotaUrl"]}
+      status={unreachable ? gt`Could not reach the AI Quota service.` : null}
+      control={
+        <UrlField
+          label={gt`AI Quota address`}
+          value={quotaUrl}
+          onSave={(next) => updateSettings({ homeCards: { quotaUrl: next } })}
+        />
+      }
+    />
   );
 }
 

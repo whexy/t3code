@@ -782,8 +782,9 @@ export default function ChatView(props: ChatViewProps) {
   const activeProviderThread = serverProjection?.providerThreads.find(
     (thread) => thread.id === serverProjection.thread.activeProviderThreadId,
   );
+  const providerTurns = serverProjection ? keptProviderTurns(serverProjection) : [];
   const activeThreadLiveTokenUsage = latestProviderTurnTokenUsage(
-    serverProjection ? keptProviderTurns(serverProjection) : [],
+    providerTurns,
     serverProjection,
     activeProviderThread,
   );
@@ -4826,7 +4827,7 @@ export default function ChatView(props: ChatViewProps) {
                         className="h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]"
                       />
                     ) : (
-                      <DockedHomeCards />
+                      <DockedHomeCards providerTurns={providerTurns} />
                     )}
                   </div>
                 </div>

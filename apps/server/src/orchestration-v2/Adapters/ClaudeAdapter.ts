@@ -6359,6 +6359,8 @@ interface ActiveClaudeTurnContext {
     requestedAt?: DateTime.Utc;
     usage: ClaudeMessageUsage | null;
   } | null;
+  /** Tool rows open while the model still writes their input, so they cannot tell its time. */
+  readonly modelTime: { requestedAt: number | null; totalMs: number };
   compactionTokens: number | undefined;
   readonly toolCalls: Map<string, ActiveClaudeToolCall>;
   readonly streamToolBlocks: Map<
@@ -12236,6 +12238,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                     input.context.steeredSegmentUsage,
                     {
                       rootModels: input.context.rootModels,
+                      modelTimeMs: input.context.modelTime.totalMs,
                       ...(input.result === undefined
                         ? {}
                         : {
@@ -13696,6 +13699,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               // The first request can take seconds after startup. Show normal turn activity while it runs.
               if (reportedStartupPhase !== undefined) yield* reportStartupPhase(undefined);
               const since = yield* DateTime.now;
+              context.modelTime.requestedAt = DateTime.toEpochMillis(since);
               context.unansweredRequestSince = since;
               const previousWatch = context.unansweredRequestWatch;
               // Only the wait is interruptible: a fired failure runs on its own fiber.
@@ -13825,6 +13829,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             const event = message.event;
             const reasoning = context.reasoning;
             if (event.type === "message_start") {
+              context.modelTime.requestedAt ??= yield* Clock.currentTimeMillis;
               reasoning.messageId = event.message.id;
               reasoning.streamBlocks.clear();
               context.assistant.streamBlocks.clear();
@@ -13843,6 +13848,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               context.streamUsage = { messageId: event.message.id, usage };
               yield* emitContextUsage(context, usage, true);
             } else if (event.type === "message_stop") {
+              const { modelTime } = context;
+              if (modelTime.requestedAt !== null) {
+                modelTime.totalMs += (yield* Clock.currentTimeMillis) - modelTime.requestedAt;
+                modelTime.requestedAt = null;
+              }
               if (reasoning.messageId !== null) {
                 context.assistant.abandonedMessageIds.add(reasoning.messageId);
                 reasoning.messageId = null;
@@ -17503,6 +17513,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 blocks: new Map(),
               },
               streamUsage: null,
+              modelTime: { requestedAt: null, totalMs: 0 },
               compactionTokens: undefined,
               toolCalls: new Map(),
               streamToolBlocks: new Map(),

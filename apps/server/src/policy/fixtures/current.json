@@ -66,9 +66,7 @@
     "hideTaggedThreads": { "value": false, "locked": true },
     "homeCards": {
       "value": {
-        "quotaUrl": "",
-        "usage": true,
-        "limits": ["claude", "codex"]
+        "quotaUrl": ""
       },
       "locked": true
     },

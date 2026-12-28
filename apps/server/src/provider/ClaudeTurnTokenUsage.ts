@@ -145,6 +145,7 @@ export interface ClaudeTurnObservations {
   readonly rootModels?: ReadonlySet<string>;
   // Ledger growth across every result this turn consumed, including steered segments.
   readonly ledger?: ClaudeLedgerUsage | undefined;
+  readonly modelTimeMs?: number;
 }
 
 export function normalizeClaudeTurnTokenUsage(
@@ -166,6 +167,9 @@ export function normalizeClaudeTurnTokenUsage(
       : {}),
     ...(typeof result?.local_command === "string" && result.local_command.length > 0
       ? { localCommand: true }
+      : {}),
+    ...(observed.modelTimeMs !== undefined && observed.modelTimeMs > 0
+      ? { modelTimeMs: observed.modelTimeMs }
       : {}),
   };
   const finalUsage = result?.usage as Record<string, unknown> | undefined;
