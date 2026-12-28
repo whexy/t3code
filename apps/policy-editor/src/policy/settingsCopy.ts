@@ -31,6 +31,7 @@ export interface SettingCopy {
 
 export const SETTINGS_SECTIONS: ReadonlyArray<{ readonly id: string; readonly label: string }> = [
   { id: "/settings/voice", label: "Voice" },
+  { id: "/settings/appearance", label: "Appearance" },
   { id: "/settings/providers", label: "Providers" },
   { id: "usage", label: "Usage" },
   { id: "/settings/threads", label: "Threads" },
@@ -143,6 +144,55 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
     title: "Cleanup model",
     description:
       "Model that cleans up transcripts on this environment. None uses the environment’s text generation model; pick another for a cheaper or faster one.",
+    control: "json",
+  },
+  {
+    path: "homeCards.quotaUrl",
+    section: "/settings/appearance",
+    group: "New thread page",
+    title: "Quota service URL",
+    description: "The AI Quota service that supplies limits and usage. Empty hides them.",
+    control: "text",
+  },
+  {
+    path: "homeCards.prometheusUrl",
+    section: "/settings/appearance",
+    group: "New thread page",
+    title: "Prometheus URL",
+    description: "The Prometheus server that supplies the status. Empty hides it.",
+    control: "text",
+  },
+  {
+    path: "homeCards.usage",
+    section: "/settings/appearance",
+    group: "New thread page",
+    title: "Tokens and cost",
+    description: "Show tokens and estimated cost for the last 30 days.",
+    control: "switch",
+  },
+  {
+    path: "homeCards.limits",
+    section: "/settings/appearance",
+    group: "New thread page",
+    title: "Limits",
+    description:
+      "A JSON list of provider ids from the quota service, such as claude or codex, in the order they show.",
+    control: "json",
+  },
+  {
+    path: "homeCards.services",
+    section: "/settings/appearance",
+    group: "New thread page",
+    title: "Services in the status",
+    description: "A JSON list of service ids, such as deployment/<namespace>/<name>.",
+    control: "json",
+  },
+  {
+    path: "homeCards.machines",
+    section: "/settings/appearance",
+    group: "New thread page",
+    title: "Machines in the status",
+    description: "A JSON list of machines as Prometheus names them, such as server-1:9100.",
     control: "json",
   },
   {
