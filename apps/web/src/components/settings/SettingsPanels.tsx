@@ -85,6 +85,7 @@ import {
 } from "../../modelSelection";
 import { useTextGenerationTargets } from "../../textGenerators";
 import { ensureLocalApi, readLocalApi } from "../../localApi";
+import { isDefaultBottomBar } from "@t3tools/client-runtime/bottom-bar";
 import { isDefaultSidebarRowLayout, resolveSidebarRowLayout } from "../sidebar/sidebarRowLayout";
 import {
   isDefaultThreadDetailsOrder,
@@ -580,6 +581,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(!isDefaultSidebarRowLayout(resolveSidebarRowLayout(settings.sidebarRowLayout))
       ? [gt`Sidebar thread rows`]
       : []),
+    ...(isDefaultBottomBar(settings) ? [] : [gt`Bottom bar`]),
     ...(!isDefaultThreadDetailsVisibility(resolveThreadDetailsVisibility(settings)) ||
     !isDefaultThreadDetailsOrder(resolveThreadDetailsOrder(settings))
       ? [gt`Thread details`]
@@ -793,6 +795,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       threadTitleInstructions: DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions,
       sidebarRowLayout: DEFAULT_UNIFIED_SETTINGS.sidebarRowLayout,
       sidebarRowLayoutSetAt: localSidebarRowLayoutSetAt(),
+      bottomBarLayout: DEFAULT_UNIFIED_SETTINGS.bottomBarLayout,
+      bottomBarFilled: DEFAULT_UNIFIED_SETTINGS.bottomBarFilled,
       ...RESET_THREAD_DETAILS_ITEMS,
       fontFamilySans: DEFAULT_UNIFIED_SETTINGS.fontFamilySans,
       fontFamilyComposer: DEFAULT_UNIFIED_SETTINGS.fontFamilyComposer,

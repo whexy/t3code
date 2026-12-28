@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   chooseHomeCardsEnvironment,
-  homeCardOptions,
   homeLimitChart,
   homeLimitIsUrgent,
   homeLimitReading,
@@ -12,8 +11,6 @@ import {
 
 const settings = (patch: Partial<HomeCardsSettings> = {}): HomeCardsSettings => ({
   quotaUrl: "",
-  usage: true,
-  limits: [],
   ...patch,
 });
 
@@ -83,14 +80,6 @@ describe("limit chart", () => {
     const read = (at: number) => homeLimitReading(limits, pool(), at)?.remaining ?? null;
     expect([15, 25, 50, 60, 80, 100].map(read)).toEqual([150, null, 70, 140, 80, 20]);
   });
-});
-
-it("keeps chosen ids that are no longer discovered in the picker", () => {
-  const options = homeCardOptions(["old", "new"], [{ id: "new", label: "New" }]);
-  expect(options.map(({ id, found }) => [id, found])).toEqual([
-    ["old", false],
-    ["new", true],
-  ]);
 });
 
 it("takes the cards from the primary environment, else the first connected one with a source", () => {

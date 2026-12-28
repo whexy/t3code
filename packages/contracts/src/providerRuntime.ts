@@ -64,6 +64,8 @@ const TurnTokenUsageCommonFields = {
   models: Schema.optional(Schema.Array(TrimmedNonEmptyStringSchema)),
   // The provider ran a local command; its counters describe that result, not model work.
   localCommand: Schema.optional(Schema.Boolean),
+  // How long the main agent's model worked: from each request to the end of its reply, without tools.
+  modelTimeMs: Schema.optional(NonNegativeInt),
   // Provider-ledger counts beyond the main agent, such as native subagents and compaction.
   otherUsage: Schema.optional(
     Schema.Struct({ inputTokens: NonNegativeInt, outputTokens: NonNegativeInt }),

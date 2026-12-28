@@ -4,7 +4,7 @@ import * as Rpc from "effect/rpc/Rpc";
 
 import { EnvironmentAuthorizationError } from "./auth.ts";
 
-// The fork's limit and usage cards at the bottom of a thread. The server reads an AI Quota service,
+// The fork's limit and usage cards in the bottom bar. The server reads an AI Quota service,
 // because it does not answer cross-origin browser requests.
 
 export const HOME_CARDS_WS_METHODS = {
@@ -31,26 +31,14 @@ export const HomeCardsUrl = Schema.String.check(
   }),
 );
 
-const HomeCardsIds = Schema.Array(Schema.String.check(Schema.isMaxLength(512))).check(
-  Schema.isMaxLength(500),
-);
-
 export const HomeCardsSettings = Schema.Struct({
   /** Origin of the AI Quota service; the server adds `/api/usage` and `/api/usage/quota`. */
   quotaUrl: HomeCardsUrl.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  /** Whether the tokens and cost card shows. */
-  usage: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** `HomeLimitPool.id` of each limit card, in the order they show. */
-  limits: HomeCardsIds.pipe(
-    Schema.withDecodingDefault(Effect.succeed(["claude", "codex"] as readonly string[])),
-  ),
 });
 export type HomeCardsSettings = typeof HomeCardsSettings.Type;
 
 export const HomeCardsSettingsPatch = Schema.Struct({
   quotaUrl: Schema.optionalKey(HomeCardsUrl),
-  usage: Schema.optionalKey(Schema.Boolean),
-  limits: Schema.optionalKey(HomeCardsIds),
 });
 
 /** Times are Unix milliseconds; amounts are percentage points, 100 per account. */
@@ -79,7 +67,7 @@ export const HomeLimits = Schema.Struct({
   now: Schema.Number,
   from: Schema.Number,
   until: Schema.Number,
-  /** Every pool the service reports, chosen or not, so settings can list them. */
+  /** Every pool the service reports, shown or not, so settings can list them. */
   pools: Schema.Array(HomeLimitPool),
 });
 export type HomeLimits = typeof HomeLimits.Type;

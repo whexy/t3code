@@ -50,6 +50,7 @@ import { makeProviderFailureTurnItem } from "@t3tools/provider-core/server/failu
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import { stripUnservedToolOutputImageBytes } from "./toolOutputImageBytes.ts";
 import { capToolItemForStorage } from "./toolItemStorage.ts";
+import { makeTurnModelTime } from "./turnModelTime.ts";
 import { boundFileChangeForStorage } from "./WireProjection.ts";
 
 export class ProviderEventNormalizeError extends Schema.TaggedError<ProviderEventNormalizeError>()(
@@ -320,6 +321,7 @@ export const layer: Layer.Layer<
     }
     const toolItems = new Map<string, Map<string, CountedTool>>();
     const MAX_COUNTED_TOOL_ITEMS = 10_000;
+    const turnModelTime = makeTurnModelTime();
 
     const makeDomainEvent =
       /* This helper runs for individual orchestration events; the enclosing operation owns the span. */
@@ -766,8 +768,13 @@ export const layer: Layer.Layer<
                     })),
                   ];
             }
-            case "provider_turn.updated":
-              if (yield* repeatsEndedRootTurn(input, input.event)) return [];
+            case "provider_turn.updated": {
+              const providerTurn = turnModelTime.complete(
+                input.event.driver,
+                input.providerInstanceId,
+                input.event.providerTurn,
+              );
+              if (yield* repeatsEndedRootTurn(input, { ...input.event, providerTurn })) return [];
               return [
                 ...(isEndedProviderTurn(input.event.providerTurn.status)
                   ? yield* dismissNativeRequests(
@@ -780,10 +787,11 @@ export const layer: Layer.Layer<
                 yield* makeDomainEvent(input, {
                   type: "provider-turn.updated",
                   ...(input.event.threadId === undefined ? {} : { threadId: input.event.threadId }),
-                  payload: input.event.providerTurn,
-                  nodeId: input.event.providerTurn.nodeId,
+                  payload: providerTurn,
+                  nodeId: providerTurn.nodeId,
                 }),
               ];
+            }
             case "node.updated":
               // Adapters send an unchanged node again with each text delta. Compare with the
               // stored node, not the last one sent, because the server also writes nodes.
@@ -820,6 +828,7 @@ export const layer: Layer.Layer<
               ];
             case "turn_item.updated": {
               const { type, providerTurnId } = input.event.turnItem;
+              turnModelTime.observe(input.providerInstanceId, input.event.turnItem);
               const outputKey = `${input.providerInstanceId}:${providerTurnId}`;
               // A late update of a turn already reported must not start its entries again.
               const open = providerTurnId != null && !completedTurnAnalytics.has(outputKey);

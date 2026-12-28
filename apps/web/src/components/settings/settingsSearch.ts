@@ -25,6 +25,7 @@ export type SettingsPath =
   | "/settings/diagnostics"
   | "/settings/voice"
   | "/settings/appearance"
+  | "/settings/bottom-bar"
   | "/settings/chat"
   | "/settings/diffs"
   | "/settings/keybindings"
@@ -108,6 +109,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg
   "/settings/projects": msg("Projects"),
   "/settings/general": msg("General"),
   "/settings/appearance": msg("Appearance"),
+  "/settings/bottom-bar": msg("Bottom bar"),
   "/settings/chat": msg("Chat"),
   "/settings/diffs": msg("Diffs & pull requests"),
   "/settings/keybindings": msg("Keybindings"),
@@ -153,6 +155,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     paths: [
       "/settings/general",
       "/settings/appearance",
+      "/settings/bottom-bar",
       "/settings/chat",
       "/settings/diffs",
       "/settings/keybindings",
@@ -438,11 +441,22 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("reasoning effort thinking bars graph word label level composer")],
   },
   {
-    id: "limits-and-usage",
-    title: msg("Limits and usage"),
-    to: "/settings/appearance",
+    id: "bottom-bar",
+    title: msg("Bottom bar"),
+    to: "/settings/bottom-bar",
+    searchTerms: [msg("limits usage speed tokens per second tok/s layout drag hide")],
+  },
+  {
+    id: "bottom-bar-background",
+    title: msg("Bar background"),
+    to: "/settings/bottom-bar",
+  },
+  {
+    id: "ai-quota",
+    title: msg("AI Quota address"),
+    to: "/settings/bottom-bar",
     environmentOnly: true,
-    searchTerms: [msg("cards limits usage tokens cost AI Quota chart")],
+    searchTerms: [msg("limits usage tokens cost")],
   },
   {
     id: "math-rendering",
@@ -1843,6 +1857,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/general": null,
   "/settings/voice": null,
   "/settings/appearance": null,
+  "/settings/bottom-bar": null,
   "/settings/chat": null,
   "/settings/diffs": null,
   "/settings/snap-shot": null,

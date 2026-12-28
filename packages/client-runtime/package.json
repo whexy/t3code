@@ -115,6 +115,7 @@
     "./connect-device-notices": "./src/connectDeviceNotices.ts",
     "./host-pressure-dismissals": "./src/hostPressureDismissals.ts",
     "./host-storage": "./src/hostStorage.ts",
+    "./bottom-bar": "./src/bottomBar.ts",
     "./home-cards": "./src/homeCards.ts",
     "./home-cards-path": "./src/homeCardsPath.ts",
     "./state/home-cards": "./src/state/homeCards.ts",
