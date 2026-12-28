@@ -25,17 +25,6 @@ export function chooseHomeCardsEnvironment<Id extends string>(
   return first;
 }
 
-export interface HomeCardsPlan {
-  readonly limits: readonly string[];
-  readonly usage: boolean;
-}
-
-/** The cards to show, known from the settings alone so that loading holds their place. */
-export function planHomeCards(settings: HomeCardsSettings): HomeCardsPlan | null {
-  const { quotaUrl, limits, usage } = settings;
-  return quotaUrl !== "" && (limits.length > 0 || usage) ? { limits, usage } : null;
-}
-
 type Section = NonNullable<HomeCardsSnapshot[keyof HomeCardsSnapshot]>;
 
 export type HomeSectionView<Data> =
@@ -229,23 +218,4 @@ export function homeUsageChart(usage: HomeUsage): {
       })),
     })),
   };
-}
-
-export interface HomeCardOption {
-  readonly id: string;
-  readonly label: string;
-  /** False for a chosen id that the source no longer reports. */
-  readonly found: boolean;
-}
-
-/** What a settings picker lists: chosen ids that are gone first, so they can be removed. */
-export function homeCardOptions(
-  chosen: readonly string[],
-  discovered: readonly Pick<HomeCardOption, "id" | "label">[],
-): readonly HomeCardOption[] {
-  const known = new Set(discovered.map(({ id }) => id));
-  return [
-    ...chosen.filter((id) => !known.has(id)).map((id) => ({ id, label: id, found: false })),
-    ...discovered.map(({ id, label }) => ({ id, label, found: true })),
-  ];
 }

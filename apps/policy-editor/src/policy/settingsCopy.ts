@@ -32,6 +32,7 @@ export interface SettingCopy {
 export const SETTINGS_SECTIONS: ReadonlyArray<{ readonly id: string; readonly label: string }> = [
   { id: "/settings/voice", label: "Voice" },
   { id: "/settings/appearance", label: "Appearance" },
+  { id: "/settings/bottom-bar", label: "Bottom bar" },
   { id: "/settings/providers", label: "Providers" },
   { id: "usage", label: "Usage" },
   { id: "/settings/threads", label: "Threads" },
@@ -148,28 +149,11 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
   },
   {
     path: "homeCards.quotaUrl",
-    section: "/settings/appearance",
+    section: "/settings/bottom-bar",
     group: "Limits and usage",
-    title: "Quota service URL",
-    description: "The AI Quota service that supplies limits and usage. Empty hides them.",
+    title: "AI Quota address",
+    description: "The service that supplies limits and usage. Empty hides them.",
     control: "text",
-  },
-  {
-    path: "homeCards.usage",
-    section: "/settings/appearance",
-    group: "Limits and usage",
-    title: "Tokens and cost",
-    description: "Show tokens and estimated cost for the last 30 days.",
-    control: "switch",
-  },
-  {
-    path: "homeCards.limits",
-    section: "/settings/appearance",
-    group: "Limits and usage",
-    title: "Limits",
-    description:
-      "A JSON list of provider ids from the quota service, such as claude or codex, in the order they show.",
-    control: "json",
   },
   {
     path: "providerInstances",

@@ -16,17 +16,16 @@ To replace the desktop interface with your own build or try live edits, see [Cus
 
 Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** (web and desktop) to keep those controls visible after the thread starts.
 
-## Limits and usage in a thread
+## Bottom bar
 
-On web and desktop, each thread can show one line below the message box with what is left of your subscription limits and your tokens for the last 30 days. Click an item for its chart.
+On web and desktop, a bar below the message box shows how fast the model wrote in the latest turn, what is left of your subscription limits, and your tokens for the last 30 days. Hover an item to see what it is, or click it for details.
 
-Turn it on in **Settings → Appearance → Limits and usage**:
+In **Settings → Bottom bar**, drag items along the bar to arrange them, or to **Hidden** to remove them. The layout is saved per device.
 
-- **AI Quota address**: An [AI Quota](https://github.com/whexy/ai-quota-efficiency) service, for limits and usage. Tick the providers to show.
+- **Speed** is output tokens per second while the model worked. It includes the wait for the first token, but not tools or approvals. Agents that do not report their tokens show no speed.
+- **Limits and usage** need an [AI Quota](https://github.com/whexy/ai-quota-efficiency) service. Enter its address on the same page. The T3 Code server reads it, so it only needs to be reachable from that machine.
 
-The T3 Code server reads this address, so it only needs to be reachable from that machine. These settings are saved on the server, not per device.
-
-A limit turns amber when it is used up or, at your recent pace, runs out within 24 hours. An item with a warning triangle shows older numbers because the service stopped answering.
+A limit turns amber when it is used up or, at your recent pace, runs out within 24 hours. A warning triangle marks older numbers, because the service stopped answering.
 
 ## Math
 
