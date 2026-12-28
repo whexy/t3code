@@ -121,6 +121,7 @@ import * as McpHttpServer from "./mcp/McpHttpServer.ts";
 import * as PeerForwarding from "./peer/PeerForwarding.ts";
 import * as SuperThreadLaunches from "./superThread/superThreadLaunches.ts";
 import * as SuperThreadMigration from "./superThread/superThreadMigration.ts";
+import * as HomeCards from "./homeCards/HomeCards.ts";
 import * as RexSessions from "./rex/RexSessions.ts";
 import * as RemoteDelegation from "./peer/RemoteDelegation.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
@@ -1026,6 +1027,7 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   ),
   Layer.provideMerge(layerExternalLauncher),
   Layer.provideMerge(RexSessions.layer),
+  Layer.provideMerge(HomeCards.layer.pipe(Layer.provide(layerServerSettings))),
   Layer.provideMerge(RemoteOpenTargets.layer.pipe(Layer.provide(ProcessRunner.layer))),
   Layer.provideMerge(
     DirectEndpoints.layer.pipe(

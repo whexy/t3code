@@ -8,6 +8,7 @@ import type * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import * as RpcSchema from "effect/rpc/RpcSchema";
 
+import { HOME_CARDS_RPC_SPAN_GROUPS } from "../homeCards/rpc.ts";
 import { REX_RPC_SPAN_GROUPS } from "../rex/rpc.ts";
 import { rpcRequestDuration, rpcRequestsTotal, withMetrics } from "./Metrics.ts";
 
@@ -300,6 +301,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeServerLifecycle]: "server",
   [WS_METHODS.subscribeAuthAccess]: "auth",
   ...REX_RPC_SPAN_GROUPS,
+  ...HOME_CARDS_RPC_SPAN_GROUPS,
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 /** Every RPC method name. A method tag outside this set is not a name from the code. */

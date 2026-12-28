@@ -1,5 +1,6 @@
 import { ReadAloudPreference } from "./readAloud.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
+import { HomeCardsSettings, HomeCardsSettingsPatch } from "./homeCards.ts";
 import {
   AuthOrchestrationOperateScope,
   AuthAccessWriteScope,
@@ -1612,6 +1613,18 @@ export const ServerSettings = Schema.Struct({
       Effect.succeed({ url: "", model: DEFAULT_CLOUD_SPEECH_WHISPER_MODEL, streamingUrl: "" }),
     ),
   ),
+  homeCards: HomeCardsSettings.pipe(
+    Schema.withDecodingDefault(
+      Effect.succeed({
+        quotaUrl: "",
+        prometheusUrl: "",
+        usage: true,
+        limits: ["claude", "codex"],
+        services: [],
+        machines: [],
+      }),
+    ),
+  ),
   speechModelId: Schema.String.pipe(
     Schema.withDecodingDefault(Effect.succeed("handy-computer/parakeet-unified-en-0.6b-gguf")),
   ),
@@ -2435,6 +2448,7 @@ export const ServerSettingsPatch = Schema.Struct({
       streamingUrl: Schema.optionalKey(CloudSpeechWhisperStreamingUrl),
     }),
   ),
+  homeCards: Schema.optionalKey(HomeCardsSettingsPatch),
   speechModelId: Schema.optionalKey(Schema.String),
   speechAcceleration: Schema.optionalKey(SpeechAcceleration),
   speechModelUnloadTimeout: Schema.optionalKey(SpeechModelUnloadTimeout),

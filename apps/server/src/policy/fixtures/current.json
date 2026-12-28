@@ -64,6 +64,17 @@
     "guestSharingEnabled": { "value": false, "locked": true },
     "hiddenThreadTags": { "value": [], "locked": true },
     "hideTaggedThreads": { "value": false, "locked": true },
+    "homeCards": {
+      "value": {
+        "quotaUrl": "",
+        "prometheusUrl": "",
+        "usage": true,
+        "limits": ["claude", "codex"],
+        "services": [],
+        "machines": []
+      },
+      "locked": true
+    },
     "idleCompaction": { "value": "off", "locked": true },
     "keepAwakeWhileAgentsWork": { "value": true, "locked": true },
     "mcpServers": { "value": {}, "locked": true },

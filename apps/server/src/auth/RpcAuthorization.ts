@@ -41,6 +41,7 @@ import { containsSecretReference } from "@t3tools/contracts/settingsSecretValue"
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
+import { HOME_CARDS_RPC_SCOPES } from "../homeCards/rpc.ts";
 import { REX_RPC_SCOPES } from "../rex/rpc.ts";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
 import { isProviderSignOutPrompt } from "../orchestration-v2/CommandPolicy.ts";
@@ -278,6 +279,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.subscribeServerLifecycle]: AuthOrchestrationReadScope,
   [WS_METHODS.subscribeAuthAccess]: AuthAccessReadScope,
   ...REX_RPC_SCOPES,
+  ...HOME_CARDS_RPC_SCOPES,
 } as const satisfies Readonly<Record<WsRpcMethod, AuthEnvironmentScope>>;
 
 export function requiredScopeForRpcMethod(method: string): AuthEnvironmentScope {
