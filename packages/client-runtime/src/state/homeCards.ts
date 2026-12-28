@@ -8,18 +8,17 @@ import { createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
 
 const REFRESH_MS = 60_000;
 
-/** Reads the home cards every minute while mounted, and at once when a source address changes. */
+/** Reads the home cards every minute while mounted, and at once when the source address changes. */
 export function createHomeCardsQuery<R, ER>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, ER>,
   settingsAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<Pick<ServerSettings, "homeCards"> | null>,
 ) {
-  const sourcesAtom = Atom.family((environmentId: EnvironmentId) =>
-    Atom.make((get) => {
-      const cards = get(settingsAtom(environmentId))?.homeCards;
-      return cards === undefined ? "" : `${cards.quotaUrl}\n${cards.prometheusUrl}`;
-    }).pipe(Atom.withLabel(`environment-data:home-cards:sources:${environmentId}`)),
+  const sourceAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => get(settingsAtom(environmentId))?.homeCards.quotaUrl ?? "").pipe(
+      Atom.withLabel(`environment-data:home-cards:source:${environmentId}`),
+    ),
   );
   return createEnvironmentRpcQueryAtomFamily(runtime, {
     label: "environment-data:home-cards:read",
@@ -28,6 +27,6 @@ export function createHomeCardsQuery<R, ER>(
     refreshIntervalMs: REFRESH_MS,
     // Long enough that a page hidden for a while comes back with its cards filled.
     idleTtlMs: 30 * 60_000,
-    refreshTrigger: ({ environmentId }) => sourcesAtom(environmentId),
+    refreshTrigger: ({ environmentId }) => sourceAtom(environmentId),
   });
 }

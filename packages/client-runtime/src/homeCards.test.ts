@@ -8,17 +8,12 @@ import {
   homeLimitIsUrgent,
   homeLimitReading,
   homeLimitVerdict,
-  homeStatusHeadline,
-  homeStatusSummary,
 } from "./homeCards.ts";
 
 const settings = (patch: Partial<HomeCardsSettings> = {}): HomeCardsSettings => ({
   quotaUrl: "",
-  prometheusUrl: "",
   usage: true,
   limits: [],
-  services: [],
-  machines: [],
   ...patch,
 });
 
@@ -68,19 +63,6 @@ it("warns only about a limit that is used up or runs out within a day", () => {
   expect(homeLimitIsUrgent({ kind: "lastsUntilReset" }, 0)).toBe(false);
 });
 
-it("puts what is down in the status line before what is gone", () => {
-  const machine = (label: string, up: boolean) => ({ id: label, label, group: null, up });
-  const headline = (...machines: string[]) =>
-    homeStatusHeadline(settings({ machines }), {
-      services: [],
-      machines: [machine("a", true), machine("b", false), machine("c", false)],
-    });
-  expect(headline("a")).toEqual({ state: "up", name: null, count: 1 });
-  expect(headline("a", "b", "gone")).toEqual({ state: "down", name: "b", count: 1 });
-  expect(headline("b", "c")).toEqual({ state: "down", name: null, count: 2 });
-  expect(headline("a", "gone")).toEqual({ state: "missing", name: "gone", count: 1 });
-});
-
 describe("limit chart", () => {
   it("holds recorded values until the next reading, breaks at gaps and ends at now", () => {
     expect(homeLimitChart(limits, pool()).recorded).toEqual([
@@ -103,37 +85,8 @@ describe("limit chart", () => {
   });
 });
 
-describe("homeStatusSummary", () => {
-  it("counts a chosen target that is gone as not up, and lists trouble first", () => {
-    const service = (name: string, up: boolean) => ({
-      id: `deployment/apps/${name}`,
-      label: name,
-      group: "apps",
-      up,
-    });
-    const summary = homeStatusSummary(
-      settings({
-        services: ["deployment/apps/web", "deployment/old/gone", "deployment/apps/api"],
-        machines: ["mars:9100"],
-      }),
-      {
-        services: [service("api", false), service("unchosen", false), service("web", true)],
-        machines: [{ id: "mars:9100", label: "mars", group: null, up: true }],
-      },
-    );
-    expect(summary.services).toEqual({ up: 1, total: 3 });
-    expect(summary.machines).toEqual({ up: 1, total: 1 });
-    expect(summary.rows.map(({ label, group, state }) => [label, group, state])).toEqual([
-      ["api", "apps", "down"],
-      ["gone", "old", "missing"],
-      ["mars", null, "up"],
-      ["web", "apps", "up"],
-    ]);
-  });
-});
-
 it("keeps chosen ids that are no longer discovered in the picker", () => {
-  const options = homeCardOptions(["old", "new"], [{ id: "new", label: "New", group: null }]);
+  const options = homeCardOptions(["old", "new"], [{ id: "new", label: "New" }]);
   expect(options.map(({ id, found }) => [id, found])).toEqual([
     ["old", false],
     ["new", true],

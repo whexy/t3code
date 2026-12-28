@@ -149,23 +149,15 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
   {
     path: "homeCards.quotaUrl",
     section: "/settings/appearance",
-    group: "New thread page",
+    group: "Limits and usage",
     title: "Quota service URL",
     description: "The AI Quota service that supplies limits and usage. Empty hides them.",
     control: "text",
   },
   {
-    path: "homeCards.prometheusUrl",
-    section: "/settings/appearance",
-    group: "New thread page",
-    title: "Prometheus URL",
-    description: "The Prometheus server that supplies the status. Empty hides it.",
-    control: "text",
-  },
-  {
     path: "homeCards.usage",
     section: "/settings/appearance",
-    group: "New thread page",
+    group: "Limits and usage",
     title: "Tokens and cost",
     description: "Show tokens and estimated cost for the last 30 days.",
     control: "switch",
@@ -173,26 +165,10 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
   {
     path: "homeCards.limits",
     section: "/settings/appearance",
-    group: "New thread page",
+    group: "Limits and usage",
     title: "Limits",
     description:
       "A JSON list of provider ids from the quota service, such as claude or codex, in the order they show.",
-    control: "json",
-  },
-  {
-    path: "homeCards.services",
-    section: "/settings/appearance",
-    group: "New thread page",
-    title: "Services in the status",
-    description: "A JSON list of service ids, such as deployment/<namespace>/<name>.",
-    control: "json",
-  },
-  {
-    path: "homeCards.machines",
-    section: "/settings/appearance",
-    group: "New thread page",
-    title: "Machines in the status",
-    description: "A JSON list of machines as Prometheus names them, such as server-1:9100.",
     control: "json",
   },
   {

@@ -1,9 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  homeCardOptions,
-  homeSectionView,
-  type HomeSectionView,
-} from "@t3tools/client-runtime/home-cards";
+import { homeCardOptions, homeSectionView } from "@t3tools/client-runtime/home-cards";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { HomeCardsUrl } from "@t3tools/contracts/homeCards";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
@@ -57,8 +53,8 @@ export function HomeCardsSettingsSection() {
   if (selected === undefined) return null;
   return (
     <SettingsSection
-      {...searchableSetting("new-thread-page")}
-      description={gt`Limits, usage and status at the bottom of a new thread. Click one for its details. They come from this app's own environment if it has an address below, otherwise from the first connected one that has.`}
+      {...searchableSetting("limits-and-usage")}
+      description={gt`Limits and usage at the bottom of each thread. Click one for its details. They come from this app's own environment if it has an address below, otherwise from the first connected one that has.`}
       headerAction={
         connected.length > 1 ? (
           <MachineSelect machines={connected} selected={selected} onSelect={setPickedId} />
@@ -132,31 +128,26 @@ function HomeCardsRows({ environmentId }: { readonly environmentId: EnvironmentI
   const settings = useScopedSettings((all) => all.homeCards);
   const updateSettings = useUpdateScopedSettings();
   const hasQuota = settings.quotaUrl !== "";
-  const hasPrometheus = settings.prometheusUrl !== "";
-  const { data, error } = useHomeCardsQuery(hasQuota || hasPrometheus ? environmentId : null);
+  const { data, error } = useHomeCardsQuery(hasQuota ? environmentId : null);
   const update = (homeCards: HomeCardsPatch) => updateSettings({ homeCards });
 
   const limits = homeSectionView(data?.limits);
-  const status = homeSectionView(data?.status);
-  const emptyMessage = (view: HomeSectionView<unknown>, unreachable: string) =>
-    data === null && error !== null
-      ? error
-      : view.state === "loading"
-        ? gt`Loading…`
-        : view.state === "failed"
-          ? unreachable
-          : gt`Nothing found at this address.`;
   const pools =
     limits.state === "ready"
       ? limits.data.pools.map(({ id, label }) => ({
           id,
           label: limitProvider(id)?.label ?? label,
-          group: null,
         }))
       : [];
-  const targets = status.state === "ready" ? status.data : { services: [], machines: [] };
   const quotaUnreachable = gt`Could not reach the AI Quota service.`;
-  const prometheusUnreachable = gt`Could not reach Prometheus.`;
+  const emptyMessage =
+    data === null && error !== null
+      ? error
+      : limits.state === "loading"
+        ? gt`Loading…`
+        : limits.state === "failed"
+          ? quotaUnreachable
+          : gt`Nothing found at this address.`;
 
   return (
     <>
@@ -190,7 +181,7 @@ function HomeCardsRows({ environmentId }: { readonly environmentId: EnvironmentI
             )}
             chosen={settings.limits}
             onChange={(next) => update({ limits: next })}
-            empty={emptyMessage(limits, quotaUnreachable)}
+            empty={emptyMessage}
             disabled={!hasQuota}
           />
         }
@@ -206,54 +197,6 @@ function HomeCardsRows({ environmentId }: { readonly environmentId: EnvironmentI
             onCheckedChange={(checked) => update({ usage: Boolean(checked) })}
             aria-label={gt({ context: "tokens used" })`Usage`}
             disabled={!hasQuota}
-          />
-        }
-      />
-      <SettingsRow
-        title={gt`Prometheus address`}
-        description={gt`The Prometheus server that supplies the status. Leave it empty to turn it off.`}
-        serverScoped
-        managedPaths={["homeCards.prometheusUrl"]}
-        status={hasPrometheus && status.state === "failed" ? prometheusUnreachable : null}
-        control={
-          <UrlField
-            label={gt`Prometheus address`}
-            value={settings.prometheusUrl}
-            onSave={(prometheusUrl) => update({ prometheusUrl })}
-          />
-        }
-      />
-      <SettingsRow
-        title={gt`Services`}
-        description={gt`The services the status covers.`}
-        serverScoped
-        managedPaths={["homeCards.services"]}
-        control={
-          <HomeCardPicker
-            label={gt`Services`}
-            searchPlaceholder={gt`Search services or namespaces`}
-            options={homeCardOptions(settings.services, targets.services)}
-            chosen={settings.services}
-            onChange={(services) => update({ services })}
-            empty={emptyMessage(status, prometheusUnreachable)}
-            disabled={!hasPrometheus}
-          />
-        }
-      />
-      <SettingsRow
-        title={gt`Machines`}
-        description={gt`The machines the status covers.`}
-        serverScoped
-        managedPaths={["homeCards.machines"]}
-        control={
-          <HomeCardPicker
-            label={gt`Machines`}
-            searchPlaceholder={gt`Search machines`}
-            options={homeCardOptions(settings.machines, targets.machines)}
-            chosen={settings.machines}
-            onChange={(machines) => update({ machines })}
-            empty={emptyMessage(status, prometheusUnreachable)}
-            disabled={!hasPrometheus}
           />
         }
       />
