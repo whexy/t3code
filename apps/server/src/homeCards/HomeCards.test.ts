@@ -56,45 +56,13 @@ const usage = {
   points: [{ point: "2026-12-25" }, { point: "2026-12-26" }, { point: "2026-12-27" }],
 };
 
-const sample = (metric: Record<string, string>, value: string) => ({ metric, value: [1, value] });
-const workload = (kind: string, name: string, wanted: string, ready: string) => {
-  const labels = { [kind]: name, namespace: "apps", job: "kube-state-metrics" };
-  const [spec, status] =
-    kind === "deployment"
-      ? ["kube_deployment_spec_replicas", "kube_deployment_status_replicas_available"]
-      : ["kube_statefulset_replicas", "kube_statefulset_status_replicas_ready"];
-  return [
-    sample({ __name__: spec, ...labels }, wanted),
-    sample({ __name__: status, ...labels }, ready),
-  ];
-};
-const status = {
-  status: "success",
-  data: {
-    resultType: "vector",
-    result: [
-      ...workload("deployment", "web", "2", "1"),
-      ...workload("deployment", "broken", "1", "0"),
-      ...workload("deployment", "parked", "0", "0"),
-      ...workload("statefulset", "db", "1", "1"),
-      sample({ __name__: "up", job: "node", instance: "zed:9100" }, "0"),
-      sample({ __name__: "up", job: "node", instance: "k8s-1" }, "1"),
-      sample({ __name__: "up", job: "node", instance: "k8s-1", zone: "b" }, "1"),
-    ],
-  },
-};
-
 const setup = () => {
   const requests: URL[] = [];
   const failing = new Set<string>();
   const http = HttpClient.make((request, url) =>
     Effect.sync(() => {
       requests.push(url);
-      const body = url.pathname.endsWith("/quota")
-        ? quota
-        : url.pathname.endsWith("/usage")
-          ? usage
-          : status;
+      const body = url.pathname.endsWith("/quota") ? quota : usage;
       return HttpClientResponse.fromWeb(
         request,
         failing.has(url.host) ? new Response("down", { status: 503 }) : Response.json(body),
@@ -105,14 +73,14 @@ const setup = () => {
     Layer.provide(Layer.succeed(HttpClient.HttpClient, http)),
     Layer.provideMerge(
       ServerSettings.layerTest({
-        homeCards: { quotaUrl: "https://quota.test/base/", prometheusUrl: "https://prom.test" },
+        homeCards: { quotaUrl: "https://quota.test/base/" },
       }),
     ),
   );
   return { requests, failing, layer };
 };
 
-it.effect("maps both sources and shares one fetch between concurrent readers", () => {
+it.effect("maps limits and usage and shares one fetch between concurrent readers", () => {
   const { requests, layer } = setup();
   return Effect.gen(function* () {
     const cards = yield* HomeCards.HomeCards;
@@ -122,7 +90,6 @@ it.effect("maps both sources and shares one fetch between concurrent readers", (
     );
 
     expect(requests.map((url) => `${url.host}${url.pathname}`).toSorted()).toEqual([
-      "prom.test/api/v1/query",
       "quota.test/base/api/usage",
       "quota.test/base/api/usage/quota",
     ]);
@@ -160,21 +127,10 @@ it.effect("maps both sources and shares one fetch between concurrent readers", (
       totalTokens: 30,
       totalCost: null,
     });
-    expect(snapshot.status?.data).toEqual({
-      services: [
-        { id: "deployment/apps/broken", label: "broken", group: "apps", up: false },
-        { id: "statefulset/apps/db", label: "db", group: "apps", up: true },
-        { id: "deployment/apps/web", label: "web", group: "apps", up: true },
-      ],
-      machines: [
-        { id: "k8s-1", label: "k8s-1", group: null, up: true },
-        { id: "zed:9100", label: "zed", group: null, up: false },
-      ],
-    });
   }).pipe(Effect.provide(layer));
 });
 
-it.effect("keeps a failing source's last reading without touching the other source", () => {
+it.effect("keeps a failing source's last reading", () => {
   const { requests, failing, layer } = setup();
   return Effect.gen(function* () {
     const cards = yield* HomeCards.HomeCards;
@@ -183,13 +139,12 @@ it.effect("keeps a failing source's last reading without touching the other sour
     failing.add("quota.test");
     yield* TestClock.adjust("59 seconds");
     expect(yield* cards.read({ timeZone: "UTC" })).toEqual(first);
-    expect(requests).toHaveLength(3);
+    expect(requests).toHaveLength(2);
 
     yield* TestClock.adjust("1 second");
     const second = yield* cards.read({ timeZone: "UTC" });
     expect(second.limits).toEqual({ ...first.limits, failed: true });
     expect(second.usage).toEqual({ ...first.usage, failed: true });
-    expect(second.status).toEqual({ ...first.status, readAt: 60_000 });
 
     failing.clear();
     yield* TestClock.adjust("15 seconds");
@@ -207,13 +162,12 @@ it.effect("never answers for a changed URL with the old source's data", () => {
 
     failing.add("other.test");
     yield* settings.updateSettings({
-      homeCards: { quotaUrl: "https://other.test", prometheusUrl: "" },
+      homeCards: { quotaUrl: "https://other.test" },
     });
     const unread = { data: null, readAt: null, failed: true };
     expect(yield* cards.read({ timeZone: "UTC" })).toEqual({
       limits: unread,
       usage: unread,
-      status: null,
     });
   }).pipe(Effect.provide(layer));
 });

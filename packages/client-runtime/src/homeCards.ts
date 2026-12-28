@@ -3,16 +3,9 @@ import type {
   HomeCardsSnapshot,
   HomeLimitPool,
   HomeLimits,
-  HomeStatus,
-  HomeStatusTarget,
   HomeUsage,
 } from "@t3tools/contracts/homeCards";
 import type { UsageProviderKind } from "@t3tools/contracts/usage";
-
-/** Whether an environment has a source for any card. */
-const hasHomeCardsSource = (
-  settings: Pick<HomeCardsSettings, "quotaUrl" | "prometheusUrl">,
-): boolean => settings.quotaUrl !== "" || settings.prometheusUrl !== "";
 
 /** The primary environment if it has a source, else the first connected one that has. */
 export function chooseHomeCardsEnvironment<Id extends string>(
@@ -25,7 +18,7 @@ export function chooseHomeCardsEnvironment<Id extends string>(
 ): Id | null {
   let first: Id | null = null;
   for (const { environmentId, connected, settings } of environments) {
-    if (settings === null || !hasHomeCardsSource(settings)) continue;
+    if (settings === null || settings.quotaUrl === "") continue;
     if (environmentId === primaryId) return environmentId;
     if (connected) first ??= environmentId;
   }
@@ -35,18 +28,12 @@ export function chooseHomeCardsEnvironment<Id extends string>(
 export interface HomeCardsPlan {
   readonly limits: readonly string[];
   readonly usage: boolean;
-  readonly status: boolean;
 }
 
 /** The cards to show, known from the settings alone so that loading holds their place. */
 export function planHomeCards(settings: HomeCardsSettings): HomeCardsPlan | null {
-  const plan = {
-    limits: settings.quotaUrl === "" ? [] : settings.limits,
-    usage: settings.quotaUrl !== "" && settings.usage,
-    status:
-      settings.prometheusUrl !== "" && settings.services.length + settings.machines.length > 0,
-  };
-  return plan.limits.length > 0 || plan.usage || plan.status ? plan : null;
+  const { quotaUrl, limits, usage } = settings;
+  return quotaUrl !== "" && (limits.length > 0 || usage) ? { limits, usage } : null;
 }
 
 type Section = NonNullable<HomeCardsSnapshot[keyof HomeCardsSnapshot]>;
@@ -244,93 +231,9 @@ export function homeUsageChart(usage: HomeUsage): {
   };
 }
 
-export interface HomeStatusRow {
-  readonly id: string;
-  readonly label: string;
-  readonly group: string | null;
-  /** `missing` was chosen but is no longer discovered. */
-  readonly state: "up" | "down" | "missing";
-}
-
-export interface HomeStatusSummary {
-  readonly services: { readonly up: number; readonly total: number };
-  readonly machines: { readonly up: number; readonly total: number };
-  /** The chosen ones that are not up by name, then the rest by name. */
-  readonly rows: readonly HomeStatusRow[];
-}
-
-/** Names a target that is not discovered from its id alone. */
-function targetFromId(id: string): Pick<HomeStatusRow, "id" | "label" | "group"> {
-  const [kind, group, ...name] = id.split("/");
-  return kind && group !== undefined && name.length > 0
-    ? { id, label: name.join("/"), group: group || null }
-    : { id, label: id.replace(/^([^:]+|\[.+\]):\d+$/, "$1"), group: null };
-}
-
-const byName = (
-  left: Pick<HomeStatusRow, "label" | "id">,
-  right: Pick<HomeStatusRow, "label" | "id">,
-) => left.label.localeCompare(right.label) || left.id.localeCompare(right.id);
-
-function chosenRows(
-  ids: readonly string[],
-  targets: readonly HomeStatusTarget[],
-): readonly HomeStatusRow[] {
-  const byId = new Map(targets.map((target) => [target.id, target]));
-  return ids.map((id) => {
-    const target = byId.get(id);
-    return target
-      ? { id, label: target.label, group: target.group, state: target.up ? "up" : "down" }
-      : { ...targetFromId(id), state: "missing" };
-  });
-}
-
-export function homeStatusSummary(
-  settings: Pick<HomeCardsSettings, "services" | "machines">,
-  status: HomeStatus,
-): HomeStatusSummary {
-  const services = chosenRows(settings.services, status.services);
-  const machines = chosenRows(settings.machines, status.machines);
-  const count = (rows: readonly HomeStatusRow[]) => ({
-    up: rows.filter((row) => row.state === "up").length,
-    total: rows.length,
-  });
-  const rows = [...services, ...machines];
-  return {
-    services: count(services),
-    machines: count(machines),
-    rows: [
-      ...rows.filter((row) => row.state !== "up").sort(byName),
-      ...rows.filter((row) => row.state === "up").sort(byName),
-    ],
-  };
-}
-
-/** The status in one phrase: what is down, else what is gone, else that all are up. */
-export function homeStatusHeadline(
-  settings: Pick<HomeCardsSettings, "services" | "machines">,
-  status: HomeStatus,
-): {
-  readonly state: HomeStatusRow["state"];
-  /** Set when only one is in this state and it is not up. */
-  readonly name: string | null;
-  readonly count: number;
-} {
-  const { rows } = homeStatusSummary(settings, status);
-  for (const state of ["down", "missing"] as const) {
-    const matching = rows.filter((row) => row.state === state);
-    if (matching.length > 0) {
-      const only = matching.length === 1 ? matching[0]!.label : null;
-      return { state, name: only, count: matching.length };
-    }
-  }
-  return { state: "up", name: null, count: rows.length };
-}
-
 export interface HomeCardOption {
   readonly id: string;
   readonly label: string;
-  readonly group: string | null;
   /** False for a chosen id that the source no longer reports. */
   readonly found: boolean;
 }
@@ -338,11 +241,11 @@ export interface HomeCardOption {
 /** What a settings picker lists: chosen ids that are gone first, so they can be removed. */
 export function homeCardOptions(
   chosen: readonly string[],
-  discovered: readonly Pick<HomeCardOption, "id" | "label" | "group">[],
+  discovered: readonly Pick<HomeCardOption, "id" | "label">[],
 ): readonly HomeCardOption[] {
   const known = new Set(discovered.map(({ id }) => id));
   return [
-    ...chosen.filter((id) => !known.has(id)).map((id) => ({ ...targetFromId(id), found: false })),
-    ...discovered.map(({ id, label, group }) => ({ id, label, group, found: true })),
+    ...chosen.filter((id) => !known.has(id)).map((id) => ({ id, label: id, found: false })),
+    ...discovered.map(({ id, label }) => ({ id, label, found: true })),
   ];
 }

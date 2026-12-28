@@ -16,18 +16,17 @@ To replace the desktop interface with your own build or try live edits, see [Cus
 
 Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** (web and desktop) to keep those controls visible after the thread starts.
 
-## Limits, usage, and status on a new thread
+## Limits and usage in a thread
 
-On web and desktop, a new thread can show one line at the bottom with what is left of your subscription limits, your tokens for the last 30 days, and whether your services and machines are up. Click an item for its chart or list.
+On web and desktop, each thread can show one line below the message box with what is left of your subscription limits and your tokens for the last 30 days. Click an item for its chart.
 
-Turn it on in **Settings → Appearance → New thread page**:
+Turn it on in **Settings → Appearance → Limits and usage**:
 
 - **AI Quota address**: An [AI Quota](https://github.com/whexy/ai-quota-efficiency) service, for limits and usage. Tick the providers to show.
-- **Prometheus address**: A Prometheus server, for status. Tick the services (Kubernetes Deployments and StatefulSets, reported by kube-state-metrics) and machines (scraped with the job name `node`) to watch. A service counts as up while at least one of its replicas is available.
 
-The T3 Code server reads both addresses, so they only need to be reachable from that machine. These settings are saved on the server, not per device.
+The T3 Code server reads this address, so it only needs to be reachable from that machine. These settings are saved on the server, not per device.
 
-A limit turns amber when it is used up or, at your recent pace, runs out within 24 hours. An item with a warning triangle shows older numbers because its source stopped answering.
+A limit turns amber when it is used up or, at your recent pace, runs out within 24 hours. An item with a warning triangle shows older numbers because the service stopped answering.
 
 ## Math
 
