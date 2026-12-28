@@ -438,6 +438,15 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("reasoning effort thinking bars graph word label level composer")],
   },
   {
+    id: "new-thread-page",
+    title: msg("New thread page"),
+    to: "/settings/appearance",
+    environmentOnly: true,
+    searchTerms: [
+      msg("cards limits usage tokens cost status services machines AI Quota Prometheus chart"),
+    ],
+  },
+  {
     id: "math-rendering",
     title: msg("Render math"),
     to: "/settings/appearance",
