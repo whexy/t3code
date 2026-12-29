@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import type { DatabaseMigrationProgress } from "./server.ts";
+import type { DesktopDownloadsBridge } from "./desktopDownloads.ts";
 import type { PreviewCaptureFailureEncoded } from "./previewCapture.ts";
 
 import { SnapShotSource } from "./chatAttachment.ts";
@@ -1273,6 +1274,8 @@ export interface DesktopBridge {
   writeClipboardPng: (png: Uint8Array) => Promise<void>;
   /** Puts a file itself on the OS clipboard; absent in desktop versions without it. */
   copyFile?: (input: DesktopCopyFileInput) => Promise<DesktopCopyFileResult>;
+  /** Absent in desktop versions that leave downloads to the page. */
+  downloads?: DesktopDownloadsBridge;
   /** Consumes a native Ctrl+V in a WSL desktop window when Chromium supplied no paste data. */
   takeWslImagePaste?: () => Promise<Uint8Array | null>;
   openSystemSettings: (pane: SystemSettingsPane) => Promise<boolean>;

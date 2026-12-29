@@ -46,6 +46,8 @@ export type ThreadToastData = {
   leadingIcon?: ReactNode;
   tooltipStyle?: boolean;
   onClose?: (() => void) | undefined;
+  /** Replaces the toast's body and owns closing it, so there is no dismiss button and no swipe. */
+  customBody?: ReactNode;
   dismissAfterVisibleMs?: number;
   hideCopyButton?: boolean;
   copyText?: string;
@@ -750,11 +752,13 @@ function Toasts({ position }: { position: ToastPosition }) {
                 } as CSSProperties
               }
               swipeDirection={
-                position.includes("center")
-                  ? [isTop ? "up" : "down"]
-                  : position.includes("left")
-                    ? ["left", isTop ? "up" : "down"]
-                    : ["right", isTop ? "up" : "down"]
+                toast.data?.customBody
+                  ? []
+                  : position.includes("center")
+                    ? [isTop ? "up" : "down"]
+                    : position.includes("left")
+                      ? ["left", isTop ? "up" : "down"]
+                      : ["right", isTop ? "up" : "down"]
               }
               toast={toast}
             >
@@ -762,7 +766,7 @@ function Toasts({ position }: { position: ToastPosition }) {
                 dismissAfterVisibleMs={toast.data?.dismissAfterVisibleMs}
                 toastId={toast.id}
               />
-              <div className={toastCornerDismissClass}>
+              <div className={toastCornerDismissClass} hidden={Boolean(toast.data?.customBody)}>
                 <button
                   aria-label={gt`Dismiss notification`}
                   className={toastCornerOrbClass}
@@ -787,13 +791,15 @@ function Toasts({ position }: { position: ToastPosition }) {
                     "not-data-expanded:pointer-events-none not-data-expanded:opacity-0",
                 )}
               >
-                <ToastBodyContent
-                  {...bodyDescriptor}
-                  actionProps={toast.actionProps}
-                  toastData={toast.data}
-                  toastDescription={toast.description}
-                  toastType={toast.type}
-                />
+                {toast.data?.customBody ?? (
+                  <ToastBodyContent
+                    {...bodyDescriptor}
+                    actionProps={toast.actionProps}
+                    toastData={toast.data}
+                    toastDescription={toast.description}
+                    toastType={toast.type}
+                  />
+                )}
               </Toast.Content>
             </Toast.Root>
           );

@@ -427,7 +427,9 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
   {
     headers["Accept-Ranges"] = "bytes";
     // If-Range requires a matching validator. A full response is safe when we cannot validate it.
-    if (method === "GET" && rangeHeader && ifRangeHeader === undefined) {
+    // Chromium resumes a dropped download with our weak ETag, which holds the size and mtime.
+    const rangeIsCurrent = ifRangeHeader === undefined || ifRangeHeader === headers.ETag;
+    if (method === "GET" && rangeHeader && rangeIsCurrent) {
       const fs = yield* FileSystem.FileSystem;
       const info = mediaInfo ?? fileInfo ?? (yield* fs.stat(asset.path));
       const range = assetByteRange(rangeHeader, info.size);

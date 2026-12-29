@@ -937,6 +937,12 @@ describe("asset conditional requests", () => {
         expect(lastModified).toBe(firstModified.toUTCString());
         expect(yield* Effect.promise(() => initial.text())).toBe("png-bytes-v1");
 
+        const resumed = HttpServerResponse.toWeb(
+          yield* assetFileResponse(yield* openAsset, "bytes=1-", etag!),
+        );
+        expect(resumed.status).toBe(206);
+        expect(resumed.headers.get("content-range")).toMatch(/^bytes 1-/);
+
         for (const conditional of [
           { ifNoneMatch: etag! },
           { ifNoneMatch: etag!.replace(/^W\//, "") },
