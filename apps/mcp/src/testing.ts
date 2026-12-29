@@ -11,6 +11,7 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import type {
   OrchestrationV2AppThread,
   OrchestrationV2Checkpoint,
@@ -18,7 +19,9 @@ import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2Run,
   OrchestrationV2RuntimeRequest,
+  OrchestrationV2ShellSnapshot,
   OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadShell,
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -101,7 +104,7 @@ export function threadServer(
 }
 
 /** No callbacks armed; a test that sets one provides the real service. */
-export const noCallbacks = Layer.succeed(
+const noCallbacks = Layer.succeed(
   SessionCallbacks,
   SessionCallbacks.of({
     set: Effect.fn("SessionCallbacks.set")(function* () {
@@ -114,18 +117,20 @@ export const noCallbacks = Layer.succeed(
 );
 
 export function bridgeLayer(
-  environment: T3Environment,
+  servers: T3Environment | ReadonlyArray<T3Environment>,
   callbacks: Layer.Layer<SessionCallbacks> = noCallbacks,
 ) {
+  const environments = [servers].flat();
   return BridgeToolkitHandlersLive.pipe(
     Layer.provide(callbacks),
     Layer.provide(
       Layer.succeed(
         Environments,
         Environments.of({
-          enabled: Effect.succeed([environment]),
+          enabled: Effect.succeed(environments),
           get: Effect.fn("Environments.get")(function* (id) {
-            if (id !== environment.id)
+            const environment = environments.find((candidate) => candidate.id === id);
+            if (environment === undefined)
               return yield* new BridgeError({ message: `Unknown server_id "${id}".` });
             return environment;
           }),
@@ -162,7 +167,7 @@ export const callTool = Effect.fnUntraced(function* <Name extends keyof typeof B
 
 /** Test fixtures: a thread one run into fixing a flaky test, running on Codex. */
 export const at = (second: number) => `2026-09-28T12:00:${String(second).padStart(2, "0")}.000Z`;
-const utc = (second: number) => DateTime.makeUnsafe(at(second));
+export const utc = (second: number) => DateTime.makeUnsafe(at(second));
 export const NOW = at(30);
 
 /** A Linux server offering Codex with one model. */
@@ -243,6 +248,57 @@ export function appThread(
     ...overrides,
   };
 }
+
+export const projectShell = (
+  id: string,
+  overrides: Partial<OrchestrationProjectShell> = {},
+): OrchestrationProjectShell => ({
+  id: ProjectId.make(id),
+  title: id,
+  workspaceRoot: `/srv/${id}`,
+  defaultModelSelection: null,
+  scripts: [],
+  createdAt: at(0),
+  updatedAt: at(0),
+  ...overrides,
+});
+
+/** A thread whose one run completed. */
+export function threadShell(
+  id: string,
+  overrides: Partial<OrchestrationV2ThreadShell> = {},
+): OrchestrationV2ThreadShell {
+  return {
+    ...appThread({ id: ThreadId.make(id) }),
+    latestRunId: RunId.make(`${id}-run`),
+    latestRunRequestedAt: utc(1),
+    latestRunStartedAt: utc(2),
+    latestRunCompletedAt: utc(5),
+    activeRunId: null,
+    status: "completed",
+    pendingRuntimeRequest: null,
+    latestVisibleMessage: null,
+    latestUserMessageAt: utc(1),
+    hasActionableProposedPlan: false,
+    pendingBackgroundTasks: [],
+    providerInstanceHistory: [],
+    itemCount: 2,
+    visibleItemCount: 2,
+    updatedAt: utc(5),
+    ...overrides,
+  };
+}
+
+export const shellSnapshot = (
+  projects: ReadonlyArray<OrchestrationProjectShell>,
+  threads: ReadonlyArray<OrchestrationV2ThreadShell> = [],
+): OrchestrationV2ShellSnapshot => ({
+  schemaVersion: 1,
+  snapshotSequence: 1,
+  projects: [...projects],
+  threads: [...threads],
+  archivedThreads: [],
+});
 
 export function run(overrides: Partial<OrchestrationV2Run> = {}): OrchestrationV2Run {
   return {

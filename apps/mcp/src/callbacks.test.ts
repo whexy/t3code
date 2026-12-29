@@ -56,6 +56,7 @@ const makeHarness = Effect.gen(function* () {
   const watched = yield* Queue.unbounded<void>();
   const posts = yield* Queue.unbounded<Post>();
   const statuses: Array<number> = [];
+  const responseHeaders: Record<string, string> = {};
   const { environment } = threadServer(projection(), undefined, {
     waitForThread: (_threadId, ready) =>
       Queue.take(watches).pipe(
@@ -72,7 +73,7 @@ const makeHarness = Effect.gen(function* () {
       });
       return HttpClientResponse.fromWeb(
         request,
-        new Response(null, { status: statuses.shift() ?? 200 }),
+        new Response(null, { status: statuses.shift() ?? 200, headers: responseHeaders }),
       );
     }),
   );
@@ -92,7 +93,10 @@ const makeHarness = Effect.gen(function* () {
               Environments,
               Environments.of({
                 enabled: Effect.succeed([server]),
-                get: () => Effect.succeed(server),
+                get: (id) =>
+                  id === server.id
+                    ? Effect.succeed(server)
+                    : Effect.fail(new BridgeError({ code: "unknown_server", message: "Unknown." })),
               }),
             ),
             Layer.succeed(HttpClient.HttpClient, http),
@@ -107,7 +111,7 @@ const makeHarness = Effect.gen(function* () {
     (current: OrchestrationV2ThreadProjection): Watch =>
     (ready) =>
       Effect.succeed({ projection: current, settled: ready(current) });
-  return { watches, watched, posts, statuses, tools, ends, dataDir };
+  return { environment, watches, watched, posts, statuses, responseHeaders, tools, ends, dataDir };
 });
 
 const arm = callTool("set_session_callback", {
@@ -148,6 +152,7 @@ describe("set_session_callback", () => {
     Effect.gen(function* () {
       const harness = yield* makeHarness;
       harness.statuses.push(503);
+      harness.responseHeaders["retry-after"] = "0";
       yield* Effect.gen(function* () {
         const armed = yield* arm;
         yield* Queue.offer(harness.watches, () =>
@@ -157,7 +162,9 @@ describe("set_session_callback", () => {
         yield* TestClock.adjust("30 seconds");
         yield* Queue.offer(harness.watches, harness.ends(laterTurn));
         const first = yield* Queue.take(harness.posts);
-        yield* TestClock.adjust("5 seconds");
+        yield* TestClock.adjust("4 seconds");
+        expect(yield* Queue.size(harness.posts)).toBe(0);
+        yield* TestClock.adjust("1 second");
         const second = yield* Queue.take(harness.posts);
         expect(first.event.event_id).toBe(armed.callback?.callback_id);
         expect(second.event).toEqual(first.event);
@@ -174,6 +181,35 @@ describe("set_session_callback", () => {
         return yield* Queue.take(harness.posts);
       }).pipe(Effect.provide(harness.tools()));
       expect(post.event.event_id).toBe(armed.callback?.callback_id);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("stops a day after the turn ended, however often the bridge restarts", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness;
+      harness.statuses.push(503, 503);
+      yield* Effect.gen(function* () {
+        yield* arm;
+        yield* Queue.offer(harness.watches, harness.ends(laterTurn));
+        yield* Queue.take(harness.posts);
+      }).pipe(Effect.provide(harness.tools()));
+      yield* TestClock.adjust("25 hours");
+      yield* Effect.gen(function* () {
+        yield* Queue.take(harness.posts);
+        yield* TestClock.adjust("1 hour");
+        expect(yield* Queue.size(harness.posts)).toBe(0);
+      }).pipe(Effect.provide(harness.tools()));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("reports at once when the bridge no longer has the server", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness;
+      yield* arm.pipe(Effect.provide(harness.tools()));
+      const post = yield* Queue.take(harness.posts).pipe(
+        Effect.provide(harness.tools({ ...harness.environment, id: "renamed" })),
+      );
+      expect(post.event).toMatchObject({ server_id: "home", error: "Unknown." });
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 

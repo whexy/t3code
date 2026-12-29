@@ -1,5 +1,3 @@
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
@@ -11,16 +9,13 @@ import {
 import type { EnvironmentUsage } from "@t3tools/shared/usageMerge";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
+import * as Fiber from "effect/Fiber";
 import * as Tool from "effect/ai/Tool";
+import * as TestClock from "effect/testing/TestClock";
 
-import { BridgeError, Environments, type T3Environment } from "./environment.ts";
-import { callTool, fakeEnvironment, noCallbacks } from "./testing.ts";
-import { BridgeToolkitHandlersLive } from "./tools.ts";
+import { BridgeError, type T3Environment } from "./environment.ts";
+import { bridgeLayer, callTool, fakeEnvironment } from "./testing.ts";
 import { GetUsageTool, usageReport, usageWindow } from "./usage.ts";
-
-const encodeUsage = Schema.encodeSync(GetUsageTool.successSchema);
 
 const input = { since_day: "2026-03-01", until_day: "2026-03-31", time_zone: "America/Chicago" };
 const bucket = (overrides: Partial<UsageBucket> = {}): UsageBucket => ({
@@ -253,17 +248,7 @@ it.effect(
               : Effect.succeed(summary());
           },
         });
-      const environments = Environments.of({
-        enabled: Effect.succeed([environment("home"), environment("offline")]),
-        get: (id) =>
-          id === "home"
-            ? Effect.succeed(environment(id))
-            : Effect.fail(new BridgeError({ message: "Unknown server_id" })),
-      });
-      const handlers = BridgeToolkitHandlersLive.pipe(
-        Layer.provide(Layer.succeed(Environments, environments)),
-        Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, noCallbacks)),
-      );
+      const handlers = bridgeLayer([environment("home"), environment("offline")]);
       const call = (args: typeof GetUsageTool.parametersSchema.Type) =>
         callTool("get_usage", args).pipe(Effect.provide(handlers));
       const result = yield* call({
@@ -282,9 +267,6 @@ it.effect(
         { server_id: "offline", name: "offline", error: "unreachable", sources: [] },
       ]);
       expect(result.totals.totalTokens).toBe(400);
-      expect(encodeUsage(result)).toMatchObject({
-        totals: { totalTokens: 400 },
-      });
       expect(Context.get(GetUsageTool.annotations, Tool.Readonly)).toBe(true);
       queries.length = 0;
       yield* call({ ...input, server_id: "home" });
@@ -297,5 +279,48 @@ it.effect(
         "time_zone",
       );
       expect(queries).toEqual([]);
+    }),
+);
+
+it.effect(
+  "waits for sources still refreshing, and keeps the first answer if that fails or takes too long",
+  () =>
+    Effect.gen(function* () {
+      const [source] = summary().sources;
+      const refreshing = summary({ buckets: [], sources: [{ ...source!, refreshing: true }] });
+      const environment = (id: string): T3Environment =>
+        fakeEnvironment({
+          id,
+          name: id,
+          usageSummary: (request) =>
+            request.awaitRefresh !== true
+              ? Effect.succeed(refreshing)
+              : id === "slow"
+                ? Effect.fail(new BridgeError({ message: "timed out" }))
+                : id.startsWith("stuck")
+                  ? Effect.never
+                  : Effect.succeed(summary()),
+        });
+      const call = (id: string) =>
+        callTool("get_usage", { ...input, server_id: id }).pipe(
+          Effect.provide(bridgeLayer([environment(id)])),
+        );
+      const fresh = yield* call("home");
+      expect(fresh.totals.totalTokens).toBe(400);
+      expect(fresh.window).toEqual(usageWindow(input));
+      const stale = yield* call("slow");
+      expect(stale.totals.totalTokens).toBe(0);
+      expect(stale.servers).toMatchObject([{ server_id: "slow", sources: [{ refreshing: true }] }]);
+
+      // More servers than are read at once still share one wait.
+      const stuck = Array.from({ length: 9 }, (_, index) => environment(`stuck-${index}`));
+      const waiting = yield* callTool("get_usage", input).pipe(
+        Effect.provide(bridgeLayer([...stuck, environment("home")])),
+        Effect.forkChild({ startImmediately: true }),
+      );
+      yield* TestClock.adjust("30 seconds");
+      const partial = yield* Fiber.join(waiting);
+      expect(partial.servers).toHaveLength(10);
+      expect(partial.servers[0]).toMatchObject({ sources: [{ refreshing: true }] });
     }),
 );

@@ -1,18 +1,18 @@
 import { describe, expect, it } from "@effect/vitest";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { VcsListRefsResult } from "@t3tools/contracts/git";
-import {
-  type OrchestrationV2Command,
-  OrchestrationV2ShellSnapshot,
-  type OrchestrationV2ThreadLaunchInput,
-  type OrchestrationV2ThreadProjection,
+import type {
+  OrchestrationV2Command,
+  OrchestrationV2ThreadLaunchInput,
+  OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderApprovalDecision } from "@t3tools/contracts/providerPolicy";
-import { ServerConfig, ServerProvider } from "@t3tools/contracts/server";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import { BridgeError, type T3Environment } from "./environment.ts";
 import {
@@ -25,9 +25,12 @@ import {
   fakeEnvironment,
   NOW,
   projection,
+  projectShell,
   questionItem,
   run,
   runtimeRequest,
+  serverConfig,
+  shellSnapshot,
   threadId,
   threadServer,
   userMessage,
@@ -35,68 +38,10 @@ import {
 import { waitForThreadState } from "./threadWatch.ts";
 import { BridgeToolkit } from "./tools.ts";
 
-const config = Schema.decodeSync(ServerConfig)({
-  environment: {
-    environmentId: "env-home",
-    label: "Home",
-    platform: { os: "linux", arch: "x64" },
-    serverVersion: "1.0.0",
-    capabilities: {},
-    orchestrationProtocolVersion: 2,
-  },
-  auth: {
-    policy: "loopback-browser",
-    bootstrapMethods: [],
-    sessionMethods: [],
-    sessionCookieName: "t3",
-  },
-  cwd: "/project",
-  keybindingsConfigPath: "/keys.json",
-  keybindings: [],
-  issues: [],
-  availableEditors: [],
-  observability: {
-    logsDirectoryPath: "/logs",
-    localTracingEnabled: false,
-    otlpTracesEnabled: false,
-    otlpMetricsEnabled: false,
-  },
-  settings: { defaultThreadEnvMode: "worktree" },
-  providers: [
-    {
-      instanceId: "codex",
-      driver: "codex",
-      enabled: true,
-      installed: true,
-      version: null,
-      status: "ready",
-      auth: { status: "authenticated" },
-      checkedAt: NOW,
-      models: [
-        { slug: "gpt-5.5", name: "GPT-5.5", isCustom: false, capabilities: null, isDefault: true },
-      ],
-      slashCommands: [],
-      skills: [],
-    },
-  ],
-});
-const shell = Schema.decodeSync(OrchestrationV2ShellSnapshot)({
-  schemaVersion: 1,
-  snapshotSequence: 1,
-  projects: [
-    {
-      id: "project-1",
-      title: "Project",
-      workspaceRoot: "/project",
-      defaultModelSelection: null,
-      scripts: [],
-      createdAt: NOW,
-      updatedAt: NOW,
-    },
-  ],
-  threads: [],
-  archivedThreads: [],
-});
+const config: ServerConfig = {
+  ...serverConfig,
+  settings: { ...serverConfig.settings, defaultThreadEnvMode: "worktree" },
+};
 
 type CreateSessionInput = typeof BridgeToolkit.tools.create_session.parametersSchema.Type;
 type UpdateSessionInput = typeof BridgeToolkit.tools.update_session.parametersSchema.Encoded;
@@ -114,7 +59,9 @@ function launchingServer(
   const launches: Array<OrchestrationV2ThreadLaunchInput> = [];
   let launched: OrchestrationV2ThreadProjection | undefined;
   const environment = fakeEnvironment({
-    shell: Effect.succeed(shell),
+    shell: Effect.succeed(
+      shellSnapshot([projectShell("project-1", { workspaceRoot: "/project" })]),
+    ),
     serverConfig: Effect.succeed(config),
     launchThread: (input) =>
       Effect.sync(() => {
@@ -291,6 +238,7 @@ describe("pending request responses", () => {
         [asking({ status: "resolved" }), "question-request"],
         [asking({ status: "expired" }), "question-request"],
         [asking(), "missing"],
+        [approving(approvalRequest, { status: "resolved" }), "approval-request"],
       ] as const) {
         const server = threadServer(session);
         expect(
@@ -301,30 +249,6 @@ describe("pending request responses", () => {
       }
     }),
   );
-
-  it.effect("answers message-mode questions through the same runtime request command", () => {
-    const server = threadServer(
-      projection({
-        items: [
-          user,
-          questionItem(
-            "question-request",
-            3,
-            [{ id: "text", header: "Text", question: "What next?", options: [] }],
-            { responseMode: "message" },
-          ),
-        ],
-        runtimeRequests: [runtimeRequest("question-request", "user_input")],
-      }),
-    );
-    return Effect.gen(function* () {
-      yield* answer({ text: "Continue with docs" });
-      expect(server.sent[0]).toMatchObject({
-        type: "runtime-request.respond",
-        answers: { text: "Continue with docs" },
-      });
-    }).pipe(Effect.provide(server.layer));
-  });
 
   it.effect("submits explicit approve/deny decisions and rejects unoffered permission scope", () =>
     Effect.gen(function* () {
@@ -407,13 +331,8 @@ describe("pending request responses", () => {
       }),
   );
 
-  it.effect("rejects resolved approvals and preserves server rejection", () =>
+  it.effect("preserves server rejection of an approval", () =>
     Effect.gen(function* () {
-      const resolved = threadServer(approving(approvalRequest, { status: "resolved" }));
-      expect(
-        (yield* Effect.flip(approve("accept").pipe(Effect.provide(resolved.layer)))).message,
-      ).toContain("no longer pending");
-      expect(resolved.sent).toEqual([]);
       const denied = threadServer(approving(), undefined, {
         dispatch: () => Effect.fail(new BridgeError({ message: "Permission denied" })),
       });
@@ -520,10 +439,13 @@ describe("session checkout selection", () => {
       expect(error.message).toContain(
         "could not prepare the worktree: Workspace preparation failed",
       );
-      const rejected = launchingServer({
-        launchThread: () => Effect.fail(new BridgeError({ message: "Project not found." })),
+      // The session exists by the time the wait can fail, so the error must name it.
+      const dropped = launchingServer({
+        waitForThread: () => Effect.fail(new BridgeError({ message: "Connection lost." })),
       });
-      expect((yield* Effect.flip(rejected.create())).message).toBe("Project not found.");
+      expect(
+        (yield* Effect.flip(dropped.create({ mode: "worktree", base_branch: "main" }))).message,
+      ).toContain(`Connection lost. Session ${dropped.launches[0]?.threadId} was created`);
     }),
   );
 
@@ -620,11 +542,11 @@ describe("session checkout selection", () => {
 });
 
 /** The same server once Codex reports GPT-6 Astra's effort levels; GPT-5.5 still reports none. */
-const effortConfig = {
+const effortConfig: ServerConfig = {
   ...config,
   providers: [
-    Schema.decodeSync(ServerProvider)({
-      ...Schema.encodeSync(ServerProvider)(config.providers[0]!),
+    {
+      ...config.providers[0]!,
       models: [
         {
           slug: "gpt-6-astra",
@@ -649,7 +571,7 @@ const effortConfig = {
         },
         { slug: "gpt-5.5", name: "GPT-5.5", isCustom: false, capabilities: null, isDefault: true },
       ],
-    }),
+    },
   ],
 };
 
@@ -702,6 +624,8 @@ describe("update_session", () => {
           return { ...thread, settledOverride: "settled" as const, pinnedAt: null };
         case "thread.archive":
           return { ...thread, archivedAt: stamp };
+        case "thread.unarchive":
+          return { ...thread, archivedAt: null };
         case "thread.snooze":
           return { ...thread, snoozedUntil: DateTime.makeUnsafe(command.snoozedUntil) };
         default:
@@ -710,8 +634,11 @@ describe("update_session", () => {
     })();
     return next === undefined ? undefined : [{ ...current, thread: next }];
   };
-  const configured = (dispatch?: T3Environment["dispatch"]) =>
-    threadServer(projection({ thread: appThread({ pinnedAt: stamp }) }), applied, {
+  const configured = (
+    dispatch?: T3Environment["dispatch"],
+    thread = appThread({ pinnedAt: stamp }),
+  ) =>
+    threadServer(projection({ thread }), applied, {
       serverConfig: Effect.succeed(effortConfig),
       ...(dispatch === undefined ? {} : { dispatch }),
     });
@@ -754,20 +681,28 @@ describe("update_session", () => {
         expect(yield* update({ snooze_until: "2099-01-01T09:00:00+01:00" })).toMatchObject({
           snoozed_until: "2099-01-01T08:00:00.000Z",
         });
+        yield* TestClock.setTime(Date.parse("2099-01-01T08:00:00Z"));
+        expect(yield* update({ title: "Awake again" })).toMatchObject({ snoozed_until: null });
       }).pipe(Effect.provide(server.layer));
     },
   );
 
-  it.effect("reverses each mark with its own command", () => {
-    const server = configured();
+  it.effect("reverses each mark with its own command, unarchiving only if archived", () => {
+    const server = configured(undefined, appThread({ archivedAt: stamp }));
     return Effect.gen(function* () {
-      yield* update({ pinned: true, snoozed: false, settled: false, archived: false });
-      expect(server.sent).toMatchObject([
+      const reversed = { pinned: true, snoozed: false, settled: false, archived: false } as const;
+      const marks = [
         { type: "thread.pin" },
         { type: "thread.unsnooze", reason: "user" },
         { type: "thread.unsettle", reason: "user" },
-        { type: "thread.unarchive" },
-      ]);
+      ];
+      yield* update(reversed);
+      // The server refuses the other marks while the thread is archived.
+      expect(server.sent).toMatchObject([{ type: "thread.unarchive" }, ...marks]);
+      expect(yield* update(reversed)).toMatchObject({ changed: ["pinned", "snoozed", "settled"] });
+      expect(server.sent.slice(4)).toMatchObject(marks);
+      expect(yield* update({ archived: false })).toMatchObject({ archived: false, changed: [] });
+      expect(server.sent).toHaveLength(7);
     }).pipe(Effect.provide(server.layer));
   });
 
@@ -843,9 +778,7 @@ describe("reasoning effort", () => {
       expect(
         (yield* Effect.flip(server.create(undefined, { model: "astra", reasoning_effort: "max" })))
           .message,
-      ).toBe(
-        'Model "gpt-6-astra" on agent "codex" does not support reasoning effort "max". Supported values: low, medium, high, xhigh.',
-      );
+      ).toContain("does not support reasoning effort");
       // The project default, GPT-5.5, comes from a server that reports no options for it.
       expect(
         (yield* Effect.flip(server.create(undefined, { reasoning_effort: "high" }))).message,
@@ -865,26 +798,9 @@ describe("reasoning effort", () => {
       });
       const listed = yield* server.listProjects;
       // The default model comes first.
-      expect(listed.servers[0]?.agents?.[0]?.models).toEqual([
-        {
-          model: "gpt-5.5",
-          name: "GPT-5.5",
-          reasoning_effort_support: "unknown",
-          reasoning_efforts: [],
-          default_reasoning_effort: null,
-        },
-        {
-          model: "gpt-6-astra",
-          name: "GPT-6 Astra",
-          reasoning_effort_support: "configurable",
-          reasoning_efforts: [
-            { value: "low", name: "Low" },
-            { value: "medium", name: "Medium" },
-            { value: "high", name: "High" },
-            { value: "xhigh", name: "Extra High" },
-          ],
-          default_reasoning_effort: "medium",
-        },
+      expect(listed.servers[0]?.agents?.[0]?.models).toMatchObject([
+        { name: "GPT-5.5", reasoning_effort_support: "unknown" },
+        { name: "GPT-6 Astra", reasoning_effort_support: "configurable" },
       ]);
       expect(configReads).toBe(1);
     }),

@@ -1,4 +1,4 @@
-import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   repositoryGroupingDisplayNameOf,
   repositoryGroupingKeyOf,
@@ -7,6 +7,8 @@ import type { VcsListRefsResult, VcsRef } from "@t3tools/contracts/git";
 import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import type { OrchestrationV2ShellSnapshot } from "@t3tools/contracts/orchestrationV2";
 import type { ServerConfig } from "@t3tools/contracts/server";
+import { presentThreadShell } from "@t3tools/client-runtime/state/models";
+import { withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
 import { normalizeGitRemoteUrl } from "@t3tools/shared/git";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Effect from "effect/Effect";
@@ -22,6 +24,7 @@ import {
   type VcsReads,
 } from "./environment.ts";
 import { presentSession } from "./sessions.ts";
+import { optional, text } from "./toolInput.ts";
 
 const DEFAULT_BRANCH_LIMIT = 10;
 const DEFAULT_WORKTREE_LIMIT = 10;
@@ -32,15 +35,11 @@ const REF_PAGE_SIZE = 200;
 const MAX_REF_PAGES = 10;
 const STATUS_CONCURRENCY = 4;
 
-const optional = <S extends Schema.Top>(schema: S) => Schema.optional(Schema.NullOr(schema));
-const text = (description: string) =>
-  Schema.String.annotate({ description }).pipe(Schema.decodeTo(TrimmedNonEmptyString));
 const limit = (description: string) =>
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 })).annotate({ description });
 
 const Section = Schema.Literals(["settings", "checkout", "branches", "worktrees"]);
 type Section = typeof Section.Type;
-const ALL_SECTIONS: ReadonlyArray<Section> = ["settings", "checkout", "branches", "worktrees"];
 
 const Parameters = Schema.Struct({
   server_id: optional(
@@ -77,7 +76,8 @@ const Parameters = Schema.Struct({
   ),
   branch_query: optional(
     Schema.String.annotate({
-      description: "Only list branches whose name contains this text, ignoring case.",
+      description:
+        "Only list branches whose name contains this text, ignoring case. Also finds branches that a truncated list leaves out.",
     }),
   ),
   branch_limit: optional(
@@ -392,20 +392,6 @@ function selectInstances(
     : resolve(groupEntries(matched));
 }
 
-/** Credentials in an HTTPS remote URL stay on the server. */
-export function redactRemoteUrl(url: string) {
-  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) return url;
-  try {
-    const parsed = new URL(url);
-    if (parsed.username === "" && parsed.password === "") return url;
-    parsed.username = "";
-    parsed.password = "";
-    return parsed.toString();
-  } catch {
-    return url;
-  }
-}
-
 function presentRepository(
   project: OrchestrationProjectShell,
   git: { readonly isRepo: boolean; readonly hasRemote: boolean | undefined } | undefined,
@@ -428,7 +414,8 @@ function presentRepository(
     ...(identity.webUrl === undefined ? {} : { web_url: identity.webUrl }),
     remote: {
       name: identity.locator.remoteName,
-      url: redactRemoteUrl(identity.locator.remoteUrl),
+      // Older servers send the remote with its credentials.
+      url: withoutRemoteUrlCredentials(identity.locator.remoteUrl),
     },
     ...(identity.rootPath === undefined ? {} : { root_path: identity.rootPath }),
   };
@@ -503,21 +490,32 @@ const ACTIVE_STATES = new Set(["queued", "starting", "running", "waiting"]);
 function sessionsByCheckout(
   serverId: string,
   shell: OrchestrationV2ShellSnapshot,
-  checkoutPaths: ReadonlyArray<string>,
+  projectId: OrchestrationProjectShell["id"],
+  projectCheckout: string,
+  worktreePaths: ReadonlyArray<string>,
 ) {
   const roots = new Map(shell.projects.map((project) => [project.id, project]));
-  const paths = checkoutPaths.map(trimPath).toSorted((left, right) => right.length - left.length);
+  const paths = [projectCheckout, ...worktreePaths]
+    .map(trimPath)
+    .toSorted((left, right) => right.length - left.length);
   const byPath = new Map<string, Array<ReturnType<typeof presentSession>>>();
   for (const thread of shell.threads) {
     if (thread.lineage.relationshipToParent === "subagent") continue;
     const project = roots.get(thread.projectId);
     const cwd = thread.worktreePath ?? project?.workspaceRoot;
     if (cwd === undefined) continue;
-    const owner = paths.find((path) => within(trimPath(cwd), path));
+    // Git reports the checkout's physical path, which a root registered through a symlink never matches.
+    const owner =
+      thread.worktreePath === null && thread.projectId === projectId
+        ? projectCheckout
+        : paths.find((path) => within(trimPath(cwd), path));
     if (owner === undefined) continue;
     byPath.set(owner, [
       ...(byPath.get(owner) ?? []),
-      presentSession(serverId, thread, project?.title ?? thread.projectId),
+      presentSession(
+        presentThreadShell(EnvironmentId.make(serverId), thread),
+        project?.title ?? thread.projectId,
+      ),
     ]);
   }
   return (path: string): Sessions => {
@@ -558,13 +556,12 @@ function presentBranches(input: {
   readonly current: string | null;
   readonly projectCheckout: string;
   readonly identityRemote: string | undefined;
-  readonly query: string | undefined;
+  readonly query: string;
   readonly offset: number;
   readonly limit: number;
   readonly truncated: boolean;
 }): Branches {
-  const query = input.query?.trim().toLowerCase() ?? "";
-  const matches = (ref: VcsRef) => ref.name.toLowerCase().includes(query);
+  const matches = (ref: VcsRef) => ref.name.toLowerCase().includes(input.query);
   const onRemotes = new Map<string, Array<string>>();
   for (const ref of input.remote) {
     const branch = remoteBranchName(ref);
@@ -618,6 +615,7 @@ const scanRefs = Effect.fn("scanRefs")(function* (
   reads: VcsReads,
   cwd: string,
   refKind: "local" | "remote",
+  query?: string,
 ) {
   const refs: Array<VcsRef> = [];
   let cursor = 0;
@@ -627,9 +625,10 @@ const scanRefs = Effect.fn("scanRefs")(function* (
       cwd,
       refKind,
       limit: REF_PAGE_SIZE,
+      ...(query === undefined ? {} : { query }),
       ...(cursor === 0 ? {} : { cursor }),
-      // Re-read the server's ref snapshot once; later pages share it.
-      ...(refKind === "local" && cursor === 0 ? { refresh: true } : {}),
+      // Re-read the server's ref snapshot once; later pages and searches share it.
+      ...(refKind === "local" && cursor === 0 && query === undefined ? { refresh: true } : {}),
       ...(refKind === "remote" ? { includeMatchingRemoteRefs: true } : {}),
     });
     refs.push(...last.refs);
@@ -646,25 +645,39 @@ const scanRefs = Effect.fn("scanRefs")(function* (
 
 interface Request {
   readonly sections: ReadonlySet<Section>;
-  readonly query: string | undefined;
+  /** Lowercase; empty lists every branch. */
+  readonly query: string;
   readonly offset: number;
   readonly branchLimit: number;
   readonly worktreeLimit: number;
 }
 
+/** The scanned refs, plus the query's matches the scan stopped short of. */
+const withQueryMatches = Effect.fn("withQueryMatches")(function* (
+  reads: VcsReads,
+  cwd: string,
+  refKind: "local" | "remote",
+  scan: Effect.Success<ReturnType<typeof scanRefs>>,
+  { query }: Request,
+) {
+  if (!scan.truncated || query === "") return scan.refs;
+  const found = yield* scanRefs(reads, cwd, refKind, query);
+  const scanned = new Set(scan.refs.map((ref) => ref.name));
+  return [...scan.refs, ...found.refs.filter((ref) => !scanned.has(ref.name))];
+});
+
 /** The instance's Git sections, read over one socket. */
 const readGit = Effect.fn("readGit")(function* (reads: VcsReads, entry: Entry, request: Request) {
   const { project } = entry;
   const wants = (section: Section) => request.sections.has(section);
-  const absent = (section: Section) => (wants(section) ? null : undefined);
   const local = yield* scanRefs(reads, project.workspaceRoot, "local");
   if (!local.isRepo) {
     return {
       isRepo: false,
       hasRemote: undefined,
-      checkout: absent("checkout"),
-      branches: absent("branches"),
-      worktrees: absent("worktrees"),
+      checkout: null,
+      branches: null,
+      worktrees: null,
       errors: [],
     };
   }
@@ -686,27 +699,31 @@ const readGit = Effect.fn("readGit")(function* (reads: VcsReads, entry: Entry, r
   const projectCheckout = trimPath(projectRef?.worktreePath ?? project.workspaceRoot);
   const current = projectStatus?.local.refName ?? projectRef?.name ?? null;
 
-  const branches = wants("branches")
-    ? presentBranches({
-        local: local.refs,
-        remote: remote?.refs ?? [],
-        current,
-        projectCheckout,
-        identityRemote: project.repositoryIdentity?.locator.remoteName,
-        query: request.query,
-        offset: request.offset,
-        limit: request.branchLimit,
-        truncated: local.truncated || remote?.truncated === true,
-      })
-    : undefined;
+  const branches =
+    remote === undefined
+      ? undefined
+      : presentBranches({
+          local: yield* withQueryMatches(reads, project.workspaceRoot, "local", local, request),
+          remote: yield* withQueryMatches(reads, project.workspaceRoot, "remote", remote, request),
+          current,
+          projectCheckout,
+          identityRemote: project.repositoryIdentity?.locator.remoteName,
+          query: request.query,
+          offset: request.offset,
+          limit: request.branchLimit,
+          truncated: local.truncated || remote.truncated,
+        });
 
   let worktrees: Worktrees | undefined;
   if (wants("worktrees")) {
     const others = checkedOut.filter((ref) => trimPath(ref.worktreePath!) !== projectCheckout);
-    const sessionsAt = sessionsByCheckout(entry.environment.id, entry.shell, [
+    const sessionsAt = sessionsByCheckout(
+      entry.environment.id,
+      entry.shell,
+      project.id,
       projectCheckout,
-      ...others.map((ref) => ref.worktreePath!),
-    ]);
+      others.map((ref) => ref.worktreePath!),
+    );
     const candidates = others
       .map((ref, order) => ({ ref, order, sessions: sessionsAt(ref.worktreePath!) }))
       .toSorted(
@@ -747,11 +764,8 @@ const readGit = Effect.fn("readGit")(function* (reads: VcsReads, entry: Entry, r
 
   return {
     isRepo: true,
-    hasRemote: remote === undefined ? undefined : local.hasPrimaryRemote || remote.refs.length > 0,
-    checkout:
-      wants("checkout") && projectStatus !== null
-        ? presentStatus(projectStatus)
-        : absent("checkout"),
+    hasRemote: local.hasPrimaryRemote,
+    checkout: projectStatus === null ? null : presentStatus(projectStatus),
     branches,
     worktrees,
     errors,
@@ -883,10 +897,10 @@ export const inspectProject = Effect.fn("inspectProject")(function* (
       left.project.workspaceRoot.localeCompare(right.project.workspaceRoot),
   );
   const shown = ordered.slice(0, MAX_INSTANCES);
-  const sections = new Set(input.sections ?? ALL_SECTIONS);
+  const sections = new Set(input.sections ?? Section.literals);
   const request: Request = {
     sections,
-    query: input.branch_query ?? undefined,
+    query: input.branch_query?.trim().toLowerCase() ?? "",
     offset: input.branch_offset ?? 0,
     branchLimit: input.branch_limit ?? DEFAULT_BRANCH_LIMIT,
     worktreeLimit: input.worktree_limit ?? DEFAULT_WORKTREE_LIMIT,

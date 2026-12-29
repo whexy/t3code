@@ -9,12 +9,7 @@ export type DeviceHost =
   | { readonly _tag: "Minted"; readonly server: ServerRecord }
   | { readonly _tag: "Unavailable"; readonly server: ServerRecord; readonly detail: string };
 
-export interface DevicePairing {
-  /** Every minted server in one link, for pasting on a computer. Null when none minted. */
-  readonly link: string | null;
-  /** The same servers split into links that each fit a scannable QR code. */
-  readonly codes: ReadonlyArray<string>;
-  readonly expiresAtEpochMs: number | null;
+export interface DevicePairing extends Omit<FleetPairing.FleetPairing, "hosts"> {
   readonly hosts: ReadonlyArray<DeviceHost>;
 }
 

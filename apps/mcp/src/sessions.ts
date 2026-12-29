@@ -2,7 +2,14 @@ import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import type { OrchestrationThreadSearchMatch } from "@t3tools/contracts/threadSearch";
-import { presentThreadShell } from "@t3tools/client-runtime/state/models";
+import {
+  presentThreadShell,
+  type EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/models";
+import {
+  effectiveSnoozed,
+  type ThreadSnoozeShell,
+} from "@t3tools/client-runtime/state/thread-settled";
 
 import { selectedReasoningEffort } from "./agents.ts";
 import { sessionState, turnTimes } from "./status.ts";
@@ -14,15 +21,10 @@ const words = (text: string) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word.length > 0);
 
-/** A thread as list_sessions reports it. */
-export function presentSession(
-  serverId: string,
-  source: OrchestrationV2ThreadShell,
-  projectName: string,
-) {
-  const thread = presentThreadShell(EnvironmentId.make(serverId), source);
+/** A thread as list_sessions reports it, without its sidebar marks. */
+export function presentSession(thread: EnvironmentThreadShell, projectName: string) {
   return {
-    server_id: serverId,
+    server_id: thread.environmentId,
     session_id: thread.id,
     project_id: thread.projectId,
     project_name: projectName,
@@ -35,23 +37,24 @@ export function presentSession(
       latestRun: thread.latestRun,
       waiting: thread.hasPendingApprovals || thread.hasPendingUserInput,
     }),
-    ...sessionMarks(thread),
     created_at: thread.createdAt,
     updated_at: thread.updatedAt,
     turn: turnTimes(thread.latestRun),
   };
 }
 
-/** How the user has filed a session in T3 Code's sidebar. The server clears a snooze when it wakes. */
-export const sessionMarks = (thread: {
-  readonly archivedAt: string | null;
-  readonly settledOverride: "settled" | "active" | null;
-  readonly pinnedAt: string | null;
-  readonly snoozedUntil: string | null;
-}) => ({
+/**
+ * How the user has filed a session in T3 Code's sidebar. The server keeps a
+ * snooze stored after its time passes or a request wakes the session early.
+ */
+export const sessionMarks = (
+  thread: ThreadSnoozeShell &
+    Pick<EnvironmentThreadShell, "archivedAt" | "settledOverride" | "pinnedAt" | "snoozedUntil">,
+  now: string,
+) => ({
   settled: thread.settledOverride === "settled",
   pinned: thread.pinnedAt !== null,
-  snoozed_until: thread.snoozedUntil,
+  snoozed_until: effectiveSnoozed(thread, { now }) ? thread.snoozedUntil : null,
   archived: thread.archivedAt !== null,
 });
 
@@ -72,19 +75,19 @@ export function findSessions(
       readonly projects: ReadonlyArray<OrchestrationProjectShell>;
       readonly threads: ReadonlyArray<OrchestrationV2ThreadShell>;
     };
-    /** Message search results; their threads may be older settled ones the shell omits. */
-    readonly search?: {
-      readonly matches: ReadonlyArray<OrchestrationThreadSearchMatch>;
-      readonly threads?: ReadonlyArray<OrchestrationV2ThreadShell> | undefined;
-    };
+    readonly search?: { readonly matches: ReadonlyArray<OrchestrationThreadSearchMatch> };
   }>,
   filter: {
     readonly projectId?: string | undefined;
     readonly query?: string | undefined;
     readonly limit: number;
+    readonly now: string;
   },
 ) {
-  const wanted = words(filter.query ?? "");
+  const query = (filter.query ?? "").trim().toLowerCase();
+  const queryWords = words(query);
+  // Symbols and emoji hold no word, so they match as typed.
+  const wanted = queryWords.length === 0 && query !== "" ? [query] : queryWords;
   const matches = sources
     .flatMap(({ serverId, shell, search }) => {
       const projectNames = new Map(shell.projects.map((project) => [project.id, project.title]));
@@ -96,12 +99,7 @@ export function findSessions(
           snippet: match.snippet,
         });
       }
-      const threads = new Map(shell.threads.map((thread) => [thread.id, thread]));
-      for (const thread of search?.threads ?? []) {
-        if (messageMatches.has(thread.id) && !threads.has(thread.id))
-          threads.set(thread.id, thread);
-      }
-      return [...threads.values()]
+      return shell.threads
         .filter((thread) => thread.lineage.relationshipToParent !== "subagent")
         .filter((thread) => filter.projectId === undefined || thread.projectId === filter.projectId)
         .flatMap((source) => {
@@ -113,13 +111,11 @@ export function findSessions(
                 ? { in: "title" }
                 : messageMatches.get(source.id);
           if (wanted.length > 0 && match === undefined) return [];
+          const thread = presentThreadShell(EnvironmentId.make(serverId), source);
           return [
             {
-              ...presentSession(
-                serverId,
-                source,
-                projectNames.get(source.projectId) ?? source.projectId,
-              ),
+              ...presentSession(thread, projectNames.get(source.projectId) ?? source.projectId),
+              ...sessionMarks(thread, filter.now),
               ...(match === undefined ? {} : { match }),
             },
           ];

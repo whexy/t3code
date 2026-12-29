@@ -55,11 +55,8 @@ describe("server registry", () => {
     ]);
   });
 
-  it("refuses a second pairing of the same server or a taken id", () => {
+  it("refuses a taken or invalid id", () => {
     const state = ok(addServer(empty, pairing("env-a", "Mac Studio")));
-    expect(failure(addServer(state, pairing("env-a", "Mac Studio")))).toContain(
-      'already paired as "mac-studio"',
-    );
     expect(failure(addServer(state, pairing("env-b", "Laptop"), "mac-studio"))).toContain(
       "already in use",
     );

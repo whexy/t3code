@@ -7,20 +7,26 @@ import type {
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
-import { BridgeError } from "./environment.ts";
+import { BridgeError, type T3Environment } from "./environment.ts";
 import { summarizeSession } from "./status.ts";
 import {
+  appThread,
   approvalItem,
   at,
   callTool,
+  command,
   completed,
   message,
   projection,
   run,
   runtimeRequest,
+  serverConfig,
+  shellSnapshot,
   threadId,
   threadServer,
+  threadShell,
   userMessage,
+  utc,
 } from "./testing.ts";
 
 const running = projection();
@@ -119,15 +125,17 @@ describe("send_session_message", () => {
     }).pipe(Effect.provide(server.layer));
   });
 
-  it.effect("reports where the server routed a message sent during a running turn", () =>
+  it.effect("reports where the server routed a message", () =>
     Effect.gen(function* () {
-      for (const [outcome, mode, delivery] of [
-        ["joined", null, "during_turn"],
-        ["queued", null, "queued"],
-        ["joined", "steer", "steered"],
-        ["queued", "queue", "queued"],
+      for (const [session, outcome, mode, delivery] of [
+        [running, "joined", null, "during_turn"],
+        [running, "queued", null, "queued"],
+        [running, "joined", "steer", "steered"],
+        [running, "queued", "queue", "queued"],
+        [completed, "started", "queue", "new_turn"],
+        [completed, "started", "steer", "new_turn"],
       ] as const) {
-        const server = threadServer(running, route(outcome));
+        const server = threadServer(session, route(outcome));
         expect(
           yield* send("Skip the e2e suite", mode).pipe(Effect.provide(server.layer)),
         ).toMatchObject({ delivery });
@@ -148,20 +156,6 @@ describe("send_session_message", () => {
       yield* send("After this turn", "queue").pipe(Effect.provide(queueing.layer));
       expect(queueing.sent[0]).toMatchObject({ dispatchMode: { type: "queue_after_active" } });
       expect(queueing.sent[0]).not.toHaveProperty("deliveryIntent");
-    }),
-  );
-
-  it.effect("both modes start a new turn for settled sessions", () =>
-    Effect.gen(function* () {
-      for (const status of ["completed", "interrupted", "failed"] as const) {
-        const settled = { ...completed, runs: [run({ status, completedAt: completed.updatedAt })] };
-        for (const mode of ["queue", "steer"] as const) {
-          const server = threadServer(settled, route("started"));
-          expect(yield* send("Continue", mode).pipe(Effect.provide(server.layer))).toMatchObject({
-            delivery: "new_turn",
-          });
-        }
-      }
     }),
   );
 
@@ -190,6 +184,30 @@ describe("send_session_message", () => {
       expect((yield* Effect.flip(send("Change", "steer"))).message).toContain("cannot satisfy");
     }).pipe(Effect.provide(server.layer));
   });
+
+  it.effect(
+    "says a message arrived when only the read after it fails, so none is sent twice",
+    () => {
+      let reads = 0;
+      const server = threadServer(completed, undefined, {
+        thread: () =>
+          Effect.suspend(() =>
+            reads++ === 0
+              ? Effect.succeed(completed)
+              : Effect.fail(new BridgeError({ message: "Server is unreachable." })),
+          ),
+      });
+      return Effect.gen(function* () {
+        const error = yield* Effect.flip(send("Also update the docs"));
+        expect(error).toMatchObject({ state: "applied" });
+        const [sent] = server.sent;
+        expect(error.message).toContain(
+          sent?.type === "message.dispatch" ? sent.messageId : "none",
+        );
+        expect(error.message).toContain("Do not repeat");
+      }).pipe(Effect.provide(server.layer));
+    },
+  );
 });
 
 /** Run 2 queued by this bridge and run 3 queued in T3 Code, both behind the running run 1. */
@@ -236,7 +254,7 @@ const stopped = {
 /** How the server applies queue commands to the thread it holds. */
 const queueServer = (command: OrchestrationV2Command, current: OrchestrationV2ThreadProjection) => {
   switch (command.type) {
-    case "run.interrupt":
+    case "thread.stop":
       return [held];
     case "queue.resume":
       return [
@@ -261,12 +279,29 @@ const queueServer = (command: OrchestrationV2Command, current: OrchestrationV2Th
   }
 };
 
+/** What Stop reads besides the thread: the server's capabilities and its sidebar row. */
+const stoppable = (
+  row: Parameters<typeof threadShell>[1] = {},
+  threadStop = true,
+): Partial<T3Environment> => ({
+  serverConfig: Effect.succeed({
+    ...serverConfig,
+    environment: {
+      ...serverConfig.environment,
+      capabilities: { ...serverConfig.environment.capabilities, threadStop },
+    },
+  }),
+  shell: Effect.succeed(shellSnapshot([], [threadShell(threadId, row)])),
+});
+
 describe("control_session stop", () => {
   it.effect(
     "stops the active run as the UI does, keeping the thread, and reports the state after",
     () => {
-      const server = threadServer(running, (command) =>
-        command.type === "run.interrupt" ? [stopped] : undefined,
+      const server = threadServer(
+        running,
+        (command) => (command.type === "thread.stop" ? [stopped] : undefined),
+        stoppable(),
       );
       return Effect.gen(function* () {
         expect(yield* stop).toEqual({
@@ -279,13 +314,7 @@ describe("control_session stop", () => {
           cursor: expect.any(String),
         });
         expect(server.sent).toEqual([
-          {
-            type: "run.interrupt",
-            commandId: expect.any(String),
-            threadId,
-            runId: run().id,
-            holdQueue: true,
-          },
+          { type: "thread.stop", commandId: expect.any(String), threadId },
         ]);
       }).pipe(Effect.provide(server.layer));
     },
@@ -298,17 +327,88 @@ describe("control_session stop", () => {
         projection({ runs: [run({ status: "starting", startedAt: null })] }),
         waitingForApproval,
       ]) {
-        const server = threadServer(session);
+        const server = threadServer(session, undefined, stoppable());
         expect(yield* stop.pipe(Effect.provide(server.layer))).toMatchObject({
           result: "stop_requested",
         });
-        expect(server.sent.map((command) => command.type)).toEqual(["run.interrupt"]);
+        expect(server.sent.map((command) => command.type)).toEqual(["thread.stop"]);
+      }
+    }),
+  );
+
+  /** Run 1 is over, but its command still runs, and run 2 waits behind it. */
+  const commandBehindQueue = projection({
+    runs: [run({ status: "completed", completedAt: utc(20) }), withQueue.runs[1]!],
+    items: [command("server", "pnpm dev", 5, { status: "running", completedAt: null })],
+  });
+
+  it.effect("stops work that outlives its turn", () =>
+    Effect.gen(function* () {
+      const watching = {
+        ...completed,
+        thread: appThread({
+          pullRequests: [
+            {
+              host: "github.com",
+              repository: "acme/app",
+              number: 7,
+              url: "https://github.com/acme/app/pull/7",
+              source: "manual",
+              linkedAt: at(1),
+              snapshot: null,
+              stack: null,
+              watch: {
+                startedAt: at(2),
+                headSha: null,
+                failedChecks: [],
+                passed: false,
+                passedChecks: [],
+                remarksThrough: at(2),
+                remarkIds: [],
+                conflicting: false,
+                wakes: 0,
+              },
+            },
+          ],
+        }),
+      };
+      for (const [session, row] of [
+        [commandBehindQueue, {}],
+        [watching, {}],
+        // The command started before the recent window the bridge reads.
+        [completed, { pendingBackgroundTasks: [{ taskId: "old", kind: "command" as const }] }],
+      ] as const) {
+        const server = threadServer(session, undefined, stoppable(row));
+        expect(yield* stop.pipe(Effect.provide(server.layer))).toMatchObject({
+          result: "stop_requested",
+        });
+        expect(server.sent.map((sent) => sent.type)).toEqual(["thread.stop"]);
+      }
+    }),
+  );
+
+  it.effect("interrupts the last executed run on servers without thread.stop", () =>
+    Effect.gen(function* () {
+      for (const session of [running, commandBehindQueue]) {
+        const server = threadServer(session, undefined, stoppable({}, false));
+        expect(yield* stop.pipe(Effect.provide(server.layer))).toMatchObject({
+          result: "stop_requested",
+        });
+        expect(server.sent).toEqual([
+          {
+            type: "run.interrupt",
+            commandId: expect.any(String),
+            threadId,
+            runId: run().id,
+            holdQueue: true,
+          },
+        ]);
       }
     }),
   );
 
   it.effect("holds every queued message, whoever queued it, as the UI does", () => {
-    const server = threadServer(withQueue, queueServer);
+    const server = threadServer(withQueue, queueServer, stoppable());
     const status = callTool("get_session_status", { server_id: "home", session_id: threadId });
     return Effect.gen(function* () {
       const queue = (state: "waiting" | "held") => [
@@ -317,9 +417,7 @@ describe("control_session stop", () => {
       ];
       expect((yield* status).queued_messages).toEqual(queue("waiting"));
       expect((yield* stop).queued_messages).toEqual(queue("held"));
-      expect(server.sent).toMatchObject([
-        { type: "run.interrupt", runId: "run-1", holdQueue: true },
-      ]);
+      expect(server.sent.map((sent) => sent.type)).toEqual(["thread.stop"]);
       // A later status shows the queue is held, not about to run.
       expect((yield* status).queued_messages).toEqual(queue("held"));
     }).pipe(Effect.provide(server.layer));
@@ -327,13 +425,17 @@ describe("control_session stop", () => {
 
   it.effect("issues no Stop for settled or idle sessions", () =>
     Effect.gen(function* () {
-      const settled = threadServer(completed);
+      const settled = threadServer(completed, undefined, stoppable());
       expect(yield* stop.pipe(Effect.provide(settled.layer))).toMatchObject({
         result: "already_inactive",
         state: "completed",
       });
       expect(settled.sent).toEqual([]);
-      const idle = threadServer(projection({ runs: [], items: [], messages: [] }));
+      const idle = threadServer(
+        projection({ runs: [], items: [], messages: [] }),
+        undefined,
+        stoppable(),
+      );
       expect(yield* stop.pipe(Effect.provide(idle.layer))).toMatchObject({
         result: "already_inactive",
         state: "idle",
@@ -343,6 +445,7 @@ describe("control_session stop", () => {
 
   it.effect("propagates the server's rejection", () => {
     const server = threadServer(running, undefined, {
+      ...stoppable(),
       dispatch: () => Effect.fail(new BridgeError({ message: "Server refused Stop" })),
     });
     return Effect.gen(function* () {
@@ -417,20 +520,45 @@ describe("control_session drop_queued", () => {
     }).pipe(Effect.provide(server.layer));
   });
 
-  it.effect("reports what it dropped when a message starts before its turn to drop", () => {
-    const server = threadServer(withQueue, undefined, {
-      dispatch: (command) =>
-        command.type === "queued-run.cancel" && command.runId === "run-3"
-          ? Effect.fail(new BridgeError({ message: "Run run-3 is no longer queued." }))
-          : Effect.succeed({ sequence: 1 }),
-    });
-    return Effect.gen(function* () {
-      const error = yield* Effect.flip(control("drop_queued"));
-      expect(error.message).toContain(
-        "Message from-web was not dropped; already dropped: from-bridge",
-      );
-    }).pipe(Effect.provide(server.layer));
-  });
+  it.effect("says whether a message it could not drop still waits", () =>
+    Effect.gen(function* () {
+      const refused = new BridgeError({ message: "Refused." });
+      const unconfirmed = new BridgeError({ message: "No answer.", state: "unknown" });
+      for (const [failure, after, expected, text] of [
+        [refused, "starting", { code: "not_queued" }, "from-web was not dropped"],
+        [refused, "queued", { code: undefined }, "from-web is still queued"],
+        [unconfirmed, null, { code: undefined, state: "unknown" }, "from-web may have been"],
+      ] as const) {
+        let failed = false;
+        const server = threadServer(withQueue, undefined, {
+          dispatch: (command) =>
+            command.type === "queued-run.cancel" && command.runId === "run-3"
+              ? Effect.suspend(() => {
+                  failed = true;
+                  return Effect.fail(failure);
+                })
+              : Effect.succeed({ sequence: 1 }),
+          thread: () =>
+            Effect.suspend(() =>
+              !failed
+                ? Effect.succeed(withQueue)
+                : after === null
+                  ? Effect.fail(new BridgeError({ message: "Unreachable." }))
+                  : Effect.succeed({
+                      ...withQueue,
+                      runs: withQueue.runs.map((candidate) =>
+                        candidate.id === "run-3" ? { ...candidate, status: after } : candidate,
+                      ),
+                    }),
+            ),
+        });
+        const error = yield* Effect.flip(control("drop_queued").pipe(Effect.provide(server.layer)));
+        expect(error).toMatchObject(expected);
+        expect(error.message).toContain(text);
+        expect(error.message).toContain("Already dropped: from-bridge");
+      }
+    }),
+  );
 
   it.effect("accepts message_ids only with drop_queued", () => {
     const server = threadServer(withQueue, queueServer);
@@ -456,16 +584,52 @@ describe("control_session queued-message actions", () => {
             : candidate,
       ),
     };
-    return Effect.gen(function* () {
-      const status = yield* callTool("get_session_status", {
-        server_id: "home",
-        session_id: threadId,
+    const order = (session: OrchestrationV2ThreadProjection) =>
+      callTool("get_session_status", { server_id: "home", session_id: threadId }).pipe(
+        Effect.map((status) => status.queued_messages.map((queued) => queued.message_id)),
+        Effect.provide(threadServer(session).layer),
+      );
+    // Automatic deliveries interleave with messages by request time, whatever their position.
+    const automatic = (id: string, second: number, queuePosition: number) =>
+      run({
+        id: RunId.make(id),
+        ordinal: 10 + queuePosition,
+        queuePosition,
+        userMessageId: MessageId.make(id),
+        status: "queued",
+        requestedAt: utc(second),
+        startedAt: null,
       });
-      expect(status.queued_messages.map((queued) => queued.message_id)).toEqual([
+    const mixed = {
+      ...reordered,
+      runs: [
+        ...reordered.runs.map((candidate) => ({ ...candidate, requestedAt: utc(5) })),
+        automatic("late-completion", 9, 0),
+        automatic("early-wake", 3, 9),
+      ],
+      messages: [
+        ...reordered.messages,
+        message("late-completion", "Task finished", 9, {
+          delegatedCompletion: { generation: 1, parentRunId: run().id, taskIds: [] },
+        }),
+        message("early-wake", "Command ended", 3, {
+          notification: {
+            source: { kind: "background_task" },
+            outcome: "updated",
+            summary: "Command ended",
+          },
+        }),
+      ],
+    };
+    return Effect.gen(function* () {
+      expect(yield* order(reordered)).toEqual(["from-web", "from-bridge"]);
+      expect(yield* order(mixed)).toEqual([
+        "early-wake",
         "from-web",
         "from-bridge",
+        "late-completion",
       ]);
-    }).pipe(Effect.provide(threadServer(reordered).layer));
+    });
   });
 
   it.effect("edits, moves, and sends a queued message now with T3's queue commands", () => {

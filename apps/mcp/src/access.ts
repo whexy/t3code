@@ -100,11 +100,20 @@ export const pair = Effect.fn("pair")(function* (link: string) {
   } satisfies Pairing;
 });
 
+/** A server on another orchestration protocol: it needs an update, or the bridge does. */
+export type UnsupportedServer = {
+  readonly status: "too_old" | "too_new";
+  readonly serverVersion: string;
+};
+
 /** Whether a server speaks the orchestration protocol this bridge uses. */
 export type ServerSupport =
   | { readonly status: "supported" }
-  | { readonly status: "too_old"; readonly serverVersion: string }
+  | UnsupportedServer
   | { readonly status: "unknown" };
+
+export const isUnsupported = (result: ServerSupport | ServerHealth): result is UnsupportedServer =>
+  result.status === "too_old" || result.status === "too_new";
 
 /**
  * Reads the protocol from the descriptor every client negotiates with.
@@ -112,14 +121,17 @@ export type ServerSupport =
  * client-runtime's compatibility check.
  */
 export function supportOf(descriptor: ExecutionEnvironmentDescriptor): ServerSupport {
-  return (descriptor.orchestrationProtocolVersion ?? 1) < ORCHESTRATION_PROTOCOL_VERSION
-    ? { status: "too_old", serverVersion: descriptor.serverVersion }
-    : { status: "supported" };
+  const protocol = descriptor.orchestrationProtocolVersion ?? 1;
+  if (protocol === ORCHESTRATION_PROTOCOL_VERSION) return { status: "supported" };
+  return {
+    status: protocol < ORCHESTRATION_PROTOCOL_VERSION ? "too_old" : "too_new",
+    serverVersion: descriptor.serverVersion,
+  };
 }
 
 /**
  * Checked on every use, so an upgraded server comes back on its next call.
- * An unreachable server is "unknown", never too old: its own call reports why.
+ * An unreachable server is "unknown", never unsupported: its own call reports why.
  */
 export const support = (server: ServerRecord) =>
   fetchRemoteEnvironmentDescriptor({ httpBaseUrl: server.url, timeoutMs: CHECK_TIMEOUT_MS }).pipe(
@@ -127,8 +139,13 @@ export const support = (server: ServerRecord) =>
     Effect.orElseSucceed((): ServerSupport => ({ status: "unknown" })),
   );
 
-export const tooOldMessage = (serverId: string, serverVersion: string) =>
-  `Server "${serverId}" is disabled automatically because its T3 Code (${serverVersion}) is too old for this bridge. Update T3 Code on that server; the bridge enables it again on the next call.`;
+export const unsupportedMessage = (
+  serverId: string,
+  { status, serverVersion }: UnsupportedServer,
+) =>
+  status === "too_old"
+    ? `Server "${serverId}" is disabled automatically because its T3 Code (${serverVersion}) is too old for this bridge. Update T3 Code on that server; the bridge enables it again on the next call.`
+    : `Server "${serverId}" is disabled automatically because its T3 Code (${serverVersion}) is too new for this bridge. Update the bridge to use that server again.`;
 
 export type ServerHealth =
   | {
@@ -139,15 +156,15 @@ export type ServerHealth =
       /** Bridge permissions the token lacks; their tools fail until a re-pair grants them. */
       readonly missing: ReadonlyArray<AuthGrantScope>;
     }
-  | { readonly status: "too_old"; readonly serverVersion: string }
+  | UnsupportedServer
   | { readonly status: "rejected" }
   | { readonly status: "unreachable"; readonly detail: string };
 
-/** Asks the server whether it is new enough, and whether the bridge's token still works. */
+/** Asks the server whether it speaks the bridge's protocol, and whether the bridge's token still works. */
 export const check = (server: ServerRecord) =>
   support(server).pipe(
     Effect.flatMap((supported) =>
-      supported.status === "too_old" ? Effect.succeed<ServerHealth>(supported) : checkToken(server),
+      isUnsupported(supported) ? Effect.succeed<ServerHealth>(supported) : checkToken(server),
     ),
   );
 

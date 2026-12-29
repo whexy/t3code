@@ -8,8 +8,10 @@ so admin markup and its classes live there.
 
 This project uses Frost, the design language of www.whexy.com. Values
 live in `styles/frost/tokens.css`; components and blocks are described
-by the `frost` skill. For UI work, use the `frost-page`,
-`frost-component` and `frost-review` skills.
+by the `frost` skill, which also holds the page, component and review
+procedures. Load it for any UI work. `apps/policy-editor` imports
+`styles/frost` too, including classes this page does not use, so check the
+editor before you change or remove anything there.
 
 - Take every color, radius, shadow and font from `tokens.css`, and never write a hex code, px value or arbitrary `[...]` class outside it. A stray value is how a design drifts one screen at a time.
 - Write semantic tokens (`text-ink-muted`, `bg-canvas`, `outline-accent`), not primitives (`text-neutral-500`). Names that say what a value is for survive a palette change.

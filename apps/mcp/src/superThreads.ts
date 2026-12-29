@@ -1,9 +1,4 @@
-import {
-  CommandId,
-  MessageId,
-  ThreadId,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts/baseSchemas";
+import { CommandId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { DEFAULT_PROVIDER_INTERACTION_MODE } from "@t3tools/contracts/providerPolicy";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -11,12 +6,8 @@ import * as Tool from "effect/ai/Tool";
 
 import { selectedReasoningEffort } from "./agents.ts";
 import { BridgeError, type Environments } from "./environment.ts";
-import { resolveLaunch, sessionTitle } from "./launch.ts";
-
-const text = (description: string) =>
-  Schema.String.annotate({ description }).pipe(Schema.decodeTo(TrimmedNonEmptyString));
-/** OpenAI-style clients send null for an optional argument they leave out. */
-const optional = <S extends Schema.Top>(schema: S) => Schema.optional(Schema.NullOr(schema));
+import { LaunchedSession, resolveLaunch, sessionTitle } from "./launch.ts";
+import { optional, text } from "./toolInput.ts";
 
 const Parameters = Schema.Struct({
   server_id: text("server_id from list_projects: the server the coordinator runs on."),
@@ -35,24 +26,11 @@ const Parameters = Schema.Struct({
   ),
 });
 
-const Success = Schema.Struct({
-  server_id: Schema.String,
-  session_id: Schema.String,
-  project_id: Schema.String,
-  title: Schema.String,
-  agent: Schema.String,
-  model: Schema.String,
-  reasoning_effort: Schema.NullOr(Schema.String),
-  runtime_mode: Schema.String,
-  state: Schema.Literal("queued"),
-  next_step: Schema.String,
-});
-
 export const CreateSuperThreadTool = Tool.make("create_super_thread", {
   description:
     "Start a super thread: a coordinator agent for one task that spans several projects or servers. The coordinator launches its own threads in those projects, on this server or on servers linked to it; T3 Code groups them under the super thread in its sidebar and shows a task map of the coordinator's plan. Use it only when the user wants one task coordinated across several threads; for work in one project, call create_session. It runs in the server's scratch folder unless project_id is given, with the same agent, model and reasoning_effort choices as create_session. Follow and continue it like any session, with get_session_status and send_session_message on the returned session_id.",
   parameters: Parameters,
-  success: Success,
+  success: LaunchedSession,
   failure: BridgeError,
 })
   .annotate(Tool.Title, "Start a super thread")
@@ -65,7 +43,7 @@ export const createSuperThread = Effect.fn("createSuperThread")(function* (
   environments: typeof Environments.Service,
   uuid: Effect.Effect<string>,
   input: typeof Parameters.Type,
-): Effect.fn.Return<typeof Success.Type, BridgeError> {
+): Effect.fn.Return<typeof LaunchedSession.Type, BridgeError> {
   const environment = yield* environments.get(input.server_id);
   const { project, modelSelection, runtimeMode } = yield* resolveLaunch(environment, {
     projectId: input.project_id ?? null,

@@ -8,7 +8,9 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
-const SERVER_ID = /^[a-z0-9][a-z0-9_-]*$/;
+/** Also a form input's `pattern`, which browsers compile with the `v` flag and ignore if invalid. */
+export const SERVER_ID_PATTERN = "[a-z0-9][a-z0-9_\\-]*";
+const SERVER_ID = new RegExp(`^(?:${SERVER_ID_PATTERN})$`, "v");
 
 /**
  * One paired T3 server. `id` is the server_id every tool result carries, so
@@ -45,12 +47,15 @@ const slugify = (label: string) =>
 
 const find = (state: BridgeState, id: string) => state.servers.find((server) => server.id === id);
 
+/** Why `id` cannot name a server, or undefined. */
+export const serverIdProblem = (id: string) =>
+  SERVER_ID.test(id)
+    ? undefined
+    : `"${id}" is not a valid server id. Use lowercase letters, digits, "-" and "_".`;
+
 const checkId = (state: BridgeState, id: string, except?: string) => {
-  if (!SERVER_ID.test(id)) {
-    return Result.fail(
-      `"${id}" is not a valid server id. Use lowercase letters, digits, "-" and "_".`,
-    );
-  }
+  const problem = serverIdProblem(id);
+  if (problem !== undefined) return Result.fail(problem);
   return state.servers.some((server) => server.id === id && server.id !== except)
     ? Result.fail(`Server id "${id}" is already in use.`)
     : Result.succeed(id);
@@ -70,12 +75,6 @@ function freeId(state: BridgeState, name: string) {
 }
 
 export function addServer(state: BridgeState, pairing: Pairing, requestedId?: string) {
-  const existing = state.servers.find((server) => server.environmentId === pairing.environmentId);
-  if (existing !== undefined) {
-    return Result.fail(
-      `This server is already paired as "${existing.id}". Re-pair that entry to refresh its token.`,
-    );
-  }
   return Result.map(
     checkId(state, requestedId ?? freeId(state, pairing.name)),
     (id): BridgeState => ({

@@ -16,11 +16,7 @@ blocked.addSubnet("fe80::", 10, "ipv6");
 blocked.addSubnet("ff00::", 8, "ipv6");
 blocked.addAddress("fd00:ec2::254", "ipv6");
 
-const IPV4_MAPPED = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i;
-
 export const isBlockedCallbackAddress = (address: string): boolean => {
-  const mapped = IPV4_MAPPED.exec(address)?.[1];
-  if (mapped !== undefined) return blocked.check(mapped, "ipv4");
   const family = NodeNet.isIP(address);
   if (family === 4) return blocked.check(address, "ipv4");
   if (family === 6) return blocked.check(address, "ipv6");
@@ -45,30 +41,21 @@ export const callbackUrlProblem = (url: string): string | undefined => {
 };
 
 /** Checks every address a callback connects to, so a DNS answer cannot redirect it to the pod. */
-const guardedLookup = ((
-  hostname: string,
-  options: NodeDns.LookupOptions,
-  callback: (
-    error: NodeJS.ErrnoException | null,
-    address: string | ReadonlyArray<NodeDns.LookupAddress>,
-    family?: number,
-  ) => void,
-) => {
+const guardedLookup: NodeNet.LookupFunction = (hostname, options, callback) => {
   NodeDns.lookup(hostname, { ...options, all: true }, (error, addresses) => {
     if (error !== null) return callback(error, []);
     const refused = addresses.find((entry) => isBlockedCallbackAddress(entry.address));
     if (refused !== undefined || addresses.length === 0) {
       const reason = new Error(
         `${hostname} resolves to ${refused?.address ?? "nothing"}, which callbacks may not reach.`,
-      ) as NodeJS.ErrnoException;
-      reason.code = "ECALLBACKADDRESS";
+      );
       return callback(reason, []);
     }
     if (options.all === true) return callback(null, addresses);
     const [first] = addresses;
     return callback(null, first!.address, first!.family);
   });
-}) as unknown as NodeNet.LookupFunction;
+};
 
 /** A node:https client, which never follows redirects, that only reaches allowed addresses. */
 export const layerCallbackHttp = NodeHttpClient.layerNodeHttpOptions({ lookup: guardedLookup });

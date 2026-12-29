@@ -1,4 +1,3 @@
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import {
@@ -10,12 +9,13 @@ import {
   AuthSessionState,
   AuthSourceControlWriteScope,
 } from "@t3tools/contracts/auth";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { CommandId, EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   ExecutionEnvironmentDescriptor,
   ORCHESTRATION_PROTOCOL_VERSION,
 } from "@t3tools/contracts/environment";
-import { OrchestrationV2ShellSnapshot } from "@t3tools/contracts/orchestrationV2";
+import { OrchestrationV2DispatchCommandError } from "@t3tools/contracts/orchestrationV2";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -26,11 +26,9 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Socket from "effect/socket/Socket";
 
 import { check, pair, supportOf } from "./access.ts";
-import { Environments, layer } from "./environment.ts";
+import { commandFailure, Environments, layer } from "./environment.ts";
 import { redeemPairingLinks } from "./devicePairing.ts";
 import { layer as registryLayer, Registry, type ServerRecord } from "./registry.ts";
-import { callTool, noCallbacks } from "./testing.ts";
-import { BridgeToolkitHandlersLive } from "./tools.ts";
 
 const descriptor = (
   serverVersion: string,
@@ -57,14 +55,6 @@ const record = (id: string): ServerRecord => ({
   expiresAt: "2026-10-28T12:00:00.000Z",
 });
 
-const emptyShell = Schema.encodeSync(OrchestrationV2ShellSnapshot)({
-  schemaVersion: 1,
-  snapshotSequence: 1,
-  projects: [],
-  threads: [],
-  archivedThreads: [],
-});
-
 /**
  * Paired servers reached over HTTP. `servers` maps each host to the descriptor
  * it serves, or null while it answers only with 503; tests change it to upgrade one.
@@ -79,9 +69,7 @@ function pairedServers(servers: Map<string, ExecutionEnvironmentDescriptor | nul
           : Response.json(
               url.pathname === "/.well-known/t3/environment"
                 ? encodeDescriptor(served)
-                : url.pathname === "/api/orchestration/shell"
-                  ? emptyShell
-                  : { authenticated: true },
+                : { authenticated: true },
             );
       return HttpClientResponse.fromWeb(request, response);
     }),
@@ -110,15 +98,17 @@ function pairedServers(servers: Map<string, ExecutionEnvironmentDescriptor | nul
 
 const v1 = descriptor("0.0.45");
 const v2 = descriptor("0.0.46", ORCHESTRATION_PROTOCOL_VERSION);
+const v3 = descriptor("0.0.47", ORCHESTRATION_PROTOCOL_VERSION + 1);
 
 describe("orchestration protocol detection", () => {
-  it("treats servers before protocol negotiation, and protocol 1, as too old", () => {
+  it("supports only its own protocol, and reads a missing one as protocol 1", () => {
     expect(supportOf(v1)).toEqual({ status: "too_old", serverVersion: "0.0.45" });
     expect(supportOf(descriptor("0.0.45", 1))).toEqual({
       status: "too_old",
       serverVersion: "0.0.45",
     });
     expect(supportOf(v2)).toEqual({ status: "supported" });
+    expect(supportOf(v3)).toEqual({ status: "too_new", serverVersion: "0.0.47" });
   });
 
   it.effect("reports a too-old server on the admin page, and never guesses from a failure", () => {
@@ -251,11 +241,36 @@ describe("bridge permissions", () => {
   });
 });
 
-describe("environments on servers too old for the bridge", () => {
+describe("commandFailure", () => {
+  it("calls a command refused only when the server refused it", () => {
+    const stop = {
+      type: "thread.stop",
+      commandId: CommandId.make("command"),
+      threadId: ThreadId.make("thread"),
+    } as const;
+    const refused = commandFailure(
+      "home",
+      stop,
+      new OrchestrationV2DispatchCommandError({
+        commandId: stop.commandId,
+        commandType: stop.type,
+        message: "Thread is deleted.",
+      }),
+    );
+    expect(refused.message).toContain("did not accept the stop. Thread is deleted.");
+    expect(refused.state).toBeUndefined();
+    const lost = commandFailure("home", stop, new Cause.TimeoutError());
+    expect(lost).toMatchObject({ code: "command_unconfirmed", state: "unknown" });
+    expect(lost.message).toContain("may still have been applied");
+  });
+});
+
+describe("environments on servers with another protocol", () => {
   it.effect("are hidden from listings and rejected by name, until the server is upgraded", () => {
     const servers = new Map<string, ExecutionEnvironmentDescriptor | null>([
       ["home", v2],
       ["work", v1],
+      ["lab", v3],
     ]);
     const fixture = pairedServers(servers);
     return Effect.gen(function* () {
@@ -265,6 +280,12 @@ describe("environments on servers too old for the bridge", () => {
       expect(rejected).toMatchObject({ code: "server_too_old" });
       expect(rejected.message).toContain("disabled automatically");
       expect(rejected.message).toContain("0.0.45");
+      const ahead = yield* Effect.flip(environments.get("lab"));
+      expect(ahead).toMatchObject({ code: "server_too_new" });
+      expect(ahead.message).toContain("Update the bridge");
+      expect(yield* Effect.flip(environments.get("gone"))).toMatchObject({
+        code: "unknown_server",
+      });
 
       servers.set("work", descriptor("0.0.46", ORCHESTRATION_PROTOCOL_VERSION));
       expect((yield* environments.enabled).map((environment) => environment.id)).toEqual([
@@ -282,28 +303,4 @@ describe("environments on servers too old for the bridge", () => {
       expect((yield* environments.enabled).map((environment) => environment.id)).toEqual(["home"]);
     }).pipe(Effect.provide(fixture.environments));
   });
-
-  it.effect(
-    "are skipped by tools that list every server and rejected by tools that name one",
-    () => {
-      const fixture = pairedServers(
-        new Map([
-          ["home", v2],
-          ["work", v1],
-        ]),
-      );
-      const tools = BridgeToolkitHandlersLive.pipe(
-        Layer.provide(fixture.environments),
-        Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, noCallbacks)),
-      );
-      return Effect.gen(function* () {
-        const listed = yield* callTool("list_sessions", {});
-        expect(listed.servers.map((server) => server.server_id)).toEqual(["home"]);
-        const error = yield* Effect.flip(
-          callTool("get_session_status", { server_id: "work", session_id: "thread-1" }),
-        );
-        expect(error.message).toContain("too old for this bridge");
-      }).pipe(Effect.provide(tools));
-    },
-  );
 });

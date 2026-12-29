@@ -8,20 +8,21 @@ import type {
   OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
-import { BridgeError, Environments, type T3Environment, type VcsReads } from "./environment.ts";
-import { redactRemoteUrl } from "./inspect.ts";
-import { appThread, at, callTool, fakeEnvironment, serverConfig, noCallbacks } from "./testing.ts";
-import { BridgeToolkitHandlersLive } from "./tools.ts";
+import { BridgeError, type T3Environment, type VcsReads } from "./environment.ts";
+import {
+  bridgeLayer,
+  callTool,
+  fakeEnvironment,
+  projectShell,
+  serverConfig,
+  shellSnapshot,
+  threadShell,
+} from "./testing.ts";
 
 const isBridgeError = Schema.is(BridgeError);
-const utc = (second: number) => DateTime.makeUnsafe(at(second));
 
 const fork: RepositoryIdentity = {
   canonicalKey: "github.com/pingdotgg/t3code",
@@ -59,63 +60,29 @@ const project = (
   workspaceRoot: string,
   repositoryIdentity: RepositoryIdentity | null,
   overrides: Partial<OrchestrationProjectShell> = {},
-): OrchestrationProjectShell => ({
-  id: ProjectId.make(id),
-  title,
-  workspaceRoot,
-  repositoryIdentity,
-  defaultModelSelection: null,
-  scripts: [],
-  createdAt: at(0),
-  updatedAt: at(0),
-  ...overrides,
-});
+) => projectShell(id, { title, workspaceRoot, repositoryIdentity, ...overrides });
 
-function session(
+const session = (
   id: string,
   projectId: string,
   worktreePath: string | null,
   status: "running" | "completed",
   overrides: Partial<OrchestrationV2ThreadShell> = {},
-): OrchestrationV2ThreadShell {
-  const thread = appThread({
-    id: ThreadId.make(id),
+) =>
+  threadShell(id, {
     projectId: ProjectId.make(projectId),
     title: `Session ${id}`,
     worktreePath,
-  });
-  return {
-    ...thread,
-    latestRunId: RunId.make(`${id}-run`),
-    latestRunRequestedAt: utc(1),
-    latestRunStartedAt: utc(2),
-    latestRunCompletedAt: status === "running" ? null : utc(5),
-    activeRunId: status === "running" ? RunId.make(`${id}-run`) : null,
-    ...(status === "running" ? { activityRunStatus: "running" as const } : {}),
     status,
-    pendingRuntimeRequest: null,
-    latestVisibleMessage: null,
-    latestUserMessageAt: utc(1),
-    hasActionableProposedPlan: false,
-    pendingBackgroundTasks: [],
-    providerInstanceHistory: [],
-    itemCount: 2,
-    visibleItemCount: 2,
-    updatedAt: utc(5),
+    ...(status === "running"
+      ? {
+          activityRunStatus: status,
+          activeRunId: RunId.make(`${id}-run`),
+          latestRunCompletedAt: null,
+        }
+      : {}),
     ...overrides,
-  };
-}
-
-const shell = (
-  projects: ReadonlyArray<OrchestrationProjectShell>,
-  threads: ReadonlyArray<OrchestrationV2ThreadShell> = [],
-): OrchestrationV2ShellSnapshot => ({
-  schemaVersion: 1,
-  snapshotSequence: 1,
-  projects: [...projects],
-  threads: [...threads],
-  archivedThreads: [],
-});
+  });
 
 /** Inspection reads nothing else; any other call dies via fakeEnvironment. */
 const server = (
@@ -130,25 +97,7 @@ const server = (
     ...overrides,
   });
 
-function bridge(...environments: ReadonlyArray<T3Environment>) {
-  return BridgeToolkitHandlersLive.pipe(
-    Layer.provide(
-      Layer.succeed(
-        Environments,
-        Environments.of({
-          enabled: Effect.succeed(environments),
-          get: (id) => {
-            const found = environments.find((environment) => environment.id === id);
-            return found === undefined
-              ? Effect.fail(new BridgeError({ message: `Unknown server_id "${id}".` }))
-              : Effect.succeed(found);
-          },
-        }),
-      ),
-    ),
-    Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, noCallbacks)),
-  );
-}
+const bridge = (...environments: ReadonlyArray<T3Environment>) => bridgeLayer(environments);
 
 const homeFork = project("home-fork", "t3code", "/home/u/t3code", fork);
 const homeApp = project("home-app", "app", "/home/u/app", null);
@@ -158,8 +107,8 @@ const workUpstream = project("work-upstream", "pingdotgg", "/srv/upstream", upst
 const workApp = project("work-app", "app", "/srv/app", acmeApp);
 const federation = () =>
   bridge(
-    server("home", shell([homeFork, homeApp, homeScratch])),
-    server("work", shell([workFork, workUpstream, workApp])),
+    server("home", shellSnapshot([homeFork, homeApp, homeScratch])),
+    server("work", shellSnapshot([workFork, workUpstream, workApp])),
   );
 const ids = (instances: ReadonlyArray<{ server_id: string; project_id: string }>) =>
   instances.map((instance) => `${instance.server_id}/${instance.project_id}`);
@@ -223,8 +172,11 @@ describe("inspect_project selection", () => {
     }).pipe(
       Effect.provide(
         bridge(
-          server("home", shell([homeApp])),
-          server("work", shell([project("work-dotfiles", "dotfiles", "/srv/dotfiles", null)])),
+          server("home", shellSnapshot([homeApp])),
+          server(
+            "work",
+            shellSnapshot([project("work-dotfiles", "dotfiles", "/srv/dotfiles", null)]),
+          ),
         ),
       ),
     ),
@@ -322,7 +274,7 @@ describe("inspect_project selection", () => {
   it.effect("inspects reachable servers and names the unreachable ones", () =>
     Effect.gen(function* () {
       const layer = bridge(
-        server("home", shell([homeFork])),
+        server("home", shellSnapshot([homeFork])),
         server("work", new BridgeError({ message: 'T3 server "work" is unreachable.' })),
       );
       const result = yield* callTool("inspect_project", {
@@ -430,14 +382,16 @@ function gitServer(
             totalCount: 0,
           };
         }
-        const all = input.refKind === "remote" ? refs.remote : refs.local;
+        const all = (input.refKind === "remote" ? refs.remote : refs.local).filter((ref) =>
+          ref.name.includes(input.query ?? ""),
+        );
         // Two refs per page, so inspection has to follow cursors.
         const cursor = input.cursor ?? 0;
         const next = cursor + 2;
         return {
           refs: all.slice(cursor, next),
           isRepo: true,
-          hasPrimaryRemote: true,
+          hasPrimaryRemote: refs.remote.length > 0,
           nextCursor: next < all.length ? next : null,
           totalCount: all.length,
         };
@@ -459,7 +413,7 @@ function gitServer(
   };
   const environment = server(
     "home",
-    shell(
+    shellSnapshot(
       [inspected],
       [
         session("main-run", "home-fork", null, "running"),
@@ -628,6 +582,31 @@ describe("inspect_project details", () => {
     }).pipe(Effect.provide(git.layer));
   });
 
+  it.effect("finds a queried branch beyond the refs a scan reads", () => {
+    // Ten pages of two refs, so the scan stops before the last local and remote branch.
+    const names = Array.from({ length: 25 }, (_, index) => `feature/${index}`);
+    const git = gitServer({
+      local: [...localRefs, ...names.map((name) => ref(name))],
+      remote: [...remoteRefs, ...names.map((name) => remoteRef(`origin/${name}`))],
+    });
+    return Effect.gen(function* () {
+      const result = yield* callTool("inspect_project", {
+        ...select,
+        sections: ["branches"],
+        branch_query: "Feature/24",
+      });
+      expect(result.instances[0]!.branches).toMatchObject({
+        default: "main",
+        local: {
+          total: 1,
+          items: [{ name: "feature/24", remote_branches: ["origin/feature/24"] }],
+        },
+        remote: { total: 1, items: [{ name: "origin/feature/24", local_branch: true }] },
+        truncated: true,
+      });
+    }).pipe(Effect.provide(git.layer));
+  });
+
   it.effect("reports a folder outside Git without reading status", () => {
     const git = gitServer("not_git", project("home-fork", "notes", "/home/u/notes", null));
     return Effect.gen(function* () {
@@ -646,6 +625,17 @@ describe("inspect_project details", () => {
     }).pipe(Effect.provide(git.layer));
   });
 
+  it.effect("tells a repository without remotes from one still being identified", () => {
+    const git = gitServer(
+      { local: localRefs, remote: [] },
+      project("home-fork", "notes", "/home/u/t3code", null),
+    );
+    return Effect.gen(function* () {
+      const result = yield* callTool("inspect_project", { ...select, sections: ["checkout"] });
+      expect(result.instances[0]!.repository).toEqual({ status: "no_remote", key: null });
+    }).pipe(Effect.provide(git.layer));
+  });
+
   it.effect("reports settings without touching Git", () =>
     Effect.gen(function* () {
       const scripted = project("home-fork", "t3code", "/home/u/t3code", null, {
@@ -661,7 +651,7 @@ describe("inspect_project details", () => {
         ],
       });
       const layer = bridge(
-        server("home", shell([scripted]), { serverConfig: Effect.succeed(serverConfig) }),
+        server("home", shellSnapshot([scripted]), { serverConfig: Effect.succeed(serverConfig) }),
       );
       const result = yield* callTool("inspect_project", {
         ...select,
@@ -682,14 +672,4 @@ describe("inspect_project details", () => {
       expect(result.instances[0]!.checkout).toBeUndefined();
     }),
   );
-});
-
-describe("redactRemoteUrl", () => {
-  it("drops credentials from URL remotes and leaves SCP-style remotes", () => {
-    expect(redactRemoteUrl("https://user:token@example.com/a/b.git")).toBe(
-      "https://example.com/a/b.git",
-    );
-    expect(redactRemoteUrl("git@github.com:a/b.git")).toBe("git@github.com:a/b.git");
-    expect(redactRemoteUrl("https://github.com/a/b")).toBe("https://github.com/a/b");
-  });
 });

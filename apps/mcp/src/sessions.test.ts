@@ -1,71 +1,28 @@
 import { ProjectId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
-import type {
-  OrchestrationV2ShellSnapshot,
-  OrchestrationV2ThreadShell,
-} from "@t3tools/contracts/orchestrationV2";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import { findSessions } from "./sessions.ts";
-import { appThread, at } from "./testing.ts";
-
-const utc = (second: number) => DateTime.makeUnsafe(at(second));
-
-const project = (id: string, title: string): OrchestrationProjectShell => ({
-  id: ProjectId.make(id),
-  title,
-  workspaceRoot: `/src/${id}`,
-  defaultModelSelection: null,
-  scripts: [],
-  createdAt: at(0),
-  updatedAt: at(0),
-});
+import { at, NOW, projectShell, shellSnapshot, threadShell, utc } from "./testing.ts";
 
 /** A session whose latest run completed at `updatedSecond`. */
-function session(
+const session = (
   id: string,
   title: string,
   updatedSecond: number,
   overrides: Partial<OrchestrationV2ThreadShell> = {},
-): OrchestrationV2ThreadShell {
-  const thread = appThread({ id: ThreadId.make(id), title });
-  return {
-    ...thread,
-    latestRunId: RunId.make(`${id}-run`),
-    latestRunRequestedAt: utc(1),
-    latestRunStartedAt: utc(2),
+) =>
+  threadShell(id, {
+    title,
     latestRunCompletedAt: utc(updatedSecond),
-    activeRunId: null,
-    status: "completed",
-    pendingRuntimeRequest: null,
-    latestVisibleMessage: null,
-    latestUserMessageAt: utc(1),
-    hasActionableProposedPlan: false,
-    pendingBackgroundTasks: [],
-    providerInstanceHistory: [],
-    itemCount: 2,
-    visibleItemCount: 2,
     updatedAt: utc(updatedSecond),
     ...overrides,
-  };
-}
+  });
 
-const shell = (
-  projects: ReadonlyArray<OrchestrationProjectShell>,
-  threads: ReadonlyArray<OrchestrationV2ThreadShell>,
-): OrchestrationV2ShellSnapshot => ({
-  schemaVersion: 1,
-  snapshotSequence: 1,
-  projects: [...projects],
-  threads: [...threads],
-  archivedThreads: [],
-});
-
-const t3code = project("project-1", "t3code");
-const dotfiles = project("project-2", "dotfiles");
-const home = shell(
+const t3code = projectShell("project-1", { title: "t3code" });
+const dotfiles = projectShell("project-2", { title: "dotfiles" });
+const home = shellSnapshot(
   [t3code, dotfiles],
   [
     session("flaky", "Fix the flaky test", 5),
@@ -91,8 +48,8 @@ const home = shell(
     }),
   ],
 );
-const work = shell(
-  [project("project-3", "api")],
+const work = shellSnapshot(
+  [projectShell("project-3", { title: "api" })],
   [
     session("running", "Flaky CI on main", 8, {
       projectId: ProjectId.make("project-3"),
@@ -115,7 +72,7 @@ const servers = [
 
 describe("findSessions", () => {
   it("lists the most recently active sessions first across servers, with their state", () => {
-    const listed = findSessions(servers, { limit: 3 });
+    const listed = findSessions(servers, { limit: 3, now: NOW });
     expect(
       listed.sessions.map(({ server_id, session_id, state }) => [server_id, session_id, state]),
     ).toEqual([
@@ -139,10 +96,13 @@ describe("findSessions", () => {
 
   it("narrows by project and by every word of the query", () => {
     const ids = (filter: { readonly projectId?: string; readonly query?: string }) =>
-      findSessions(servers, { ...filter, limit: 10 }).sessions.map((listed) => listed.session_id);
+      findSessions(servers, { ...filter, limit: 10, now: NOW }).sessions.map(
+        (listed) => listed.session_id,
+      );
     expect(ids({ query: "flaky TEST." })).toEqual(["flaky"]);
     expect(ids({ query: "flaky" })).toEqual(["running", "flaky"]);
     expect(ids({ query: "测试" })).toEqual(["cjk"]);
+    expect(ids({ query: "->" })).toEqual([]);
     expect(ids({ projectId: dotfiles.id })).toEqual(["waiting"]);
     expect(ids({ projectId: t3code.id, query: "nix" })).toEqual([]);
   });
@@ -152,7 +112,7 @@ describe("findSessions", () => {
       [
         {
           serverId: "home",
-          shell: shell(
+          shell: shellSnapshot(
             [t3code],
             [
               session("stopped", "Stopped", 4, { status: "interrupted" }),
@@ -168,7 +128,7 @@ describe("findSessions", () => {
           ),
         },
       ],
-      { limit: 10 },
+      { limit: 10, now: NOW },
     ).sessions.map((listed) => [listed.session_id, listed.state, listed.turn]);
     expect(states).toEqual([
       ["stopped", "interrupted", { started_at: at(2), completed_at: at(4) }],
@@ -176,6 +136,30 @@ describe("findSessions", () => {
       ["fresh", "idle", null],
     ]);
   });
+});
+
+it("reports a snooze only while it hides the session", () => {
+  const snoozed = { snoozedUntil: utc(20), snoozedAt: utc(6) };
+  const snoozes = (now: string) =>
+    Object.fromEntries(
+      findSessions(
+        [
+          {
+            serverId: "home",
+            shell: shellSnapshot(
+              [t3code],
+              [
+                session("asleep", "Asleep", 5, snoozed),
+                session("failed-since", "Failed since", 8, { ...snoozed, status: "failed" }),
+              ],
+            ),
+          },
+        ],
+        { limit: 10, now },
+      ).sessions.map((listed) => [listed.session_id, listed.snoozed_until]),
+    );
+  expect(snoozes(at(10))).toEqual({ asleep: at(20), "failed-since": null });
+  expect(snoozes(at(20))).toEqual({ asleep: null, "failed-since": null });
 });
 
 describe("findSessions message search", () => {
@@ -188,11 +172,12 @@ describe("findSessions message search", () => {
       [
         {
           serverId: "home",
-          shell: shell(
+          shell: shellSnapshot(
             [t3code],
             [
               session("flaky", "Fix the flaky test", 5, { pinnedAt: utc(6) }),
               session("retry", "Speed up CI", 8),
+              olderSettled,
             ],
           ),
           search: {
@@ -220,11 +205,10 @@ describe("findSessions message search", () => {
                 messageCreatedAt: at(4),
               },
             ],
-            threads: [olderSettled],
           },
         },
       ],
-      { query: "flaky", limit: 10 },
+      { query: "flaky", limit: 10, now: NOW },
     );
     expect(
       listed.sessions.map(({ session_id, match, settled, pinned }) => ({

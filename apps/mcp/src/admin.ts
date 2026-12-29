@@ -13,7 +13,14 @@ import { check, pair } from "./access.ts";
 import { adminCss } from "./adminCss.ts";
 import { mintDevicePairing, redeemPairingLinks, type RedeemResult } from "./devicePairing.ts";
 import { renderPage, serverPath, type View } from "./adminView.ts";
-import { Registry, removeServer, repairServer, setPublicUrl, updateServer } from "./registry.ts";
+import {
+  Registry,
+  removeServer,
+  repairServer,
+  serverIdProblem,
+  setPublicUrl,
+  updateServer,
+} from "./registry.ts";
 
 const back = (path: string, message: { readonly notice?: string; readonly error?: string }) => {
   const query = new URLSearchParams();
@@ -21,10 +28,6 @@ const back = (path: string, message: { readonly notice?: string; readonly error?
   if (message.error !== undefined) query.set("error", message.error);
   return HttpServerResponse.redirect(`${path}?${query}`, { status: 303 });
 };
-
-class PairFormError extends Schema.TaggedError<PairFormError>()("PairFormError", {
-  message: Schema.String,
-}) {}
 
 /** One pairing link, or a `t3code://pair` bundle from T3 Code's "Pair a device". */
 function pairOutcome(results: ReadonlyArray<RedeemResult>) {
@@ -37,17 +40,14 @@ function pairOutcome(results: ReadonlyArray<RedeemResult>) {
   const refreshed = done
     .filter((result) => result._tag === "Refreshed")
     .map((result) => `"${result.id}"`);
-  const notice =
-    only !== undefined
-      ? only._tag === "Added"
-        ? `Paired ${only.name} as "${only.id}".`
-        : `Refreshed the token for "${only.id}".`
-      : [
-          added.length === 0 ? "" : `Paired ${added.join(", ")}.`,
-          refreshed.length === 0 ? "" : `Refreshed the tokens for ${refreshed.join(", ")}.`,
-        ]
-          .filter((text) => text !== "")
-          .join(" ");
+  const notice = [
+    added.length === 0 ? "" : `Paired ${added.join(", ")}.`,
+    refreshed.length === 0
+      ? ""
+      : `Refreshed the ${refreshed.length === 1 ? "token" : "tokens"} for ${refreshed.join(", ")}.`,
+  ]
+    .filter((text) => text !== "")
+    .join(" ");
   const error = failed.map((result) => `${result.name}: ${result.detail}`).join(" ");
   return {
     ...(done.length === 0 ? {} : { notice }),
@@ -169,21 +169,16 @@ const routes = (mcpListen: string, css: string) => {
             const links = FleetPairing.readPairingBundle(input.link) ?? [input.link.trim()];
             const id = input.id?.trim() || undefined;
             if (id !== undefined && links.length > 1) {
-              return yield* new PairFormError({
-                message: "A server id applies only to a link for one server.",
-              });
+              return back("/pair", { error: "A server id applies only to a link for one server." });
             }
+            // Pairing spends the one-time link, so a bad id is refused before it.
+            const problem = id === undefined ? undefined : serverIdProblem(id);
+            if (problem !== undefined) return back("/pair", { error: problem });
             const { to, ...message } = pairOutcome(yield* redeemPairingLinks(links, id));
             return back(to, message);
           }),
         ),
-        Effect.catch((error) =>
-          Effect.succeed(
-            back("/pair", {
-              error: error._tag === "PairFormError" ? error.message : "The form was incomplete.",
-            }),
-          ),
-        ),
+        Effect.orElseSucceed(() => back("/pair", { error: "The form was incomplete." })),
       ),
     ),
     HttpRouter.add("GET", "/devices", page(Effect.succeed({ kind: "device" } as const))),

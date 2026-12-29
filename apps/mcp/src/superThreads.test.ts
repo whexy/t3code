@@ -1,11 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
-import {
-  OrchestrationV2ShellSnapshot,
-  type OrchestrationV2ThreadLaunchInput,
-} from "@t3tools/contracts/orchestrationV2";
+import type { OrchestrationV2ThreadLaunchInput } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
 
 import type { T3Environment } from "./environment.ts";
 import {
@@ -13,32 +9,16 @@ import {
   bridgeLayer,
   callTool,
   fakeEnvironment,
-  NOW,
   projection,
+  projectShell,
   serverConfig,
+  shellSnapshot,
 } from "./testing.ts";
-
-const project = (id: string) => ({
-  id,
-  title: id,
-  workspaceRoot: `/srv/${id}`,
-  defaultModelSelection: null,
-  scripts: [],
-  createdAt: NOW,
-  updatedAt: NOW,
-});
-const shell = Schema.decodeSync(OrchestrationV2ShellSnapshot)({
-  schemaVersion: 1,
-  snapshotSequence: 1,
-  projects: [project("scratch"), project("app")],
-  threads: [],
-  archivedThreads: [],
-});
 
 function server(overrides: Partial<T3Environment> = {}) {
   const launches: Array<OrchestrationV2ThreadLaunchInput> = [];
   const environment = fakeEnvironment({
-    shell: Effect.succeed(shell),
+    shell: Effect.succeed(shellSnapshot([projectShell("scratch"), projectShell("app")])),
     serverConfig: Effect.succeed(serverConfig),
     launchThread: (input) =>
       Effect.sync(() => {

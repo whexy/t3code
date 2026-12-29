@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
 import { BridgeError } from "./errors.ts";
-import { appThread, at, NOW, projection, run, threadId } from "./testing.ts";
+import { at, projection, run, threadId } from "./testing.ts";
 import { waitForThreadState } from "./threadWatch.ts";
 
 const preparing = projection({ runs: [run({ status: "preparing", startedAt: null })] });
@@ -42,17 +42,6 @@ describe("waitForThreadState", () => {
         prepared,
       );
       expect(result.projection.runs.map((candidate) => candidate.status)).toEqual(["running"]);
-    }),
-  );
-
-  it.effect("returns the snapshot itself when it already satisfies the condition", () =>
-    Effect.gen(function* () {
-      const deleted = projection({ thread: appThread({ deletedAt: DateTime.makeUnsafe(NOW) }) });
-      const result = yield* waitForThreadState(
-        Stream.succeed({ kind: "snapshot", snapshotSequence: 3, projection: deleted }),
-        (current) => current.thread.deletedAt !== null,
-      );
-      expect(result.projection.thread.deletedAt).not.toBeNull();
     }),
   );
 

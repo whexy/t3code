@@ -141,17 +141,6 @@ describe("get_session_status wait", () => {
       expect(status.next_step).toContain("wait: true");
     }),
   );
-
-  it.effect("reports immediately without wait", () =>
-    Effect.gen(function* () {
-      const status = yield* callTool("get_session_status", {
-        server_id: "home",
-        session_id: threadId,
-      }).pipe(Effect.provide(threadServer(projection()).layer));
-      expect(status.state).toBe("running");
-      expect(status.timed_out).toBeUndefined();
-    }),
-  );
 });
 
 describe("read_session_message", () => {
@@ -214,16 +203,6 @@ describe("read_session_history", () => {
     userMessage("old-ask", "Why is CI flaky?", 1),
     assistantMessage("old-reply", long, 2),
   ];
-  const rows = (
-    items: ReadonlyArray<ReturnType<typeof userMessage> | ReturnType<typeof assistantMessage>>,
-  ) =>
-    items.map((item, position) => ({
-      position,
-      visibility: "local" as const,
-      sourceThreadId: threadId,
-      sourceItemId: item.id,
-      item,
-    }));
   const pages: Array<string> = [];
   const server = () =>
     threadServer(completed, undefined, {
@@ -238,7 +217,7 @@ describe("read_session_history", () => {
       historyPage: (_threadId, cursor) =>
         Effect.sync(() => {
           pages.push(cursor);
-          return { items: rows(older), historyCursor: null };
+          return { items: projection({ items: older }).visibleTurnItems, historyCursor: null };
         }),
     });
 

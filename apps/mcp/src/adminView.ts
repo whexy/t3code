@@ -1,9 +1,9 @@
 import { AUTH_SCOPE_OPTIONS } from "@t3tools/shared/authScopeOptions";
-import { QrCode } from "@t3tools/shared/qrCode";
+import { qrCodePath } from "@t3tools/client-runtime/qr-code-path";
 
-import type { ServerHealth } from "./access.ts";
+import { isUnsupported, type ServerHealth } from "./access.ts";
 import type { DevicePairing } from "./devicePairing.ts";
-import type { BridgeState, ServerRecord } from "./registry.ts";
+import { SERVER_ID_PATTERN, type BridgeState, type ServerRecord } from "./registry.ts";
 
 const DAY_MS = 86_400_000;
 const EXPIRY_WARNING_DAYS = 7;
@@ -60,8 +60,9 @@ function healthLabel(health: ServerHealth | undefined, nowMs: number) {
       };
     }
     case "too_old":
+    case "too_new":
       return {
-        text: "Automatically disabled because the server is too old",
+        text: `Automatically disabled because the ${health.status === "too_old" ? "server" : "bridge"} is too old`,
         attention: true,
         detail: `T3 Code ${health.serverVersion}`,
       };
@@ -78,8 +79,8 @@ function healthLabel(health: ServerHealth | undefined, nowMs: number) {
 function statusLine(server: ServerRecord, health: ServerHealth | undefined, nowMs: number) {
   const label = healthLabel(health, nowMs);
   const off = server.enabled
-    ? health?.status === "too_old"
-      ? "hidden from tools until it is updated"
+    ? health !== undefined && isUnsupported(health)
+      ? `hidden from tools until ${health.status === "too_old" ? "it" : "the bridge"} is updated`
       : null
     : "disabled, hidden from tools";
   return `<p class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -207,7 +208,7 @@ ${card(`<p class="text-ink-muted">No servers yet.</p><div><a href="/pair" class=
 
 function serverView(shell: Shell, server: ServerRecord, health: ServerHealth) {
   const id = escape(server.id);
-  const disabled = !server.enabled || health.status === "too_old";
+  const disabled = !server.enabled || isUnsupported(health);
   return `${heading(
     escape(server.name),
     `<p class="${disabled ? "opacity-60" : ""} flex min-w-0 flex-wrap items-baseline gap-x-2 text-ink-muted"><code class="font-mono text-xs">${id}</code><span class="min-w-0 break-all">${escape(server.url)}</span></p>`,
@@ -222,7 +223,7 @@ ${card(`<form method="post" action="/servers/update" class="space-y-3">
     <input type="hidden" name="id" value="${id}">
     <div class="grid gap-3 sm:grid-cols-2">
       <label class="${LABEL}">Name <input class="${INPUT}" name="name" value="${escape(server.name)}" required></label>
-      <label class="${LABEL}">Server id <input class="${INPUT}" name="newId" value="${id}" required pattern="[a-z0-9][a-z0-9_-]*"></label>
+      <label class="${LABEL}">Server id <input class="${INPUT}" name="newId" value="${id}" required pattern="${SERVER_ID_PATTERN}"></label>
     </div>
     <p class="${HINT}">The id is the <code class="font-mono text-xs">server_id</code> chats use. Changing it breaks session ids a chat already holds for this server.</p>
     <div><button class="btn-solid">Save</button></div>
@@ -243,7 +244,7 @@ const pairView = () => `${heading("Pair a server")}
 ${card(`<form method="post" action="/servers/pair" class="space-y-3">
     <div class="grid gap-3 sm:grid-cols-3">
       <label class="${LABEL} sm:col-span-2">Pairing link <input class="${INPUT}" name="link" required placeholder="https://…/pair#token=… or t3code://pair?…"></label>
-      <label class="${LABEL}">Server id (optional) <input class="${INPUT}" name="id" pattern="[a-z0-9][a-z0-9_-]*" placeholder="from the server's name"></label>
+      <label class="${LABEL}">Server id (optional) <input class="${INPUT}" name="id" pattern="${SERVER_ID_PATTERN}" placeholder="from the server's name"></label>
     </div>
     <p class="${HINT}">In T3 Code, create a pairing link under Settings → Connections on that server, or choose Pair a device under Settings → Environments for a link to every server at once. Links work once and expire after a few minutes. A server paired before gets the new token. Tokens last 30 days.</p>
     <p class="${HINT}">The bridge takes every permission the link grants, so it can pair other devices. Its tools use only viewing and operating tasks, usage, and source control.</p>
@@ -252,15 +253,7 @@ ${card(`<form method="post" action="/servers/pair" class="space-y-3">
 
 /** QR modules as one SVG path in the text color, on the white a camera needs. */
 function qrSvg(value: string, title: string) {
-  const qr = QrCode.encodeText(value, QrCode.Ecc.LOW);
-  const margin = 1;
-  let path = "";
-  for (let y = 0; y < qr.size; y++) {
-    for (let x = 0; x < qr.size; x++) {
-      if (qr.getModule(x, y)) path += `M${x + margin} ${y + margin}h1v1h-1z`;
-    }
-  }
-  const size = qr.size + margin * 2;
+  const { path, size } = qrCodePath(value, "L", 1);
   return `<svg role="img" viewBox="0 0 ${size} ${size}" class="h-auto w-full max-w-64 rounded-xl bg-white text-ink" shape-rendering="crispEdges"><title>${escape(title)}</title><path fill="currentColor" d="${path}"/></svg>`;
 }
 
