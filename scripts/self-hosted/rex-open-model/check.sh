@@ -6,7 +6,6 @@
 #   check.sh            everything below
 #   check.sh design     the chosen design's configs only
 #   check.sh variants   each design choice turned off only
-#   check.sh approved   the design as first approved (every choice off): which rules break
 #   check.sh accepted     the accepted exceptions: their full rules must still break
 #   check.sh assumptions  each measured Rex behavior flipped: the rule resting on it must break
 #   check.sh findings     open findings only
@@ -14,39 +13,18 @@
 # TLC output for every run stays in the printed directory.
 set -eu
 
-here=$(cd "$(dirname "$0")" && pwd)
-repo=$(cd "$here/../../.." && pwd)
 mode=${1:-all}
-out=$(mktemp -d "${TMPDIR:-/tmp}/rex-open-check.XXXXXX")
-cp "$here/OpenInRex.tla" "$out/"
-failed=0
-choices="Holders TakeoverCheck AbandonOnlyOnFailure ClientDeadline WorktreeLock RestartRearm WriteAheadCreate OwnerLatch LatchPersisted"
 
-run_tlc() { # name cfg [workers]
-  [ "$2" = "$out/$1.cfg" ] || cp "$2" "$out/$1.cfg"
-  rm -rf "$out/states"
-  # TLC resolves -config next to the spec, so both live in $out.
-  (cd "$out" && nix shell --inputs-from "$repo" nixpkgs#tlaplus -c \
-    tlc -workers "${3:-auto}" -metadir states -config "$1.cfg" OpenInRex.tla) \
-    >"$out/$1.out" 2>&1 || true
-  rm -rf "$out/states"
-}
+case $mode in
+all | design | variants | accepted | assumptions | findings) ;;
+*) echo "usage: $0 [design|variants|accepted|assumptions|findings]" >&2 && exit 2 ;;
+esac
 
-verdict() { # name -> "pass", "<Rule>", or "error"
-  if grep -q "No error has been found" "$out/$1.out"; then
-    echo pass
-  elif rule=$(sed -n 's/^Error: Invariant \([A-Za-z]*\) is violated\.$/\1/p' "$out/$1.out" | head -n 1) &&
-    [ -n "$rule" ]; then
-    echo "$rule"
-  elif grep -q "Temporal properties were violated" "$out/$1.out"; then
-    echo NoDangling
-  else
-    echo error
-  fi
-}
+# shellcheck source=scripts/self-hosted/tlc-check.sh
+. "$(dirname "$0")/../tlc-check.sh"
+start OpenInRex rex-open-check
 
-# A copy of a config with some constants set and only one rule checked: with
-# several broken, TLC's first report depends on its workers.
+# Replaces the shared derive: a rule here can also be a temporal property.
 derive() { # source-cfg rule dest constant=value...
   src=$1 rule=$2 dest=$3
   shift 3
@@ -105,20 +83,6 @@ LatchPersisted drops NeverKillSignalled
 EOF
 fi
 
-# The design as first approved: every rule it breaks, one at a time.
-if [ "$mode" = all ] || [ "$mode" = approved ]; then
-  off=""
-  for c in $choices; do off="$off $c=FALSE"; done
-  for rule in NeverKillSelected NoOrphan NoDangling OneSessionPerWorktree KillsOnlyUnconfirmed; do
-    name="approved-$rule"
-    # shellcheck disable=SC2086
-    derive faults "$rule" "$out/$name.cfg" $off
-    run_tlc "$name" "$out/$name.cfg" 1
-    expect "$name" "$rule" "ok    approved design: $rule breaks, as it did" \
-      "approved design: expected $rule to break"
-  done
-fi
-
 # Accepted exceptions (Wenxuan, 2026-11-18): the full rule must still break,
 # while its scoped rule holds in the design configs. If a full rule starts to
 # hold, the exception is gone: update the skill.
@@ -174,5 +138,4 @@ if [ "$mode" = all ] || [ "$mode" = findings ]; then
 EOF
 fi
 
-echo "TLC output: $out"
-exit "$failed"
+finish

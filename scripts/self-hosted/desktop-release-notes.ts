@@ -3,12 +3,22 @@ import * as NodeFS from "node:fs";
 import * as NodeURL from "node:url";
 
 const USER_FACING = /^(feat|fix|perf)(?:\(([^)]*)\))?!?:\s*(.+)$/;
-// Mobile ships through TestFlight, and CI never reaches the app.
-const HIDDEN_SCOPES = new Set(["mobile", "ios", "android", "ci"]);
+// Mobile ships through TestFlight; the rest is tooling or a service of its own, not the app.
+const HIDDEN_SCOPES = new Set([
+  "mobile",
+  "ios",
+  "android",
+  "ci",
+  "lint",
+  "nix",
+  "policy-editor",
+  "push",
+  "self-hosted",
+]);
 // apps/desktop/src/updates/releaseNotes.ts reads only the text above this block as highlights.
 const FULL_CHANGELOG = /<details>\s*<summary>\s*Full changelog\s*<\/summary>/i;
 
-export function forkHighlights(subjects: ReadonlyArray<string>): ReadonlyArray<string> {
+function forkHighlights(subjects: ReadonlyArray<string>): ReadonlyArray<string> {
   return subjects.flatMap((subject) => {
     const match = USER_FACING.exec(subject.trim());
     if (!match) return [];
@@ -18,8 +28,8 @@ export function forkHighlights(subjects: ReadonlyArray<string>): ReadonlyArray<s
   });
 }
 
-// The fork is rebased onto each nightly, so commits are matched across releases by subject.
-export function desktopReleaseNotes(
+// A rebase gives the fork's commits new hashes, so they are matched across releases by subject.
+function desktopReleaseNotes(
   upstreamBody: string,
   forkSubjects: ReadonlyArray<string>,
   previousForkSubjects: ReadonlyArray<string>,

@@ -89,7 +89,7 @@ on each machine. The fork adds a policy editor, [`apps/policy-editor`](../apps/p
 that keeps named policies, checks them with the server's own code, and serves
 them read-only to hosts. Each host's Nix configuration names the policy it
 follows, so a new environment starts with my settings, and a change reaches
-every host within about two minutes. The endpoint above is locked this way.
+every host within about ten minutes. The endpoint above is locked this way.
 
 <img src="assets/policy-editor.webp" alt="The policy editor's Voice section for the dotfiles policy: the Whisper endpoint URL, model and streaming URL are locked">
 
@@ -106,10 +106,12 @@ drives T3 Code. Its admin page is a dashboard of the paired servers.
 
 ### Open in Rex
 
-**Open in… → Rex** in the desktop app opens a thread's folder in
-[Rex](https://www.superlogical.com/rex/docs) on the Mac, with the shell running
-on the machine that hosts the project, local or remote. Each folder keeps one
-Rex session that any Mac returns to. See [Open in Rex](../docs/user/open-in-rex.md).
+Choosing Rex in the desktop app's **Open in…** menu makes it the button's
+target, as choosing an editor does. The button, or `mod+o`, then opens a
+thread's folder in [Rex](https://www.superlogical.com/rex/docs) on the Mac, with
+the shell running on the machine that hosts the project, local or remote. Each
+folder keeps one Rex session that any Mac returns to. See
+[Open in Rex](../docs/user/open-in-rex.md).
 
 ### Smaller changes
 
@@ -157,12 +159,12 @@ and moves `self-hosted-nightly` to `dev`, which starts the build. A build
 publishes only while its commit is still the branch head; otherwise the newer
 push publishes instead. From there:
 
-| Destination         | Gets                                    | How                                                                                                               | When                                                           |
-| ------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Cluster             | Hub, MCP, policy editor and push images | The build writes the `1.2.<run>` tag into clusters-work, and Argo CD rolls the apps                               | Minutes after the build                                        |
-| Every dotfiles host | `t3-server`                             | dotfiles' pin lane pins the commit once Cachix has both builds; hosts switch to it and restart the server         | After dotfiles CI                                              |
-| iPhone              | The app                                 | TestFlight `1.2.<run>`; client-only changes on `dev` also go [over the air](#trying-dev-before-it-ships)          | Every build                                                    |
-| Desktops            | The app                                 | Mac and Windows apps update themselves from this repository's prereleases; Linux takes the AppImage dotfiles pins | Once per upstream nightly; later commits wait for the next one |
+| Destination         | Gets                                    | How                                                                                                               | When                    |
+| ------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| Cluster             | Hub, MCP, policy editor and push images | The build writes the `1.2.<run>` tag into clusters-work, and Argo CD rolls the apps                               | Minutes after the build |
+| Every dotfiles host | `t3-server`                             | dotfiles' pin lane pins the commit once Cachix has both builds; hosts switch to it and restart the server         | After dotfiles CI       |
+| iPhone              | The app                                 | TestFlight `1.2.<run>`; client-only changes on `dev` also go [over the air](#trying-dev-before-it-ships)          | Every build             |
+| Desktops            | The app                                 | Mac and Windows apps update themselves from this repository's prereleases; Linux takes the AppImage dotfiles pins | Every build             |
 
 When the rebase or the build fails, nothing is published, so the last good
 build keeps serving, and T3 Code starts an agent run that repairs `dev`.
@@ -197,7 +199,7 @@ Each push to `dev`, and each release build, runs
 | -------- | -------------------- | ------------------------------ | ---------------------------------------------------- |
 | iPhone   | The app's JavaScript | The newest `ios/1.2.<run>` tag | After the reload the app offers                      |
 | Desktops | The renderer         | The newest desktop prerelease  | The windows reload; the bundled server keeps running |
-| Web hub  | The web client       | The newest promoted hub image  | After a page reload                                  |
+| Web hub  | The web client       | The newest deployed hub image  | After a page reload                                  |
 
 A bundle runs on its release's servers and native code, so it is published
 only when `dev` differs from that release's commit in client code alone: no
@@ -208,8 +210,8 @@ the run summary's `dev-ota:` line says which client was skipped and why.
 
 The workflow sends each archive to the OTA server's public API with
 [`ota-publish.sh`](../scripts/self-hosted/ota-publish.sh), a copy of the
-server's own client, in parts small enough for Cloudflare. It skips until the
-`OTA_PUBLISH_TOKEN` repository secret is set (clusters-work `docs/ota.md`).
+server's own client, in parts small enough for Cloudflare. It needs the
+`OTA_PUBLISH_TOKEN` repository secret (clusters-work `docs/ota.md`).
 
 ## Using it outside the fleet
 

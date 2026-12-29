@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="780" height="612" viewBox="0 0 780 612" role="img" aria-label="An upstream nightly or a merged promote pull request pushes self-hosted-nightly; self-hosted-build checks it and, if the commit is still the branch head, publishes to the cluster, every dotfiles host, the iPhone, and the desktop apps">
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="612" viewBox="0 0 780 612" role="img" aria-label="An upstream stable release or a merged promote pull request pushes self-hosted-nightly; self-hosted-build checks it and, if the commit is still the branch head, publishes to the cluster, every dotfiles host, the iPhone, and the desktop apps">
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path class="head" d="M0,0 L10,5 L0,10 z"/>
@@ -28,7 +28,7 @@
   <!-- What pushes self-hosted-nightly -->
   <rect class="box ext" x="10" y="10" width="200" height="60" rx="8"/>
   <text class="t" x="22" y="32">n8n watcher</text>
-  <text class="s" x="22" y="48">new upstream nightly? (10 min)</text>
+  <text class="s" x="22" y="48">new upstream stable release?</text>
   <text class="s" x="22" y="62">or “Run workflow” by hand</text>
 
   <rect class="box wf" x="265" y="10" width="250" height="60" rx="8"/>
@@ -78,7 +78,7 @@
   <rect class="box" x="392" y="286" width="368" height="50" rx="8"/>
   <text class="t m" x="404" y="306">desktop-*</text>
   <text class="s" x="476" y="306">Linux, Windows, signed macOS</text>
-  <text class="s" x="404" y="324">first build of each upstream nightly; later ones skip</text>
+  <text class="s" x="404" y="324">one release per commit, versioned like its t3-server</text>
 
   <path class="ln" d="M200,336 V352"/>
   <text class="lbl" x="206" y="349">yes</text>
@@ -96,7 +96,7 @@
   <text class="t m" x="30" y="390">promote-images</text><text class="s" x="30" y="406">tag 1.2.N; deploy writes</text><text class="s" x="30" y="420">it into clusters-work</text>
   <text class="t m" x="217" y="390">promote-pin</text><text class="s" x="217" y="406">tag pin/&lt;sha12&gt;, then notify</text><text class="s" x="217" y="420">starts the dotfiles pin lane</text>
   <text class="t m" x="404" y="390">ios-testflight</text><text class="s" x="404" y="406">archive, sign, upload</text><text class="s m" x="404" y="420">dev.whexy.t3code 1.2.N</text>
-  <text class="t m" x="591" y="390">publish-desktop</text><text class="s" x="591" y="406">a prerelease named after</text><text class="s" x="591" y="420">the upstream nightly</text>
+  <text class="t m" x="591" y="390">publish-desktop</text><text class="s" x="591" y="406">a prerelease tagged with</text><text class="s" x="591" y="420">the t3-server’s version</text>
 
   <!-- Devices -->
   <path class="ln" d="M108,428 V458" marker-end="url(#a)"/>

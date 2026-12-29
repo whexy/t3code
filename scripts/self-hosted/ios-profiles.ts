@@ -174,19 +174,16 @@ if (process.argv[1] === NodeURL.fileURLToPath(import.meta.url)) {
     archivedBundleIdentifiers(archive),
     await fetchProfiles(apiToken(ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH)),
   );
-  // Xcode 16 and later read the second directory; older tools read the first.
-  for (const directory of [
-    "Library/MobileDevice/Provisioning Profiles",
+  const directory = NodePath.join(
+    NodeOS.homedir(),
     "Library/Developer/Xcode/UserData/Provisioning Profiles",
-  ]) {
-    const path = NodePath.join(NodeOS.homedir(), directory);
-    NodeFS.mkdirSync(path, { recursive: true });
-    for (const profile of selected.values()) {
-      NodeFS.writeFileSync(
-        NodePath.join(path, `${profile.uuid}.mobileprovision`),
-        Buffer.from(profile.content, "base64"),
-      );
-    }
+  );
+  NodeFS.mkdirSync(directory, { recursive: true });
+  for (const profile of selected.values()) {
+    NodeFS.writeFileSync(
+      NodePath.join(directory, `${profile.uuid}.mobileprovision`),
+      Buffer.from(profile.content, "base64"),
+    );
   }
   NodeFS.writeFileSync(optionsPath, exportOptions(IOS_TEAM_ID, selected));
   for (const [identifier, profile] of selected) console.log(`${identifier}: ${profile.uuid}`);

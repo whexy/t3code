@@ -83,17 +83,23 @@ jobs:
           git config user.name "whexy-bot[bot]"
           git config user.email "315421218+whexy-bot[bot]@users.noreply.github.com"
           mkdir -p "$RUNNER_TEMP/scripts"
-          cp scripts/self-hosted/rebase.sh scripts/self-hosted/stable-release.ts "$RUNNER_TEMP/scripts/"
+          cp scripts/self-hosted/rebase.sh "$RUNNER_TEMP/scripts/"
           STATE_DIR="$RUNNER_TEMP/rebase" PUSH_URL="https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" \
             bash "$RUNNER_TEMP/scripts/rebase.sh"
 
       # GitHub may mark the promote pull request merged once its head is in
-      # the base; this closes it when it does not. Not worth a repair run.
+      # the base; this closes it when it does not. A pull request merged into dev
+      # since the promote still needs it. Not worth a repair run.
       - name: Close the promote pull request
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          dev="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dev" --jq .object.sha)"
+          if [[ "$dev" != "$(cat "$RUNNER_TEMP/rebase/result")" ]]; then
+            echo "dev moved to $dev after the promote; leaving the promote pull request open."
+            exit 0
+          fi
           gh pr list --repo "$GITHUB_REPOSITORY" --base self-hosted-nightly --head dev --state open \
             --json number --jq '.[].number' |
             while read -r number; do
@@ -114,7 +120,6 @@ jobs:
           REBASE_OUTCOME: ${{ steps.rebase.outcome }}
           TOKEN_OUTCOME: ${{ steps.token.outcome }}
         run: |
-          git rebase --abort 2> /dev/null || true
           state="$RUNNER_TEMP/rebase"
           start="$(cat "$state/start" 2> /dev/null || echo "$GITHUB_SHA")"
           tag="$(cat "$state/tag" 2> /dev/null || true)"
@@ -134,8 +139,7 @@ jobs:
 
           export T3_FAILURE_STAGE="$stage" T3_FAILURE_COMMIT="$start" T3_FAILURE_RELEASE_TAG="$tag"
           report="$RUNNER_TEMP/report-failure.ts"
-          if { git show "$start:scripts/self-hosted/report-failure.ts" > "$report" ||
-            cp scripts/self-hosted/report-failure.ts "$report"; } && node "$report" sync; then
+          if git show "$start:scripts/self-hosted/report-failure.ts" > "$report" && node "$report" sync; then
             exit 0
           fi
           echo "The report script did not report; posting the payload with curl."

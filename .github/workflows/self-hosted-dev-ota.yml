@@ -48,7 +48,6 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          HAS_OTA_PUBLISH_TOKEN: ${{ secrets.OTA_PUBLISH_TOKEN != '' }}
         run: node scripts/self-hosted/dev-ota.ts
 
   # The web-hub job's build; the bundle's root is what the hub image serves from /app/web.
@@ -69,14 +68,8 @@ jobs:
 
       - uses: ./.github/actions/setup-ci-deps
         with:
-          install: "false"
-
-      - name: Install
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
-        run: |
-          vp install --lockfile-only
-          vp install --frozen-lockfile --filter=@t3tools/scripts... --filter=@t3tools/web...
+          install-args: --frozen-lockfile --filter=@t3tools/scripts... --filter=@t3tools/web...
+          save-pnpm-store: "false"
 
       - name: Build
         env:
@@ -122,14 +115,8 @@ jobs:
 
       - uses: ./.github/actions/setup-ci-deps
         with:
-          install: "false"
-
-      - name: Install
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
-        run: |
-          vp install --lockfile-only
-          vp install --frozen-lockfile --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+          install-args: --frozen-lockfile --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+          save-pnpm-store: "false"
 
       - name: Build
         env:
@@ -182,12 +169,8 @@ jobs:
 
       - uses: ./.github/actions/setup-ci-deps
         with:
-          install: "false"
-
-      - name: Install
-        run: |
-          vp install --lockfile-only
-          vp install --frozen-lockfile --filter=@t3tools/mobile...
+          install-args: --frozen-lockfile --filter=@t3tools/mobile...
+          save-pnpm-store: "false"
 
       - id: fingerprint
         working-directory: apps/mobile
@@ -292,8 +275,9 @@ jobs:
           # Each artifact holds <platform>/, so one or several land the same way.
           merge-multiple: true
 
-      # ota-publish.sh is whexy/ota's scripts/ota-publish.sh at ac2526e, byte for
-      # byte. Change it there and copy it again.
+      # ota-publish.sh is whexy/ota's scripts/ota-publish.sh at ac2526e, except that
+      # publish() here counts `errors` apart from 202 polls. Make other changes there
+      # and copy it again, keeping that count until whexy/ota has it.
       - name: Publish
         if: steps.ready.outputs.platforms != ''
         env:

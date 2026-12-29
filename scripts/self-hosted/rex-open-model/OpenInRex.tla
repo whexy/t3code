@@ -1,7 +1,7 @@
 ----------------------------- MODULE OpenInRex -----------------------------
 (***************************************************************************)
 (* "Open in Rex": the session lifecycle of one worktree on one host.      *)
-(* Server: apps/server/src/rex/RexSessions.ts; client: RexOpenInItem.tsx  *)
+(* Server: apps/server/src/rex/RexSessions.ts; client: useRexOpenIn.ts    *)
 (* and apps/desktop/src/rex/select.ts. The verify skill maps every action *)
 (* to its function.                                                        *)
 (*                                                                         *)
@@ -56,7 +56,7 @@ CONSTANTS
   MaxEarlyDrops,  \* Rex drops before a poll could see the app own the size
   MaxUnattended,  \* selects that succeed without the app claiming the size (nobody at the Mac)
   MaxWatches,     \* apps joining a session's `desired` list unasked (matters only once an owner disconnects)
-  \* Design choices. FALSE everywhere is the design as approved.
+  \* Design choices.
   Holders,              \* reuse of a pending session joins it with its own lease; abandon and expiry end only that click's hold
   TakeoverCheck,        \* before killing, read the block's size owner; an app owning it counts as confirmed
   AbandonOnlyOnFailure, \* an inconclusive select (timed out, or "not found") reports nothing; only a definite failure abandons

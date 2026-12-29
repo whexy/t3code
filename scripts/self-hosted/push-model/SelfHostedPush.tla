@@ -8,8 +8,9 @@
 (* One thread per host. Phases are the aggregate row phases reduced to     *)
 (* what changes the card or an alert: none (no row), run (starting,        *)
 (* running, stale), ask (waiting_for_approval, waiting_for_input), done    *)
-(* (completed, failed). Code anchors are in .agents/skills/                *)
-(* verify-self-hosted-push/SKILL.md.                                       *)
+(* (completed, failed). ask2 is another request in the phase ask: the      *)
+(* thread waits on something new and never left the phase. Code anchors    *)
+(* are in .agents/skills/verify-self-hosted-push/SKILL.md.                 *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences, FiniteSets
 
@@ -17,6 +18,7 @@ CONSTANTS
     Hosts,              \* fleet hosts, one thread each
     MaxChanges,         \* phase changes per thread
     MaxTouches,         \* same-phase changes (a title or model change) the hosts still publish
+    NewRequests,        \* an asking thread may move on to another request without leaving the phase
     MaxCrashes,         \* t3-push process crashes or restarts
     MaxApnsFailures,    \* APNs sends that fail or time out
     MaxTimeouts,        \* host publishes abandoned after 10 seconds
@@ -33,25 +35,27 @@ CONSTANTS
     AlertsNeedNotifications,   \* nothing rings while notifications are off
     NotifyFromPublishedThread, \* a notification comes from an owed publish, not the aggregate's first row
     NotifyOncePerPhase,        \* a thread's phase rings once: card alerts and notifications both mark it
+    RingPerRequest,            \* a mark is for one request, so another request in the same phase rings
     EndIsFinal,                \* from its first send an end is final: no card, resend it until APNs takes it
     ReplayAlertsFromBaseline,  \* a replay alerts like any delivery, against the persisted sent baseline
     AlertEveryEnteringRow      \* a card update alerts and marks every row entering ask or done, in one alert
 
 Boot     == <<"boot", 0>>   \* a delivery not caused by a publish: registration replay, sweep or startup
 Unknown  == "unknown"       \* no acknowledged state: the next publish always sends
-Phases   == {"none", "run", "ask", "done"}
-Alerting == {"ask", "done"}
+Phases   == {"none", "run", "ask", "ask2", "done"}
+Alerting == {"ask", "ask2", "done"}
+PhaseOf(p) == IF p = "ask2" THEN "ask" ELSE p
 NoRows   == [h \in Hosts |-> "none"]
 NoSers   == [h \in Hosts |-> 0]
 AllNone(r) == \A h \in Hosts : r[h] = "none"
 \* Rows that move into an alerting phase (alertForAttentionTransition, alertForNewlyTerminal).
-Entering(prev, next) == {h \in Hosts : next[h] \in Alerting /\ prev[h] # next[h]}
+Entering(prev, next) == {h \in Hosts : next[h] \in Alerting /\ PhaseOf(prev[h]) # PhaseOf(next[h])}
 \* The rows a card update alerts (cardDelivery.ts alertedRows). Without AlertEveryEnteringRow,
 \* upstream's alertForAttentionTransition ?? alertForNewlyTerminal: a completion in the same
 \* update as a new approval neither rings nor is marked.
 Alerted(prev, next) ==
     LET entering == Entering(prev, next)
-        asks == {h \in entering : next[h] = "ask"}
+        asks == {h \in entering : PhaseOf(next[h]) = "ask"}
     IN IF ~AlertEveryEnteringRow /\ asks # {} THEN asks ELSE entering
 Range(s) == {s[i] : i \in DOMAIN s}
 Without(s, h) == SelectSeq(s, LAMBDA x : x # h)
@@ -128,7 +132,10 @@ Init ==
 \* and cancels the retry budget (enqueueThreadPublish -> cancelPublishRetry).
 ThreadChanges(h) ==
     /\ changes[h] < MaxChanges
-    /\ \E p \in Phases \ {truth[h]} : truth' = [truth EXCEPT ![h] = p]
+    /\ \E p \in Phases \ {truth[h]} :
+        /\ p = "ask2" => NewRequests /\ truth[h] = "ask"
+        /\ truth[h] = "ask2" => p # "ask"
+        /\ truth' = [truth EXCEPT ![h] = p]
     /\ changes' = [changes EXCEPT ![h] = @ + 1]
     /\ pending' = [pending EXCEPT ![h] = TRUE]
     /\ attempts' = [attempts EXCEPT ![h] = 0]
@@ -189,9 +196,10 @@ HostTimesOut(h) ==
 PushStoresPublish(h) ==
     /\ up /\ req[h] = "sent"
     /\ LET moved == sentPhase[h] # rows[h]
+           unmarks == IF RingPerRequest THEN moved ELSE PhaseOf(sentPhase[h]) # PhaseOf(rows[h])
        IN /\ rows' = [rows EXCEPT ![h] = sentPhase[h]]
           /\ rowSer' = IF moved THEN [rowSer EXCEPT ![h] = @ + 1] ELSE rowSer
-          /\ noted' = IF moved THEN [noted EXCEPT ![h] = FALSE] ELSE noted
+          /\ noted' = IF unmarks THEN [noted EXCEPT ![h] = FALSE] ELSE noted
           /\ lastStored' = IF moved /\ ~NotifyFromPublishedThread THEN h ELSE lastStored
     /\ queued' = queued \cup {<<h, stamp[h]>>}
     /\ owedQ' = IF NotifyFromPublishedThread THEN Append(Without(owedQ, h), h) ELSE owedQ
@@ -225,7 +233,7 @@ Finish(j) ==
          /\ UNCHANGED queued
 
 \* ---- t3-push delivery (Push.ts prepare): read every row, choose the card update
-\* (chooseLiveActivityDelivery) with its alerts; without a card, take the owed
+\* (chooseDelivery) with its alerts; without a card, take the owed
 \* notifications in publish order until one rings. Reading rows and starting the
 \* HTTP/2 request is one step: no await separates them.
 PushStartsDelivery ==
@@ -246,15 +254,17 @@ PushStartsDelivery ==
                     ELSE "update"
             cardRowsSent == IF card = "end" THEN NoRows ELSE agg
             alerts == IF card = "update" /\ lastKind = "agg" /\ (ReplayAlertsFromBaseline \/ ~replay) /\ mayRing
-                      THEN Alerted(IF WriteAheadSend THEN alertBase ELSE lastRows, agg)
+                      THEN {h \in Alerted(IF WriteAheadSend THEN alertBase ELSE lastRows, agg) :
+                                ~(NotifyOncePerPhase /\ noted[h])}
                       ELSE {}
             Rings(h) == agg[h] \in Alerting /\ mayRing /\ (NotifyOncePerPhase => ~noted[h])
             \* notificationForPublish over DeviceQueue.owed (takeNotification)
             ringing == {i \in DOMAIN owedQ : Rings(owedQ[i])}
             first == IF ringing = {} THEN 0 ELSE Min(ringing)
-            \* Before the fix: chooseDelivery fell back to notificationForAggregate, which
-            \* takes the aggregate's first row: needs input, else running, else the newest done.
-            firstRow == IF \E h \in Hosts : agg[h] = "ask" THEN Pick({h \in Hosts : agg[h] = "ask"})
+            \* Before the fix: chooseDelivery fell back to a notification for the
+            \* aggregate's first row: needs input, else running, else the newest done.
+            firstRow == IF \E h \in Hosts : PhaseOf(agg[h]) = "ask"
+                        THEN Pick({h \in Hosts : PhaseOf(agg[h]) = "ask"})
                         ELSE IF \E h \in Hosts : agg[h] = "run" THEN Pick({h \in Hosts : agg[h] = "run"})
                         ELSE IF lastStored # "none" /\ agg[lastStored] = "done" THEN lastStored
                         ELSE Pick({h \in Hosts : agg[h] = "done"})

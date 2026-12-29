@@ -10,11 +10,11 @@
 # DROPPED (optional commits on the target that dev removed on purpose).
 set -euo pipefail
 
-branch="${BRANCH:-dev}"
-target="${TARGET:-self-hosted-nightly}"
+branch=dev
+target=self-hosted-nightly
 upstream_url="${UPSTREAM_URL:-https://github.com/pingdotgg/t3code.git}"
-scripts="$(cd "$(dirname "$0")" && pwd)"
 state_dir="${STATE_DIR:?}"
+removed="${DROPPED:-}"
 mkdir -p "$state_dir"
 
 stable="" tag="" start="" result="" state="" promote=""
@@ -33,7 +33,7 @@ budget=apps/server/src/provider/agentContextBudget.json
 # them conflicts on nearly every rebase. Each resolves mechanically; any other
 # conflicted file leaves the rebase stopped for a repair run.
 resolve_generated() {
-  local conflicted file
+  local conflicted file merged
   conflicted="$(git diff --name-only --diff-filter=U)"
   [[ -n "$conflicted" ]] || return 1
   while read -r file; do
@@ -41,10 +41,14 @@ resolve_generated() {
       # PIN rewrites both.
       nix/sources.json) git checkout --theirs -- "$file" ;;
       pnpm-lock.yaml) git checkout --ours -- "$file" ;;
-      # Measured byte counts: the fork commit's change applies on top of upstream's.
+      # Measured byte counts: the fork commit's change applies on top of upstream's,
+      # which may have keys the fork commit never saw.
       "$budget")
-        jq --argjson base "$(git show ":1:$file")" --argjson fork "$(git show ":3:$file")" \
-          'with_entries(.value += $fork[.key] - $base[.key])' <(git show ":2:$file") > "$file"
+        merged="$(jq --argjson base "$(git show ":1:$file")" --argjson fork "$(git show ":3:$file")" \
+          'if ($fork | keys) != ($base | keys) then error("the fork commit adds or removes a key") end
+          | with_entries(if $base[.key] then .value += $fork[.key] - $base[.key] else . end)' \
+          <(git show ":2:$file"))" || return 1
+        printf '%s\n' "$merged" > "$file"
         ;;
       *) return 1 ;;
     esac
@@ -55,7 +59,7 @@ resolve_generated() {
 rebase_onto() {
   # Git 2.45+ writes `pick <sha> # <subject>`, older versions omit the `# `.
   GIT_SEQUENCE_EDITOR="sed -i -E '/^pick [0-9a-f]+ (# )?chore\\(nix\\): pin sources /s/^pick/drop/'" \
-    git rebase -i --onto "$1" "$2" && return 0
+    git rebase -i --empty=drop --onto "$1" "$2" && return 0
   while resolve_generated; do
     GIT_EDITOR=true git rebase --continue && return 0
   done
@@ -73,7 +77,7 @@ for attempt in 1 2; do
   git checkout -q --detach "$start"
 
   stable="${TAG:-}"
-  if [[ -z "$stable" ]]; then stable="$(node "$scripts/stable-release.ts")"; fi
+  if [[ -z "$stable" ]]; then stable="$(gh api repos/pingdotgg/t3code/releases/latest --jq .tag_name)"; fi
   record tag "$stable"
   # Upstream cuts each stable release from a nightly. The fork pins that
   # nightly's tag, whose version keeps the fleet on the nightly update track
@@ -121,10 +125,6 @@ for attempt in 1 2; do
   fi
   result="$(git rev-parse HEAD)"
   record result "$result"
-  if [[ "$result" == "$start" ]]; then
-    state="NOOP(current)"
-    break
-  fi
 
   enter push
   if output="$(git push --force-with-lease="$branch:$start" "${PUSH_URL:?}" "HEAD:refs/heads/$branch" 2>&1)"; then
@@ -159,7 +159,7 @@ stray="$(
     <(git log --no-merges --format='%H %ae %at %s' --invert-grep \
       --grep='^chore(nix): pin sources for ' "$promoted" --not "$start")
 )"
-dropped="$(for commit in ${DROPPED//,/ }; do git rev-parse --verify "$commit^{commit}" || exit 1; done)"
+dropped="$(for commit in ${removed//,/ }; do git rev-parse --verify "$commit^{commit}" || exit 1; done)"
 stray="$(grep -vxF -f <(printf '%s\n' "$dropped") <<< "$stray" || true)"
 if [[ -n "$stray" ]]; then
   echo "$target has commits $branch never had; land them on $branch first:" >&2

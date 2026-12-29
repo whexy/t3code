@@ -58,17 +58,6 @@ mv "$cache/files.new" "$cache/files"
 
 # Each edit names an exact piece of source. A rebase that changes one fails
 # here rather than building an app that shares the installed app's state.
-patched=(
-  apps/desktop/package.json
-  apps/desktop/src/app/DesktopEnvironment.ts
-  apps/desktop/src/app/DesktopStatePaths.ts
-  apps/desktop/src/app/DesktopUserData.ts
-  assets/prod/black-macos-1024.png
-  scripts/build-desktop-artifact.ts
-)
-for file in "${patched[@]}"; do
-  cp "$root/$file" "$src/$file"
-done
 replace() {
   # shellcheck disable=SC2016 # The ${...} are JavaScript's.
   node -e '
@@ -129,12 +118,9 @@ app="$(find "$out" -maxdepth 2 -name "$app_name.app" -print -quit)"
 
 # A stable identity keeps keychain and privacy grants across updates; an ad-hoc
 # signature changes with every build.
-identity="${T3_DESKTOP_DEV_SIGN_IDENTITY:-}"
-if [ -z "$identity" ]; then
-  identities="$(security find-identity -v -p codesigning |
-    sed -nE 's/^ *[0-9]+\) ([0-9A-F]{40}) "Apple Development:.*/\1/p')"
-  identity="${identities%%$'\n'*}"
-fi
+identities="$(security find-identity -v -p codesigning |
+  sed -nE 's/^ *[0-9]+\) ([0-9A-F]{40}) "Apple Development:.*/\1/p')"
+identity="${identities%%$'\n'*}"
 if [ -z "$identity" ]; then
   echo "No Apple Development identity; signing ad hoc, so macOS asks for keychain access after each update." >&2
   identity=-

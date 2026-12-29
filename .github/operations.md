@@ -1,18 +1,16 @@
 # Operating the fork
 
 Procedures and traps for keeping [whexy/t3code](README.md)'s pipeline
-running. The pipeline itself is in
-[`self-hosted-rebase.yml`](workflows/self-hosted-rebase.yml),
-[`self-hosted-build.yml`](workflows/self-hosted-build.yml),
-[`self-hosted-promote-pr.yml`](workflows/self-hosted-promote-pr.yml) and
-[`scripts/self-hosted`](../scripts/self-hosted).
+running. The pipeline itself is in the `self-hosted-*`
+[workflows](workflows) and [`scripts/self-hosted`](../scripts/self-hosted).
 
 ## Workflows
 
-Only the three `self-hosted-*` workflows are enabled. Upstream's workflow files
-come back with every rebase, so they stay in the repository and are disabled in
-GitHub instead. A disabled workflow can still be called, which is how the build
-uses upstream's [`release-desktop.yml`](workflows/release-desktop.yml).
+Only the `self-hosted-*` workflows are meant to be enabled. Upstream's workflow
+files come back with every rebase, so they stay in the repository and are
+disabled in GitHub instead. A disabled workflow can still be called, which is
+how the build uses upstream's
+[`release-desktop.yml`](workflows/release-desktop.yml).
 
 Retry a failed build with "Run workflow" on the branch head, never "Re-run":
 a re-run reuses the run number, and the publishing jobs refuse it. When only
@@ -47,17 +45,12 @@ new TestFlight build. Without the secret, push stays off.
 ### Over-the-air updates
 
 The app takes JavaScript updates from `ota.clusters.work` (app `t3code`;
-operating the server is clusters-work's `docs/ota.md`). Builds follow channel
-`production`, where nothing is published, so they run their own bundle. Turning
-on Settings → About → Dev updates moves one phone to channel `dev`, which
-[`self-hosted-dev-ota.yml`](workflows/self-hosted-dev-ota.yml) fills from each
-push to `dev`; see [Trying `dev` before it ships](README.md#trying-dev-before-it-ships).
-Turning it off returns to the build's bundle at the next launch.
+operating the server is clusters-work's `docs/ota.md`). Builds run their own
+bundle unless [Dev updates](README.md#trying-dev-before-it-ships) is on, and
+turning it off returns to that bundle at the next launch.
 
-An update reaches only builds with the same runtime version, `1.2.<run>` of
-the TestFlight build. The workflow publishes for the newest `ios/1.2.<run>` tag
-only when `dev`'s native fingerprint equals the one that tag records, so a
-native change waits for the next TestFlight build.
+An update reaches only builds with the same runtime version, the TestFlight
+build's `1.2.<run>`.
 
 ### Mac runner
 
@@ -79,7 +72,7 @@ compilation cache. Desktop staging starts with a fresh cache each week.
 
 ### iOS signing
 
-The job skips until these repository secrets exist:
+The job fails without these repository secrets:
 
 | Secret                 | Value                                                                  |
 | ---------------------- | ---------------------------------------------------------------------- |
@@ -107,13 +100,12 @@ to provision. A build reaches internal testers without review.
 
 ## Desktop app
 
-The app keeps upstream's version, because clients compare nightly build
-numbers with the servers' and the fleet's servers carry upstream's. So there is
-one prerelease per upstream nightly, tagged with the bare version such as
-`0.1.8-nightly.20261108.4380`, and later commits on the same nightly ship with
-the next one. A build made here points its updater at this repository's
-releases, so an installed app updates from them with no configuration. The
-newest 10 releases are kept.
+The app takes the version of the `t3-server` from the same commit, because
+clients compare it with the servers'. That is upstream's nightly plus the
+commit time, such as `0.1.18-nightly.20261226.6805.20261228193116`, so each
+published commit gets its own prerelease, tagged with that version. A build
+made here points its updater at this repository's releases, so an installed app
+updates from them with no configuration. The newest 10 releases are kept.
 
 It has no T3 Connect sign-in. The Windows installer is unsigned: SmartScreen
 warns on the first install, and updates install without a signature check. It
@@ -125,9 +117,9 @@ keychain has to be entered again.
 
 ### macOS signing
 
-A Mac app updates itself only when it is signed with a Developer ID, so the
-macOS job skips until the signing secrets and variables below exist. Until
-then a release carries Linux and Windows only.
+A Mac app updates itself only when it is signed with a Developer ID, so
+`desktop-plan` fails, and no desktop app is released, while a signing secret or
+variable below is missing.
 
 | Secret or variable                         | Value                                                                                         |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------- |
@@ -140,7 +132,4 @@ then a release carries Linux and Windows only.
 | `MACOS_NOTARIZE` (variable)                | `false`, so the build leaves notarizing to the job after it                                   |
 
 A Linux job notarizes the signed app after the build, with the iOS job's
-`ASC_*` key and up to four attempts, so Apple being unreachable costs minutes
-rather than a rebuild. The ticket is not stapled: the app's updater and
-dotfiles' install never ask Gatekeeper, and Gatekeeper checks a downloaded app
-with Apple online.
+`ASC_*` key.

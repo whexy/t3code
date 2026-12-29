@@ -81,14 +81,18 @@ function runRebase(options: Options = {}) {
     const upGit = at(up);
     upGit("init", "-q", "-b", "main");
     writer(up)("package.json", '{"packageManager":"pnpm@1.2.3"}\n');
-    for (const [file, tags, mcp] of [
-      ["a.txt", [older, olderStable], 100],
-      ["b.txt", ["v0.0.2-nightly.20261102.1", newer, newerStable], 110],
-      ["c.txt", ["v0.0.3-nightly.20261103.3"], 120],
+    for (const [file, tags, sizes] of [
+      ["a.txt", [older, olderStable], { claude: 5, mcp: 100 }],
+      [
+        "b.txt",
+        ["v0.0.2-nightly.20261102.1", newer, newerStable],
+        { claude: 5, mcp: 110, skills: 7 },
+      ],
+      ["c.txt", ["v0.0.3-nightly.20261103.3"], { claude: 5, mcp: 120, skills: 7 }],
     ] as const) {
       writer(up)(file, `${file}\n`);
       writer(up)("pnpm-lock.yaml", `lock ${file}\n`);
-      writer(up)(budget, `{\n  "claude": 5,\n  "mcp": ${mcp}\n}\n`);
+      writer(up)(budget, `${JSON.stringify(sizes, null, 2)}\n`);
       upGit("add", ".");
       upGit("commit", "-qm", `upstream ${file}`);
       for (const tag of tags) upGit("tag", tag);
@@ -166,7 +170,7 @@ function runRebase(options: Options = {}) {
         STATE_DIR: stateDir,
         ORIGIN: origin,
         RACE: options.race ?? "",
-        DROPPED: options.dropStray ? strayCommit : "",
+        DROPPED: options.dropStray ? strayCommit : undefined,
       },
     });
     const read = (name: string) =>
@@ -243,7 +247,19 @@ it("resolves lockfile and context budget conflicts mechanically", () => {
   });
   expect(result).toMatchObject({ status: 0, state: "PUSHED" });
   expect(result.lock).toBe(`lock b.txt\n${regenerated}`.trim());
-  expect(JSON.parse(result.budget)).toEqual({ claude: 5, mcp: 113 });
+  expect(JSON.parse(result.budget)).toEqual({ claude: 5, mcp: 113, skills: 7 });
+});
+
+it("drops a fork commit the release already contains", () => {
+  const result = runRebase({
+    forkCommits: (git, write) => {
+      write("b.txt", "b.txt\n");
+      git("add", "b.txt");
+      git("commit", "-qm", "fix: backported from upstream");
+    },
+  });
+  expect(result).toMatchObject({ status: 0, state: "PUSHED", promote: "pushed", nightly: "dev" });
+  expect(result.origin).not.toContain("fix: backported from upstream");
 });
 
 it("fails at rebase on any other conflict, pushing nothing", () => {

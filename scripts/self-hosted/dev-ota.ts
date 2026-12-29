@@ -129,8 +129,9 @@ export async function resolveIos(api: Api): Promise<Target | null> {
   };
 }
 
-// The hub image takes 1.2.<run_number> in promote-images; promote-pin tags
-// the commit pin/<sha12> in the same run, which keeps it fetchable.
+// The hub runs 1.2.<run_number> once the build's deploy job has written that
+// tag; promote-images also succeeds in a superseded run, without tagging.
+// promote-pin tags the commit pin/<sha12>, which keeps it fetchable.
 export async function resolveWeb(api: Api): Promise<Target | null> {
   const { workflow_runs: runs } = (await api(
     "actions/workflows/self-hosted-build.yml/runs?branch=self-hosted-nightly&per_page=30",
@@ -139,15 +140,13 @@ export async function resolveWeb(api: Api): Promise<Target | null> {
       readonly id: number;
       readonly run_number: number;
       readonly head_sha: string;
-      readonly event: string;
     }>;
   };
   for (const run of runs.toSorted((a, b) => b.run_number - a.run_number)) {
-    if (run.event === "pull_request") continue;
     const { jobs } = (await api(`actions/runs/${run.id}/jobs?filter=latest&per_page=100`)) as {
       readonly jobs: ReadonlyArray<{ readonly name: string; readonly conclusion: string | null }>;
     };
-    if (jobs.some((job) => job.name === "promote-images" && job.conclusion === "success")) {
+    if (jobs.some((job) => job.name === "deploy" && job.conclusion === "success")) {
       return { runtimeVersion: `1.2.${run.run_number}`, commit: run.head_sha };
     }
   }
@@ -171,14 +170,9 @@ export async function resolveDesktop(api: Api): Promise<Target | null> {
     .at(0);
   if (!newest) return null;
   const ref = (await api(`git/ref/tags/${encodeURIComponent(newest.tag_name)}`)) as {
-    readonly object: { readonly sha: string; readonly type: string };
+    readonly object: { readonly sha: string };
   };
-  const commit =
-    ref.object.type === "tag"
-      ? ((await api(`git/tags/${ref.object.sha}`)) as { readonly object: { readonly sha: string } })
-          .object.sha
-      : ref.object.sha;
-  return { runtimeVersion: newest.tag_name, commit };
+  return { runtimeVersion: newest.tag_name, commit: ref.object.sha };
 }
 
 const git = (...args: ReadonlyArray<string>) =>
@@ -192,18 +186,12 @@ function changedSince(commit: string) {
 export async function plan(
   api: Api,
   diff: (commit: string) => ReadonlyArray<string>,
-  missingSecrets: ReadonlyArray<string>,
 ): Promise<Record<Platform, Decision>> {
-  if (missingSecrets.length > 0) {
-    const skipped = { publish: false, reason: `${missingSecrets.join(", ")} not set` } as const;
-    return { ios: skipped, desktop: skipped, web: skipped };
-  }
   const [ios, desktop, web] = await Promise.all([
     resolveIos(api),
     resolveDesktop(api),
     resolveWeb(api),
   ]);
-  const targets = { ios, desktop, web };
   const diffs = new Map<string, ReadonlyArray<string>>();
   const changed = (target: Target | null) => {
     if (!target) return [];
@@ -211,19 +199,17 @@ export async function plan(
     return diffs.get(target.commit)!;
   };
   return {
-    ios: decide("ios", targets.ios, changed(targets.ios)),
-    desktop: decide("desktop", targets.desktop, changed(targets.desktop)),
-    web: decide("web", targets.web, changed(targets.web)),
+    ios: decide("ios", ios, changed(ios)),
+    desktop: decide("desktop", desktop, changed(desktop)),
+    web: decide("web", web, changed(web)),
   };
 }
 
 if (process.argv[1] === NodeURL.fileURLToPath(import.meta.url)) {
   const env = process.env;
-  const missing = ["OTA_PUBLISH_TOKEN"].filter((name) => env[`HAS_${name}`] !== "true");
   const decisions = await plan(
     githubApi(env.GITHUB_REPOSITORY ?? "whexy/t3code", env.GH_TOKEN),
     changedSince,
-    missing,
   );
   const result = {
     commit: git("rev-parse", "HEAD"),

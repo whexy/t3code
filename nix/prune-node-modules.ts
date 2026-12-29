@@ -6,7 +6,9 @@ import * as NodePath from "node:path";
 
 import { isRuntimeExternalCliDependency } from "../scripts/lib/cli-external-packages.ts";
 
-const root = NodePath.resolve(process.argv[2] ?? "");
+const deployDir = process.argv[2];
+if (!deployDir) throw new Error("Usage: prune-node-modules.ts <deploy-dir>");
+const root = NodePath.resolve(deployDir);
 const modules = NodePath.join(root, "node_modules");
 const store = NodePath.join(modules, ".pnpm");
 

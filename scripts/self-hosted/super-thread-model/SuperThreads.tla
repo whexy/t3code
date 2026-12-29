@@ -41,7 +41,7 @@ CONSTANTS
     MaxMoves,       \* group changes a person makes (add O, take a member out, move S out)
     E2GroupsOn,              \* Thread groups is on in E2 (E1 must have it for a super thread)
     CreateInGroup,           \* a local launch creates the thread already in SG (thread.create's group)
-    LaunchOnlyMembership,    \* no fork code but a launch in the group writes SG on a thread
+    LaunchOnlyMembership,    \* only group launches write SG in fork code (bar a person's coordinator handoff)
     ExcludeDelegates,        \* subagents never join
     CoordinatorRejoins,      \* a launch by the group puts S back in SG before it creates the thread
     ReplayRemoteLaunch,      \* a remote launch is written down before it goes; E1 replays it, and its join, until it lands
@@ -55,7 +55,6 @@ Threads  == {"S", "L", "L2", "R", "R2", "D", "O"}
 Locals   == {"L", "L2"}               \* launched here: t3_thread_launch or create_threads
 Remotes  == {"R", "R2"}               \* launched in E2 through a forwarded t3_thread_launch
 Children == Locals \cup Remotes       \* what the group launches
-Active   == {"S", "L", "L2", "R", "R2", "D", "O"} \* threads whose runs the model plays out
 Env(t)   == IF t \in Remotes THEN "E2" ELSE "E1"
 GroupsOn(e) == e = "E1" \/ E2GroupsOn
 \* The thread an agent's retry starts after an E1 crash replaced its provider session.
@@ -79,7 +78,6 @@ VARIABLES
     touched,    \* ghost: threads whose group a person decided
     launched,   \* ghost: S has started a launch
     coordOut,   \* ghost: a person moved S out of SG and no launch has put it back since
-    headerTouched, \* ghost: unsettling S changed a member
     owed,       \* members whose outcome E1 has yet to turn into a wake of S
     queuedWake, \* wake runs queued on S behind its current run
     wakes,      \* member outcomes reported so far
@@ -90,7 +88,7 @@ VARIABLES
 
 vars == <<exists, settled, phase, group, lpc, pending, rpc, retries, crashes, msgs, outages,
           adopts, cascades, moves, reach2, cstate, targets, touched, launched, coordOut,
-          headerTouched, owed, queuedWake, wakes, badWake, unheard, alarm, rings>>
+          owed, queuedWake, wakes, badWake, unheard, alarm, rings>>
 
 TypeOK ==
     /\ exists \in [Threads -> BOOLEAN]
@@ -119,7 +117,6 @@ Init ==
     /\ reach2 = TRUE
     /\ cstate = "idle" /\ targets = {}
     /\ touched = {} /\ launched = FALSE /\ coordOut = FALSE
-    /\ headerTouched = FALSE
     /\ owed = {} /\ queuedWake = 0 /\ wakes = 0 /\ badWake = FALSE /\ unheard = FALSE
     /\ alarm = FALSE /\ rings = 0
 
@@ -144,7 +141,7 @@ Create(c, g) ==
               \/ UNCHANGED phase
 
 wvars == <<owed, queuedWake, wakes, badWake, unheard, alarm, rings>>
-cvars == <<cascades, cstate, targets, headerTouched, wvars>>
+cvars == <<cascades, cstate, targets, wvars>>
 rvars == <<pending, rpc>>
 pvars == <<moves, touched, coordOut>>
 
@@ -193,15 +190,19 @@ RemotePending(c) ==
                    adopts, reach2, launched>> /\ UNCHANGED pvars /\ UNCHANGED cvars
 
 \* The forwarded launch runs on E2, which creates the thread ungrouped; E1 learns its id only from
-\* the result. A call that fails may still have made the thread there, so its pending launch stays.
+\* the result. A call whose answer is lost may still have made the thread there, so its pending
+\* launch stays. E2 may refuse one it never accepted (a missing base ref): that ends the pending
+\* launch if this call wrote it down, and leaves the one an earlier call wrote down.
 RemoteLaunch(c) ==
     /\ c \in Remotes /\ lpc[c] = "step1" /\ (ReplayRemoteLaunch => c \in pending)
     /\ IF reach2
-         THEN /\ Create(c, "none") /\ lpc' = [lpc EXCEPT ![c] = "step2"]
-         ELSE /\ lpc' = [lpc EXCEPT ![c] = "failed"]
+         THEN \/ Create(c, "none") /\ lpc' = [lpc EXCEPT ![c] = "step2"] /\ UNCHANGED pending
+              \/ /\ ~exists[c] /\ lpc' = [lpc EXCEPT ![c] = "failed"]
+                 /\ pending' \in {pending, pending \ {c}} /\ UNCHANGED <<exists, phase, group>>
+         ELSE /\ lpc' = [lpc EXCEPT ![c] = "failed"] /\ UNCHANGED pending
               /\ \/ Create(c, "none")
                  \/ UNCHANGED <<exists, phase, group>>
-    /\ UNCHANGED <<settled, pending, rpc, retries, crashes, msgs, outages, adopts, reach2,
+    /\ UNCHANGED <<settled, rpc, retries, crashes, msgs, outages, adopts, reach2,
                    launched>> /\ UNCHANGED pvars
     /\ UNCHANGED cvars
 
@@ -289,6 +290,7 @@ DelegateTask ==
     /\ UNCHANGED pvars /\ UNCHANGED cvars /\ UNCHANGED rvars
 
 \* Only possible without LaunchOnlyMembership: fork code that writes SG on a thread no launch made.
+\* A person's coordinator handoff (thread.group.coordinate) does write it, and is not modelled.
 Adopt ==
     /\ ~LaunchOnlyMembership /\ adopts < 1 /\ group["O"] = "none"
     /\ adopts' = adopts + 1
@@ -328,12 +330,12 @@ MoveCoordinator ==
 \* settledOverride; ThreadSettlementService auto-settles idle threads).
 \* ---------------------------------------------------------------------------
 Message(t) ==
-    /\ t \in Active /\ exists[t] /\ msgs < MaxMessages
+    /\ exists[t] /\ msgs < MaxMessages
     /\ msgs' = msgs + 1
     /\ phase' = [phase EXCEPT ![t] = "working"]
     /\ settled' = [settled EXCEPT ![t] = FALSE]
     /\ UNCHANGED <<exists, group, lpc, retries, crashes, outages, adopts, reach2,
-                   launched, cascades, cstate, targets, headerTouched>>
+                   launched, cascades, cstate, targets>>
     /\ UNCHANGED pvars /\ UNCHANGED wvars /\ UNCHANGED rvars
 
 \* Who hears a member's outcome. Here: with WakeByGroup, the watch reads the member's group;
@@ -356,31 +358,31 @@ Report(t) ==
            /\ UNCHANGED <<owed, wakes>>
 
 Progress(t) ==
-    /\ t \in Active /\ exists[t] /\ phase[t] # "idle"
+    /\ exists[t] /\ phase[t] # "idle"
     /\ phase' = [phase EXCEPT ![t] = IF @ = "input" THEN "working" ELSE "input"]
     /\ IF phase[t] = "working" THEN Report(t) ELSE UNCHANGED <<owed, wakes, unheard>>
     /\ UNCHANGED <<exists, settled, group, lpc, retries, crashes, msgs, outages, adopts, reach2,
                    launched, queuedWake, badWake, alarm, rings>>
-    /\ UNCHANGED <<cascades, cstate, targets, headerTouched>>
+    /\ UNCHANGED <<cascades, cstate, targets>>
     /\ UNCHANGED pvars /\ UNCHANGED rvars
 
 Finish(t) ==
-    /\ t \in Active /\ exists[t] /\ phase[t] = "working"
+    /\ exists[t] /\ phase[t] = "working"
     /\ phase' = [phase EXCEPT ![t] = "idle"]
     /\ Report(t)
     /\ UNCHANGED <<exists, settled, group, lpc, retries, crashes, msgs, outages, adopts, reach2,
                    launched, queuedWake, badWake, alarm, rings>>
-    /\ UNCHANGED <<cascades, cstate, targets, headerTouched>>
+    /\ UNCHANGED <<cascades, cstate, targets>>
     /\ UNCHANGED pvars /\ UNCHANGED rvars
 
 \* Settling S, by hand or automatically, cancels its queued automatic runs (thread.settle).
 AutoSettle(t) ==
-    /\ t \in Active \ {"O"} /\ exists[t] /\ phase[t] = "idle" /\ ~settled[t]
+    /\ t # "O" /\ exists[t] /\ phase[t] = "idle" /\ ~settled[t]
     /\ settled' = [settled EXCEPT ![t] = TRUE]
     /\ queuedWake' = IF t = "S" THEN 0 ELSE queuedWake
     /\ UNCHANGED <<exists, phase, group, lpc, retries, crashes, msgs, outages, adopts, reach2,
                    launched, owed, wakes, badWake, unheard, alarm, rings>>
-    /\ UNCHANGED <<cascades, cstate, targets, headerTouched>>
+    /\ UNCHANGED <<cascades, cstate, targets>>
     /\ UNCHANGED pvars /\ UNCHANGED rvars
 
 \* E1 turns a reported outcome into the super_thread.member.wake command, which the orchestrator
@@ -400,7 +402,7 @@ Deliver(m) ==
                  ELSE /\ queuedWake' = queuedWake + 1 /\ UNCHANGED phase
     /\ UNCHANGED <<exists, group, lpc, retries, crashes, msgs, outages, adopts, reach2,
                    launched, wakes, unheard, alarm, rings>>
-    /\ UNCHANGED <<cascades, cstate, targets, headerTouched>>
+    /\ UNCHANGED <<cascades, cstate, targets>>
     /\ UNCHANGED pvars /\ UNCHANGED rvars
 
 \* S's agent sets or clears its alarm during one of its turns (super_thread_alarm).
@@ -409,7 +411,7 @@ ToggleAlarm ==
     /\ alarm' = ~alarm
     /\ UNCHANGED <<exists, settled, phase, group, lpc, retries, crashes, msgs, outages, adopts,
                    reach2, launched, owed, queuedWake, wakes, badWake, unheard, rings>>
-    /\ UNCHANGED <<cascades, cstate, targets, headerTouched>>
+    /\ UNCHANGED <<cascades, cstate, targets>>
     /\ UNCHANGED pvars /\ UNCHANGED rvars
 
 \* The alarm comes due and E1 sends super_thread.alarm.ring, which planAlarmRing decides under S's
@@ -427,7 +429,7 @@ Ring ==
                  ELSE /\ queuedWake' = queuedWake + 1 /\ UNCHANGED phase
     /\ UNCHANGED <<exists, group, lpc, retries, crashes, msgs, outages, adopts, reach2,
                    launched, owed, wakes, unheard, alarm>>
-    /\ UNCHANGED <<cascades, cstate, targets, headerTouched>>
+    /\ UNCHANGED <<cascades, cstate, targets>>
     /\ UNCHANGED pvars /\ UNCHANGED rvars
 
 \* S's run ends and its next queued run starts.
@@ -438,7 +440,7 @@ StartQueued ==
     /\ badWake' = (badWake \/ settled["S"])
     /\ UNCHANGED <<exists, settled, group, lpc, retries, crashes, msgs, outages, adopts, reach2,
                    launched, owed, wakes, unheard, alarm, rings>>
-    /\ UNCHANGED <<cascades, cstate, targets, headerTouched>>
+    /\ UNCHANGED <<cascades, cstate, targets>>
     /\ UNCHANGED pvars /\ UNCHANGED rvars
 
 \* The person settles or unsettles one launched thread's row by hand. The coordinator's row
@@ -447,7 +449,7 @@ ToggleRow(t) ==
     /\ t \in Children \cup {"D"} /\ Held(t)
     /\ settled' = [settled EXCEPT ![t] = ~@]
     /\ UNCHANGED <<exists, phase, group, lpc, retries, crashes, msgs, outages, adopts, reach2,
-                   launched, cascades, cstate, targets, headerTouched, wvars>>
+                   launched, cascades, cstate, targets, wvars>>
     /\ UNCHANGED pvars /\ UNCHANGED rvars
 
 Outage ==
@@ -468,7 +470,7 @@ PlanSettle ==
     /\ targets' = {t \in Threads : UnderHeading(t)}
     /\ cstate' = "sending"
     /\ UNCHANGED <<exists, settled, phase, group, lpc, retries, crashes, msgs, outages, adopts,
-                   reach2, launched, headerTouched>>
+                   reach2, launched>>
     /\ UNCHANGED pvars /\ UNCHANGED rvars /\ UNCHANGED wvars
 
 \* The client goes away mid-way.
@@ -476,7 +478,7 @@ StopCascade ==
     /\ cstate # "idle"
     /\ cstate' = "idle" /\ targets' = {}
     /\ UNCHANGED <<exists, settled, phase, group, lpc, retries, crashes, msgs, outages, adopts,
-                   cascades, reach2, launched, headerTouched>>
+                   cascades, reach2, launched>>
     /\ UNCHANGED pvars /\ UNCHANGED rvars /\ UNCHANGED wvars
 
 \* The model lets it settle a busy thread too, a superset of the server, which refuses one.
@@ -489,14 +491,13 @@ SendSettle(t) ==
          ELSE /\ settled' = [settled EXCEPT ![t] = TRUE]
               /\ queuedWake' = IF t = "S" THEN 0 ELSE queuedWake
     /\ UNCHANGED <<exists, phase, group, lpc, retries, crashes, msgs, outages, adopts, cascades,
-                   reach2, launched, headerTouched, owed, wakes, badWake, unheard, alarm, rings>>
+                   reach2, launched, owed, wakes, badWake, unheard, alarm, rings>>
     /\ UNCHANGED pvars /\ UNCHANGED rvars
 
-\* Unsettling S by hand or with a message touches S alone; the ghost records any member it changed.
+\* Unsettling S by hand or with a message touches S alone.
 UnsettleHeader ==
     /\ settled["S"]
     /\ settled' = [settled EXCEPT !["S"] = FALSE]
-    /\ headerTouched' = (headerTouched \/ \E m \in Threads \ {"S"} : settled'[m] # settled[m])
     /\ UNCHANGED <<exists, phase, group, lpc, retries, crashes, msgs, outages, adopts, reach2,
                    launched, cascades, cstate, targets>>
     /\ UNCHANGED pvars /\ UNCHANGED rvars /\ UNCHANGED wvars
@@ -534,9 +535,6 @@ GroupOnlyByLaunchOrPerson ==
 \* After the group launches, the coordinator is in its own group, unless a person has moved it out
 \* since its last launch.
 CoordinatorInGroup == (launched /\ ~coordOut) => group["S"] = "SG"
-
-\* Unsettling the super thread never changes a member.
-HeaderUnsettleKeepsMembers == ~headerTouched
 
 \* Neither a member's outcome nor the alarm reopens a settled super thread or starts work on it; an
 \* outcome shows in the sidebar instead.
