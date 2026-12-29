@@ -20,7 +20,6 @@ const savedAt = new Date(Date.UTC(2026, 10, 2));
 const summary = (name: string, etag = '"v1"'): PolicySummary => ({
   name,
   etag,
-  modifiedAt: savedAt,
   publicUrl: `https://t3-policy.clusters.work/${name}.json`,
 });
 const LIST: RemoteList = { status: "listed", policies: [summary("dotfiles"), summary("work")] };
@@ -32,7 +31,11 @@ const saved = (text = SAVED_TEXT, etag = '"v1"'): RemoteLoad => ({
 });
 const run = (state: Session, ...actions: ReadonlyArray<SessionAction>) =>
   actions.reduce(sessionReducer, state);
-const open = (load: RemoteLoad, name = "dotfiles", list: RemoteList = LIST): SessionAction => ({
+const open = (
+  load: RemoteLoad,
+  name = "dotfiles",
+  list: RemoteList = LIST,
+): Extract<SessionAction, { type: "opened" }> => ({
   type: "opened",
   list,
   name,
@@ -81,10 +84,7 @@ describe("saving a policy", () => {
     const refused = run(
       start,
       { type: "begin", replacing: false },
-      afterRemoteSave(submittedOf(start), "dotfiles", '"v1"', {
-        status: "conflict",
-        message: "changed",
-      }),
+      afterRemoteSave(submittedOf(start), "dotfiles", '"v1"', { status: "conflict" }),
     );
 
     expect(refused.fleet).toEqual(start.fleet);
@@ -120,7 +120,7 @@ describe("saving a policy", () => {
     const taken = run(
       start,
       { type: "begin", replacing: false },
-      afterRemoteSave(submitted, "work", null, { status: "conflict", message: "exists" }),
+      afterRemoteSave(submitted, "work", null, { status: "conflict" }),
     );
     expect(taken.fleet).toEqual(start.fleet);
     expect(taken.notice?.text).toMatch(/work already exists/);
@@ -152,6 +152,34 @@ describe("saving a policy", () => {
       load: undefined,
     });
     expect(isDirty(imported(files, OTHER).editing)).toBe(false);
+  });
+
+  it("counts JSON text that does not parse as unsaved until it is fixed or its setting goes", () => {
+    const key = "providerInstances";
+    const setting = (value: unknown, locked = true): SessionAction => ({
+      type: "edit",
+      segments: ["settings", key],
+      value: value === undefined ? undefined : { value, locked },
+    });
+    const typed = (text: string | undefined): SessionAction => ({ type: "unparsed", key, text });
+    const text = `{"schemaVersion":1,"organization":"a","settings":{"${key}":{"value":{},"locked":true}}}`;
+    const broken = run(loaded(saved(text)), typed("{,}"));
+
+    expect(isDirty(broken.editing)).toBe(true);
+    expect(textOf(broken.editing)).toBe(text);
+    expect(run(broken, setting({}, false)).editing.unparsed).toEqual({ [key]: "{,}" });
+
+    for (const actions of [
+      [typed(undefined), setting({})],
+      [open(saved(text), "work")],
+      [{ type: "draft", name: "fresh" } as const],
+    ]) {
+      const { editing } = run(broken, ...actions);
+      expect(editing.unparsed).toEqual({});
+      expect(isDirty(editing)).toBe(false);
+    }
+    expect(run(broken, setting(undefined)).editing.unparsed).toEqual({});
+    expect(run(broken, setting({ codex: {} })).editing.unparsed).toEqual({});
   });
 
   it("creates a draft only on Save, and lists it until then", () => {
@@ -220,6 +248,47 @@ describe("opening a policy", () => {
         text: expect.stringMatching(/timeout/),
       });
     }
+  });
+
+  it("closes a deleted policy even when what should open next does not load", () => {
+    const start = loaded(saved(), "work");
+    const list: RemoteList = { status: "listed", policies: [summary("dotfiles")] };
+    const next = open(saved(), "dotfiles", list);
+    const cases = [
+      {
+        ...next,
+        list: { status: "failed", message: "HTTP 502" },
+        name: undefined,
+        load: undefined,
+      },
+      { ...next, load: { status: "failed", message: "HTTP 502" } },
+    ] as const;
+    for (const action of cases) {
+      const state = run(start, { ...action, deleted: "work" });
+      expect(state.fleet).toEqual({
+        mode: "ready",
+        policies: [summary("dotfiles")],
+        target: undefined,
+      });
+      expect(state.editing).toBe(FRESH);
+      expect(state.notice?.tone).toBe("error");
+      expect(state.notice?.text).toMatch(/^Deleted work\. .*HTTP 502/);
+    }
+    expect(run(start, { ...next, deleted: "work" })).toMatchObject({
+      fleet: { target: { name: "dotfiles" } },
+      notice: { tone: "info", text: "Deleted work." },
+    });
+  });
+
+  it("says when another policy opens because the one asked for is gone", () => {
+    const missing = { ...open(saved()), missing: "work" };
+    const reloaded = run(loaded(saved(), "work"), missing);
+    expect(reloaded.fleet).toMatchObject({ target: { name: "dotfiles" } });
+    expect(reloaded.notice).toMatchObject({ tone: "error", text: expect.stringMatching(/work/) });
+
+    const discarded = run(loaded(saved()), { type: "draft", name: "work" }, missing);
+    expect(discarded.fleet).toMatchObject({ target: { name: "dotfiles" } });
+    expect(discarded.notice).toBeUndefined();
   });
 
   it("opens the policy it switched to, and none when nothing is stored", () => {

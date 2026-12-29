@@ -10,12 +10,8 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
 import * as ManagedPolicy from "../../../server/src/policy/ManagedPolicy.ts";
-import { makeManagedProviders } from "../../../server/src/policy/managedProviders.ts";
-import { sourceControlDefinitions } from "../../../server/src/sourceControl/sourceControlDefinitions.ts";
-import { sourceControlDefinitions as shimmedDefinitions } from "../shims/sourceControlDefinitions.ts";
-import { BUILT_IN_SETTINGS, HIDDEN_SETTINGS, SETTING_ROWS } from "./catalog.ts";
-import { parsePolicyText, serializePolicy } from "./document.ts";
-import { KNOWN_DRIVERS } from "./drivers.ts";
+import { BUILT_IN_SETTINGS, entryIdProblem, HIDDEN_SETTINGS, SETTING_ROWS } from "./catalog.ts";
+import { readPolicyText, serializePolicy } from "./document.ts";
 import { getPath, setPath } from "./json.ts";
 import { SETTINGS_COPY } from "./settingsCopy.ts";
 import { type ProblemTarget, validatePolicy } from "./validate.ts";
@@ -94,21 +90,6 @@ const FIXTURES: ReadonlyArray<readonly [name: string, document: unknown, expect:
     atSetting("projectSettingsOverrides"),
   ],
   [
-    "projectAgentBrowserAccessOverrides",
-    lock("projectAgentBrowserAccessOverrides", {}),
-    atSetting("projectAgentBrowserAccessOverrides"),
-  ],
-  [
-    "projectAutoPullOverrides",
-    lock("projectAutoPullOverrides", {}),
-    atSetting("projectAutoPullOverrides"),
-  ],
-  [
-    "projectScriptOverrides",
-    lock("projectScriptOverrides", {}),
-    atSetting("projectScriptOverrides"),
-  ],
-  [
     "compactIdleThreads, which follows idleCompaction",
     lock("compactIdleThreads", true),
     atSetting("compactIdleThreads"),
@@ -169,6 +150,16 @@ const FIXTURES: ReadonlyArray<readonly [name: string, document: unknown, expect:
       },
     }),
     valid,
+  ],
+  [
+    "a wrong-typed worktree rule locked with worktreeCleanup",
+    policy({
+      settings: {
+        "storageCleanup.worktreeAfterDays": { value: "x", locked: true },
+        worktreeCleanup: { value: null, locked: true },
+      },
+    }),
+    atSetting("storageCleanup.worktreeAfterDays"),
   ],
   [
     "a default runtime mode above the ceiling",
@@ -399,7 +390,7 @@ it.layer(layerPolicy)("policy editor validation", (it) => {
 describe("policy files", () => {
   it("saves an opened policy unchanged as the same bytes", () => {
     for (const text of [DEIMOS_POLICY, `${JSON.stringify(JSON.parse(DEIMOS_POLICY), null, 2)}\n`]) {
-      const parsed = parsePolicyText(text);
+      const parsed = readPolicyText(text);
       assert.isTrue(parsed.ok);
       if (!parsed.ok) return;
       const opened = { text, document: parsed.document };
@@ -416,7 +407,7 @@ describe("policy files", () => {
   });
 
   it("keeps the file's layout and key order when one setting changes", () => {
-    const parsed = parsePolicyText(DEIMOS_POLICY);
+    const parsed = readPolicyText(DEIMOS_POLICY);
     if (!parsed.ok) throw new Error(parsed.message);
     const edited = setPath(parsed.document, ["settings", "branchNamePrefix"], {
       value: "t3/",
@@ -451,24 +442,46 @@ describe("settings catalog", () => {
     }
   });
 
-  it("offers the drivers, and the fields per driver, the server accepts", () => {
-    for (const driver of KNOWN_DRIVERS) {
-      const accepts = (pin: Record<string, string>) =>
-        makeManagedProviders(
-          {
-            allowedDrivers: [driver.id],
-            instances: Object.fromEntries([[driver.id, { locked: true, ...pin }]]),
-          },
-          undefined,
-          "linux",
-        )._tag === "Valid";
-      assert.isTrue(accepts({}), driver.id);
-      assert.strictEqual(accepts({ binaryPath: "/bin/x" }), driver.binaryPath, driver.id);
-      assert.strictEqual(accepts({ launchArgs: "--x" }), driver.launchArgs, driver.id);
+  it("refuses a new entry whose key is taken, or has a dot the server would read as a path", () => {
+    const price = { inputCostPerMillionTokens: 1, outputCostPerMillionTokens: 2 };
+    const taken = ["usagePriceOverrides.gpt-5"];
+    const prices = SETTING_ROWS.get("usagePriceOverrides");
+    assert.isDefined(prices);
+    for (const [id, addable] of [
+      ["gpt-5", false],
+      ["gpt-5.1", false],
+      ["gpt-6", true],
+    ] as const) {
+      const problem = entryIdProblem(prices, id, taken);
+      assert.strictEqual(problem === undefined, addable, id);
     }
+    assert.isFalse(validatePolicy(lock("usagePriceOverrides.gpt-5.1", price)).valid);
+    // What the refusal suggests instead, beside the entry managed on its own.
+    const whole = (value: unknown) =>
+      validatePolicy(
+        policy({
+          settings: {
+            "usagePriceOverrides.gpt-5": { value: price, locked: true },
+            usagePriceOverrides: { value, locked: true },
+          },
+        }),
+      ).valid;
+    assert.isTrue(whole({ "gpt-5": price, "gpt-5.1": price }));
+    assert.isFalse(whole({ "gpt-5.1": price }));
   });
 
-  it("runs the server's own source control registry", () => {
-    assert.strictEqual(shimmedDefinitions, sourceControlDefinitions);
+  it("suggests the whole value for a dotted key only where the setting's keys may have dots", () => {
+    const suggested = [...SETTING_ROWS.values()]
+      .filter((row) => row.hasEntries && entryIdProblem(row, "a.b", [])?.includes("whole value"))
+      .map((row) => row.path);
+    assert.includeMembers(suggested, [
+      "usagePriceOverrides",
+      "usageModelAliases",
+      "sourceControlHosts",
+    ]);
+    for (const path of ["providerInstances", "textGenerators", "mcpServers", "secretProviders"]) {
+      assert.isTrue(SETTING_ROWS.get(path)?.hasEntries, path);
+      assert.notInclude(suggested, path);
+    }
   });
 });

@@ -9,6 +9,7 @@ import { SPEECH_MODELS } from "../../../server/src/speech/model.ts";
 export interface SettingCopyOption {
   readonly value: string | null;
   readonly label: string;
+  /** Shown while this option is the value, in a row whose own description is null. */
   readonly description?: string;
 }
 
@@ -31,7 +32,6 @@ export interface SettingCopy {
 
 export const SETTINGS_SECTIONS: ReadonlyArray<{ readonly id: string; readonly label: string }> = [
   { id: "/settings/voice", label: "Voice" },
-  { id: "/settings/appearance", label: "Appearance" },
   { id: "/settings/bottom-bar", label: "Bottom bar" },
   { id: "/settings/providers", label: "Providers" },
   { id: "usage", label: "Usage" },
@@ -58,7 +58,7 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
     group: "Transcription",
     title: "Cloud API keys",
     description:
-      "Keys for transcribing with OpenAI, xAI, OpenRouter, or a Whisper-compatible endpoint on this environment. Anyone with dictation access to it can bill these keys. Hosts fetch policies from a public URL, so name a secret instead of writing a key here.",
+      "Keys for transcribing with OpenAI, xAI, OpenRouter, ElevenLabs, or a Whisper-compatible endpoint on this environment. Anyone with dictation access to it can bill these keys. Hosts fetch policies from a public URL, so name a secret instead of writing a key here.",
     control: "json",
   },
   {
@@ -97,7 +97,6 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
     options: SPEECH_MODELS.map((model) => ({
       value: model.id,
       label: model.name,
-      description: model.description,
     })),
   },
   {
@@ -298,26 +297,10 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
     description: "Default permissions for new threads. Projects can override them.",
     control: "select",
     options: [
-      {
-        value: "approval-required",
-        label: "Supervised",
-        description: "Ask before commands and file changes.",
-      },
-      {
-        value: "auto-accept-edits",
-        label: "Auto-accept edits",
-        description: "Auto-approve edits, ask before other actions.",
-      },
-      {
-        value: "auto",
-        label: "Auto",
-        description: "Supported providers approve routine actions; others still ask.",
-      },
-      {
-        value: "full-access",
-        label: "Full access",
-        description: "Allow commands and edits without prompts.",
-      },
+      { value: "approval-required", label: "Supervised" },
+      { value: "auto-accept-edits", label: "Auto-accept edits" },
+      { value: "auto", label: "Auto" },
+      { value: "full-access", label: "Full access" },
     ],
   },
   {
@@ -375,6 +358,7 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
     title: "Auto-settle inactive threads",
     description: "Sidebar threads with no activity for this long settle automatically.",
     control: "number",
+    enabledValue: 7,
     unit: "days",
     min: 1,
     max: 90,
@@ -410,7 +394,7 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
     section: "/settings/threads",
     group: "Text generation",
     title: "Response streaming",
-    description: "Each paragraph or code block appears as soon as it is complete.",
+    description: null,
     control: "select",
     options: [
       {
@@ -586,6 +570,7 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
       { value: "merge", label: "Merge" },
       { value: "squash", label: "Squash and merge" },
       { value: "rebase", label: "Rebase and merge" },
+      { value: "fast-forward", label: "Fast-forward merge" },
     ],
   },
   {
@@ -610,7 +595,7 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
     section: "/settings/source-control",
     group: "Writing & review",
     title: "Source control writing style",
-    description: "In each project, matches recent change descriptions and change request titles.",
+    description: null,
     control: "select",
     options: [
       {
@@ -753,7 +738,7 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
     section: "/settings/worktrees",
     group: "Cleanup",
     title: "Automatic worktree cleanup",
-    description: "Use each machine's worktree cleanup settings.",
+    description: "Custom rules or off, in place of the rules below. None uses the rules below.",
     control: "json",
   },
   {
@@ -813,7 +798,7 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
     section: "/settings/worktrees",
     group: "Cleanup",
     title: "Keep worktrees with local changes",
-    description: "Keeps edits and untracked files. Deletes ignored files, including .env.",
+    description: null,
     control: "select",
     options: [
       {
@@ -908,7 +893,7 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
     section: "/settings/maintenance",
     group: "Background activity",
     title: "Background activity",
-    description: "Pauses probes for idle clients, locked hosts, or low power mode.",
+    description: null,
     control: "select",
     options: [
       {
@@ -930,7 +915,7 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
       {
         value: "custom",
         label: "Advanced",
-        description: "Uses custom intervals. Shared policy: {baseProfileLabel}.",
+        description: "Uses custom intervals and the profile set in Shared policy.",
       },
     ],
   },
@@ -1116,7 +1101,7 @@ export const SETTINGS_COPY: ReadonlyArray<SettingCopy> = [
     section: "/settings/labs",
     group: "Beta",
     title: "Agent feedback",
-    description: "Agents send no feedback to the T3 team.",
+    description: null,
     control: "select",
     options: [
       { value: "off", label: "Off", description: "Agents send no feedback to the T3 team." },

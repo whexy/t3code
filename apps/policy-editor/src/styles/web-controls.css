@@ -2,15 +2,12 @@
  * The inputs, selects, switches and dialogs borrowed from apps/web name colors by web roles
  * (primary, border, ring, destructive, ...), which Frost's closed palette clears. Each role
  * points at a Frost token here, so nothing below is a new value. Frost has no status colors
- * yet, so destructive, warning, success and info render in ink tones.
+ * yet, so destructive and warning render in ink tones.
  */
 @theme inline {
   --color-background: var(--color-white);
   --color-foreground: var(--color-ink);
-  --color-card: var(--color-white);
-  --color-card-foreground: var(--color-ink);
   --color-popover: var(--color-white);
-  --color-popover-foreground: var(--color-ink);
   --color-primary: var(--color-ink);
   --color-primary-foreground: var(--color-on-ink);
   --color-secondary-foreground: var(--color-ink-glass);
@@ -26,10 +23,6 @@
   --color-destructive-foreground: var(--color-ink);
   --color-warning: var(--color-ink-subtle);
   --color-warning-foreground: var(--color-ink-subtle);
-  --color-success: var(--color-ink-muted);
-  --color-success-foreground: var(--color-ink-muted);
-  --color-info: var(--color-ink-muted);
-  --color-info-foreground: var(--color-ink-muted);
 }
 
 /* Web inputs color placeholders with `placeholder`, which Frost keeps for a missing avatar's disc. */

@@ -11,14 +11,8 @@ import * as NodeHttp from "node:http";
 import * as NodePath from "node:path";
 
 export const POLICY_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
-/** `policy.json` is only ever the single-policy server's file, never a stored policy. */
-const RESERVED_NAME = "policy";
-const isPolicyName = (name: string) => POLICY_NAME.test(name) && name !== RESERVED_NAME;
 export const API_PATH = "/api/policies";
 const MAX_POLICY_BYTES = 256 * 1024;
-const LEGACY_FILE = `${RESERVED_NAME}.json`;
-const LEGACY_DIR = ".legacy";
-const MIGRATED_NAME = "dotfiles";
 
 const CONTENT_TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
@@ -65,16 +59,6 @@ const sha256Of = (raw: string) => NodeCrypto.createHash("sha256").update(raw).di
 const etagOf = (raw: string) => `"${sha256Of(raw)}"`;
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
 
-async function exists(path: string): Promise<boolean> {
-  try {
-    await NodeFSP.lstat(path);
-    return true;
-  } catch (error) {
-    if (isMissing(error)) return false;
-    throw error;
-  }
-}
-
 /** A rename or unlink is durable only once the directory entry is. */
 async function syncDirectory(directory: string) {
   const handle = await NodeFSP.open(directory, "r");
@@ -85,42 +69,16 @@ async function syncDirectory(directory: string) {
   }
 }
 
-/**
- * Opens `directory` as the policy store: removes temporary files a crashed process left behind,
- * and moves the single-policy layout's `policy.json` to `dotfiles.json` once.
- */
+/** Opens `directory` as the policy store, removing temporary files a crashed process left behind. */
 export async function openPolicyStore(directory: string): Promise<PolicyStore> {
   for (const name of await NodeFSP.readdir(directory)) {
     if (/\.json\..+\.tmp$/.test(name)) {
       await NodeFSP.rm(NodePath.join(directory, name), { force: true });
     }
   }
-  const legacy = NodePath.join(directory, LEGACY_FILE);
-  const migrated = NodePath.join(directory, `${MIGRATED_NAME}.json`);
-  const legacyDir = NodePath.join(directory, LEGACY_DIR);
-  // `.legacy/` exists once this server has opened the directory, so only the first start ever
-  // migrates; a policy.json that appears later is set aside and cannot restore deleted content.
-  // Only this process writes POLICY_DIR, and it is not serving yet, so the checks cannot race.
-  const openedBefore = await exists(legacyDir);
-  if (await exists(legacy)) {
-    if (!openedBefore && !(await exists(migrated))) {
-      await NodeFSP.rename(legacy, migrated);
-      console.log(`migrated ${LEGACY_FILE} to ${MIGRATED_NAME}.json in ${directory}`);
-    } else {
-      await NodeFSP.mkdir(legacyDir, { recursive: true });
-      const aside = NodePath.join(
-        legacyDir,
-        `${LEGACY_FILE}.${new Date().toISOString().replace(/[:.]/g, "-")}`,
-      );
-      await NodeFSP.rename(legacy, aside);
-      console.warn(`set ${LEGACY_FILE} aside as ${aside}; it is not served`);
-    }
-  }
-  await NodeFSP.mkdir(legacyDir, { recursive: true });
-  await syncDirectory(directory);
 
   const pathOf = (name: string) => {
-    if (!isPolicyName(name)) throw new Error(`invalid policy name ${JSON.stringify(name)}`);
+    if (!POLICY_NAME.test(name)) throw new Error(`invalid policy name ${JSON.stringify(name)}`);
     return NodePath.join(directory, `${name}.json`);
   };
 
@@ -146,7 +104,7 @@ export async function openPolicyStore(directory: string): Promise<PolicyStore> {
   const list = async () => {
     const names = (await NodeFSP.readdir(directory))
       .map((file) => /^(.+)\.json$/.exec(file)?.[1])
-      .filter((name): name is string => name !== undefined && isPolicyName(name))
+      .filter((name): name is string => name !== undefined && POLICY_NAME.test(name))
       .toSorted();
     const policies = await Promise.all(
       names.map(async (name) => {
@@ -310,14 +268,6 @@ async function handlePolicy(
   name: string,
 ) {
   response.setHeader("Cache-Control", "no-cache");
-  if (name === RESERVED_NAME) {
-    fail(
-      response,
-      400,
-      `The name ${RESERVED_NAME} is reserved for the single-policy server's file.`,
-    );
-    return;
-  }
   if (!POLICY_NAME.test(name)) {
     fail(
       response,
@@ -479,8 +429,6 @@ async function serveStatic(
   response.end(request.method === "HEAD" ? undefined : body);
 }
 
-const PUBLIC_POLICY_PATH = /^\/([a-z0-9][a-z0-9-]{0,62})\.json$/;
-
 /**
  * What hosts fetch, reachable from the internet with no login in front: it reads one named
  * policy at a time and has no route that lists or writes.
@@ -500,9 +448,9 @@ export function createPublicServer(options: { readonly store: PolicyStore }): No
       }
       return;
     }
-    const name = PUBLIC_POLICY_PATH.exec(pathname)?.[1];
+    const name = /^\/(.+)\.json$/.exec(pathname)?.[1];
     const policy =
-      name === undefined || !isPolicyName(name) ? null : await options.store.read(name);
+      name === undefined || !POLICY_NAME.test(name) ? null : await options.store.read(name);
     if (policy === null) {
       fail(response, 404, "Not found.");
       return;

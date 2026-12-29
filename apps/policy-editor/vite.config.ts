@@ -8,19 +8,13 @@ import { defineConfig, type Plugin } from "vite-plus";
 
 const here = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
 const repo = NodePath.resolve(here, "../..");
-const shim = (name: string) => NodePath.join(here, "src/shims", name);
 
 /**
- * The editor runs the server's own policy validation and the web app's own controls. Two modules
- * they import cannot come along: the web app's `lib/utils` pulls in the whole app, and the server's
- * source control registry sits beside its Node-only drivers. Each shim exports the same values.
+ * The editor runs the web app's own controls, but the `lib/utils` they import pulls in the whole
+ * app, so a shim exports the same `cn`.
  */
 const REDIRECTS: ReadonlyMap<string, string> = new Map([
-  [NodePath.join(repo, "apps/web/src/lib/utils.ts"), shim("cn.ts")],
-  [
-    NodePath.join(repo, "apps/server/src/sourceControl/sourceControlDefinitions.ts"),
-    shim("sourceControlDefinitions.ts"),
-  ],
+  [NodePath.join(repo, "apps/web/src/lib/utils.ts"), NodePath.join(here, "src/shims/cn.ts")],
 ]);
 
 function redirectModules(): Plugin {
@@ -28,12 +22,7 @@ function redirectModules(): Plugin {
     name: "policy-editor:redirect-modules",
     enforce: "pre",
     async resolveId(source, importer, options) {
-      if (
-        importer === undefined ||
-        !/(?:^|\/)(?:utils|sourceControlDefinitions)(?:\.ts)?$/.test(source)
-      ) {
-        return null;
-      }
+      if (importer === undefined || !/(?:^|\/)utils(?:\.ts)?$/.test(source)) return null;
       const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
       return resolved === null ? null : (REDIRECTS.get(resolved.id) ?? null);
     },

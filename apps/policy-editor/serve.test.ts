@@ -36,23 +36,14 @@ async function startServer(input: { setup?: (policyDir: string) => Promise<void>
   const close = (servers: ReadonlyArray<NodeHttp.Server>) =>
     Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
 
-  let running = await boot();
+  const running = await boot();
   const handle = {
     origin: running.origin,
     publicOrigin: running.publicOrigin,
     policyDir,
     policyUrl: (name: string) => `${handle.origin}${API_PATH}/${name}`,
     read: (file: string) => NodeFSP.readFile(NodePath.join(policyDir, file), "utf8"),
-    /** What POLICY_DIR holds, without the hidden `.legacy/`. */
-    files: async () =>
-      (await NodeFSP.readdir(policyDir)).filter((file) => !file.startsWith(".")).toSorted(),
-    /** Stops both listeners and opens the same POLICY_DIR again, as a pod restart does. */
-    restart: async () => {
-      await close(running.servers);
-      running = await boot();
-      handle.origin = running.origin;
-      handle.publicOrigin = running.publicOrigin;
-    },
+    files: async () => (await NodeFSP.readdir(policyDir)).toSorted(),
     [Symbol.asyncDispose]: async () => {
       await close(running.servers);
       await NodeFSP.rm(directory, { recursive: true, force: true });
@@ -252,71 +243,6 @@ describe(API_PATH, () => {
       expect.objectContaining({ name: "work", publicUrl: "https://policy.example/work.json" }),
     ]);
     expect((await fetch(`${server.origin}${API_PATH}`, { method: "POST" })).status).toBe(405);
-  });
-});
-
-describe("the single-policy layout", () => {
-  const writeLegacy = (policyDir: string, raw: string) =>
-    NodeFSP.writeFile(NodePath.join(policyDir, "policy.json"), raw);
-  const legacyCopies = async (policyDir: string) => {
-    const names = await NodeFSP.readdir(NodePath.join(policyDir, ".legacy"));
-    return Promise.all(
-      names
-        .filter((name) => name.startsWith("policy.json."))
-        .map((name) => NodeFSP.readFile(NodePath.join(policyDir, ".legacy", name), "utf8")),
-    );
-  };
-
-  it("moves policy.json to dotfiles.json once, keeping its bytes", async () => {
-    const raw = `{\n  "schemaVersion": 1,\n  "organization": "dotfiles"\n}\n`;
-    await using server = await startServer({ setup: (policyDir) => writeLegacy(policyDir, raw) });
-    expect(await server.read("dotfiles.json")).toBe(raw);
-    const served = await fetch(`${server.publicOrigin}/dotfiles.json`);
-    expect(served.headers.get("ETag")).toBe(etagOf(raw));
-    expect((await fetch(`${server.publicOrigin}/policy.json`)).status).toBe(404);
-    expect((await fetch(`${server.origin}/policy.json`)).status).toBe(404);
-
-    // A deleted policy stays deleted, even if an old server wrote policy.json again meanwhile.
-    expect((await remove(server.policyUrl("dotfiles"), { "If-Match": etagOf(raw) })).status).toBe(
-      204,
-    );
-    await writeLegacy(server.policyDir, policy("rolled back"));
-    await server.restart();
-    expect((await fetch(server.policyUrl("dotfiles"))).status).toBe(404);
-    expect(await legacyCopies(server.policyDir)).toEqual([policy("rolled back")]);
-  });
-
-  it("sets policy.json aside, unserved, when dotfiles.json already exists", async () => {
-    await using server = await startServer({
-      setup: async (policyDir) => {
-        await writeLegacy(policyDir, policy("legacy"));
-        await NodeFSP.writeFile(NodePath.join(policyDir, "dotfiles.json"), policy("current"));
-      },
-    });
-    expect(await legacyCopies(server.policyDir)).toEqual([policy("legacy")]);
-    expect(await server.read("dotfiles.json")).toBe(policy("current"));
-    const { policies } = (await (await fetch(`${server.origin}${API_PATH}`)).json()) as {
-      policies: Array<{ name: string }>;
-    };
-    expect(policies.map((listed) => listed.name)).toEqual(["dotfiles"]);
-    expect((await fetch(`${server.publicOrigin}/policy.json`)).status).toBe(404);
-
-    await remove(server.policyUrl("dotfiles"), { "If-Match": etagOf(policy("current")) });
-    await server.restart();
-    expect((await fetch(server.policyUrl("dotfiles"))).status).toBe(404);
-  });
-
-  it("reserves the name policy for the legacy file", async () => {
-    await using server = await startServer();
-    const created = await create(server.policyUrl("policy"), policy("new"));
-    expect(created.status).toBe(400);
-    expect(((await created.json()) as { error: string }).error).toMatch(/reserved/);
-
-    await writeLegacy(server.policyDir, policy("stray"));
-    expect((await fetch(`${server.publicOrigin}/policy.json`)).status).toBe(404);
-    expect((await fetch(server.policyUrl("policy"))).status).toBe(400);
-    await server.restart();
-    expect((await fetch(server.policyUrl("dotfiles"))).status).toBe(404);
   });
 });
 

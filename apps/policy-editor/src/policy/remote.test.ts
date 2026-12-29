@@ -1,7 +1,13 @@
 // oxlint-disable effecttsgo/global-date -- Fixed timestamps, outside any Effect program.
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { listPolicies, loadPolicy, type RemoteList, type RemoteLoad } from "./remote.ts";
+import {
+  listPolicies,
+  loadPolicy,
+  openPolicies,
+  type RemoteList,
+  type RemoteLoad,
+} from "./remote.ts";
 
 const json = (status: number, body: string, headers: Record<string, string> = {}) =>
   new Response(body, { status, headers: { "Content-Type": "application/json", ...headers } });
@@ -23,6 +29,12 @@ const LISTED = {
   publicUrl: "https://t3-policy.clusters.work/dotfiles.json",
 };
 
+/** A RegExp stands for a failure whose message matches it. */
+const outcome = (expected: RemoteList | RemoteLoad | RegExp) =>
+  expected instanceof RegExp
+    ? { status: "failed", message: expect.stringMatching(expected) }
+    : expected;
+
 describe("listPolicies", () => {
   const cases: ReadonlyArray<{
     readonly name: string;
@@ -41,7 +53,6 @@ describe("listPolicies", () => {
           {
             name: "dotfiles",
             etag: '"v1"',
-            modifiedAt: new Date("2026-11-02T23:19:03Z"),
             publicUrl: LISTED.publicUrl,
           },
         ],
@@ -95,14 +106,7 @@ describe("listPolicies", () => {
   it.each(cases)("reports $name", async ({ dev, respond, expected }) => {
     using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () => respond());
     const result = await listPolicies({ dev });
-    if (expected instanceof RegExp) {
-      expect(result).toMatchObject({
-        status: "failed",
-        message: expect.stringMatching(expected),
-      });
-    } else {
-      expect(result).toEqual(expected);
-    }
+    expect(result).toEqual(outcome(expected));
   });
 });
 
@@ -143,13 +147,24 @@ describe("loadPolicy", () => {
   it.each(cases)("reports $name", async ({ respond, expected }) => {
     using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () => respond());
     const result = await loadPolicy("dotfiles");
-    if (expected instanceof RegExp) {
-      expect(result).toMatchObject({
-        status: "failed",
-        message: expect.stringMatching(expected),
-      });
-    } else {
-      expect(result).toEqual(expected);
+    expect(result).toEqual(outcome(expected));
+  });
+});
+
+describe("openPolicies", () => {
+  it("opens the first policy when the one asked for is not stored, and says which is missing", async () => {
+    using _fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (url) =>
+        url === "./api/policies"
+          ? json(200, JSON.stringify({ policies: [LISTED] }))
+          : json(200, "{}", { ETag: '"v1"' }),
+      );
+    expect(await openPolicies("work")).toMatchObject({ name: "dotfiles", missing: "work" });
+    for (const requested of ["dotfiles", null, undefined]) {
+      const opened = await openPolicies(requested);
+      expect(opened.name).toBe("dotfiles");
+      expect(opened.missing).toBeUndefined();
     }
   });
 });

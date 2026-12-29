@@ -6,7 +6,7 @@ setting a policy can manage the way T3 Code's Settings page does, and checks the
 edit with the server's own code, so what it accepts `t3 policy check` accepts.
 
 Served by `serve.ts`, the editor keeps any number of named policies. Pick one in the sidebar to
-edit it; Save publishes it, and hosts following it pick it up within about 2 minutes, restarting
+edit it; Save publishes it, and hosts following it pick it up within about 10 minutes, restarting
 their T3 server to apply it. Hosts following a deleted policy keep their last good copy and alert.
 The sidebar also starts a new policy, forks the open one under a new name, imports a file or pasted
 JSON into it, reloads it, and deletes it, and shows the public URL hosts fetch it from. If someone
@@ -26,15 +26,14 @@ vp test run   # parity tests against `t3 policy check`, and serve.ts over HTTP
 vp build      # the site, in dist/
 ```
 
-The editor is not a workspace package, so the self-hosted branch carries upstream's lockfile
-unchanged. Its `node_modules` is a committed link to the web app's, and it imports the few
-packages only the server depends on by path.
+The editor is not a workspace package, so it adds nothing to the lockfile. Its `node_modules` is a
+committed link to the web app's, and it imports the server's modules by path.
 
 ## Deployment
 
 `.github/workflows/self-hosted-build.yml` publishes `ghcr.io/whexy/t3code-policy-editor` on every
 push to `self-hosted-nightly`, with the same `1.2.<run>` version as the web hub image, so each
-nightly brings that nightly's policy rules. `./build-image.sh` builds it locally.
+build brings its own policy rules. `./build-image.sh` builds it locally.
 
 The image runs `serve.ts` with two listeners over one directory of policies:
 
@@ -44,15 +43,10 @@ The image runs `serve.ts` with two listeners over one directory of policies:
 | `PUBLIC_PORT` (8081) | `GET`/`HEAD /<name>.json` and `GET /healthz`, nothing else | Hosts, including the public internet   |
 
 Each policy is `POLICY_DIR/<name>.json` (`/data` in the image), where a name is 1 to 63 lowercase
-letters, digits and hyphens, starting with a letter or digit; `policy` is reserved. Mount a
-persistent volume there, writable by uid 1000, and run one replica: changes are serialized inside
-the process. `PUBLIC_URL` (default `https://t3-policy.clusters.work`) is the public listener's
-origin, which the editor shows as each policy's URL. `WEB_ROOT` (`/app/dist` in the image) holds
-the built editor.
-
-The first time `serve.ts` opens a directory from the single-policy server, it renames
-`policy.json` to `dotfiles.json` and logs it. Any `policy.json` it finds later, or alongside an
-existing `dotfiles.json`, is moved to `.legacy/` with a timestamp, logged, and never served.
+letters, digits and hyphens, starting with a letter or digit. Mount a persistent volume there,
+writable by uid 1000, and run one replica: changes are serialized inside the process. `PUBLIC_URL`
+(default `https://t3-policy.clusters.work`) is the public listener's origin, which the editor shows
+as each policy's URL. `WEB_ROOT` (`/app/dist` in the image) holds the built editor.
 
 ### Public listener
 
@@ -67,7 +61,7 @@ curl -fsS -D- https://t3-policy.clusters.work/dotfiles.json
 
 ### Write API
 
-On the admin listener, every response is JSON and every ETag is `"<sha256>"`:
+On the admin listener, API responses are JSON and every ETag is `"<sha256>"`:
 
 - `GET /api/policies`: `{ "policies": [{ name, etag, size, modifiedAt, publicUrl }] }`, by name.
 - `GET /api/policies/<name>`: the policy, with `ETag` and `Last-Modified`; 404 if there is none.
@@ -75,7 +69,7 @@ On the admin listener, every response is JSON and every ETag is `"<sha256>"`:
   version (`*` for whichever is saved). The body is a JSON object of at most 256 KiB with
   `schemaVersion: 1` and an `organization` string.
 - `DELETE /api/policies/<name>`: needs `If-Match`; answers 204.
-- `GET /healthz`: 200 while `POLICY_DIR` is a writable directory.
+- `GET /healthz`: 200 in plain text while `POLICY_DIR` is a writable directory, else 503.
 
 A stale precondition gets 412, a missing one 428, and a name outside the pattern 400. Writes land
 by atomic rename, so hosts never read a partial file.
@@ -89,8 +83,8 @@ curl -fsS -X PUT -H 'If-Match: "<etag>"' --data-binary @dotfiles.json \
 
 The editor runs `makeManagedSettings` and `makeManagedProviders` from `apps/server/src/policy`
 and the `ManagedPolicyDocument` schema from `@t3tools/contracts`, as `t3 policy check` does.
-Two server modules cannot run in a browser, so `vite.config.ts` swaps each for a shim that exports
-the same values. The tests run every fixture through both the editor and `ManagedPolicy.load`.
+The web app's `lib/utils` would pull in the whole app, so `vite.config.ts` swaps it for a shim that
+exports the same `cn`. The tests run every fixture through both the editor and `ManagedPolicy.load`.
 
 The editor is stricter than `t3 policy check` in one way: it refuses settings that are not a
 user's choice, such as state the server keeps for itself, and shows them so you can remove them.

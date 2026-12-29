@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 
-import type { SettingRow } from "../policy/catalog.ts";
+import { entryIdProblem, type SettingRow } from "../policy/catalog.ts";
 import { isRecord } from "../policy/json.ts";
 import type { Problem } from "../policy/validate.ts";
 import {
@@ -28,6 +28,8 @@ export type SetSetting = (
   key: string,
   entry: { value: unknown; locked: boolean } | undefined,
 ) => void;
+
+export type SetUnparsed = (key: string, text: string | undefined) => void;
 
 export const settingAnchor = (key: string) => `setting:${key}`;
 
@@ -68,10 +70,14 @@ function KeyHeader({
 /** One entry of a record setting, such as `providerInstances.<id>`, managed on its own. */
 function EntryEditor({
   item,
+  unparsed,
   setSetting,
+  setUnparsed,
 }: {
   readonly item: PolicyKey;
+  readonly unparsed: string | undefined;
   readonly setSetting: SetSetting;
+  readonly setUnparsed: SetUnparsed;
 }) {
   const state = stateOf(item.entry);
   return (
@@ -92,6 +98,8 @@ function EntryEditor({
       <JsonEditor
         label={`${item.key} value`}
         value={valueOf(item.entry)}
+        unparsed={unparsed}
+        onUnparsed={(text) => setUnparsed(item.key, text)}
         onChange={(value) => setSetting(item.key, { value, locked: state === "locked" })}
       />
       <ProblemList problems={item.problems} />
@@ -100,39 +108,45 @@ function EntryEditor({
 }
 
 function AddEntry({
-  path,
+  row,
+  taken,
   onAdd,
 }: {
-  readonly path: string;
+  readonly row: SettingRow;
+  /** Policy keys of the entries this record already has. */
+  readonly taken: ReadonlyArray<string>;
   readonly onAdd: (id: string) => void;
 }) {
-  const [id, setId] = useState("");
-  const add = () => {
-    if (id.trim() === "") return;
-    onAdd(id.trim());
-    setId("");
-  };
+  const [text, setText] = useState("");
+  const id = text.trim();
+  const problem = entryIdProblem(row, id, taken);
+  const valid = id !== "" && problem === undefined;
   return (
     <form
-      className="flex items-center gap-2"
+      className="space-y-1.5"
       onSubmit={(event) => {
         event.preventDefault();
-        add();
+        if (!valid) return;
+        onAdd(id);
+        setText("");
       }}
     >
-      <Input
-        size="sm"
-        aria-label={`New ${path} entry`}
-        placeholder="Entry key"
-        spellCheck={false}
-        autoCapitalize="none"
-        value={id}
-        onChange={(event) => setId(event.target.value)}
-      />
-      <Button type="submit" size="sm" variant="outline" disabled={id.trim() === ""}>
-        <PlusIcon />
-        Add entry
-      </Button>
+      <div className="flex items-center gap-2">
+        <Input
+          size="sm"
+          aria-label={`New ${row.path} entry`}
+          placeholder="Entry key"
+          spellCheck={false}
+          autoCapitalize="none"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <Button type="submit" size="sm" variant="outline" disabled={!valid}>
+          <PlusIcon />
+          Add entry
+        </Button>
+      </div>
+      {problem === undefined ? null : <p className="text-xs text-ink">{problem}</p>}
     </form>
   );
 }
@@ -143,7 +157,9 @@ export function SettingRowView({
   problems,
   entries,
   strays,
+  unparsed,
   setSetting,
+  setUnparsed,
 }: {
   readonly row: SettingRow;
   readonly entry: unknown;
@@ -152,7 +168,10 @@ export function SettingRowView({
   readonly entries: ReadonlyArray<PolicyKey>;
   /** Keys the editor does not show whose nearest setting is this one. */
   readonly strays: ReadonlyArray<PolicyKey>;
+  /** Text in this setting's JSON fields that does not parse, by key. */
+  readonly unparsed: Readonly<Record<string, string>>;
   readonly setSetting: SetSetting;
+  readonly setUnparsed: SetUnparsed;
 }) {
   const state = stateOf(entry);
   const value = state === "unset" ? row.builtIn : valueOf(entry);
@@ -169,6 +188,10 @@ export function SettingRowView({
             locked: next === "locked",
           },
     );
+  const optionDescription =
+    control.kind === "select"
+      ? control.options.find((option) => option.value === value)?.description
+      : undefined;
   const allProblems = [
     ...problems,
     ...entries.flatMap((item) => item.problems),
@@ -195,7 +218,7 @@ export function SettingRowView({
       invalid={allProblems.some((problem) => problem.severity === "error")}
       stacked={control.kind === "json"}
       title={row.title}
-      description={row.description}
+      description={row.description ?? optionDescription}
       status={
         <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <code className="font-mono">{row.path}</code>
@@ -217,7 +240,13 @@ export function SettingRowView({
     >
       {control.kind === "json" && state !== "unset" ? (
         <div className="mt-3">
-          <JsonEditor label={`${row.title} value`} value={value} onChange={setValue} />
+          <JsonEditor
+            label={`${row.title} value`}
+            value={value}
+            unparsed={unparsed[row.path]}
+            onUnparsed={(text) => setUnparsed(row.path, text)}
+            onChange={setValue}
+          />
         </div>
       ) : null}
       <ProblemList problems={problems} />
@@ -228,10 +257,17 @@ export function SettingRowView({
             default cannot add an entry, so lock new ones.
           </p>
           {entries.map((item) => (
-            <EntryEditor key={item.key} item={item} setSetting={setSetting} />
+            <EntryEditor
+              key={item.key}
+              item={item}
+              unparsed={unparsed[item.key]}
+              setSetting={setSetting}
+              setUnparsed={setUnparsed}
+            />
           ))}
           <AddEntry
-            path={row.path}
+            row={row}
+            taken={entries.map((item) => item.key)}
             onAdd={(id) => setSetting(`${row.path}.${id}`, { value: {}, locked: true })}
           />
         </div>
