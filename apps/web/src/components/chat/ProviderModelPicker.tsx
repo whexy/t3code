@@ -481,6 +481,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         </span>
       </PopoverTrigger>
       <PopoverPopup
+        dynamicSize
         {...(props.isComposerOwned ? composerFloatingLayerProps : {})}
         aria-label={gt`Choose model`}
         ref={(popup) => {

@@ -13,7 +13,7 @@ import { modelPickerModelKey } from "./modelPickerKeys";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-export type ModelListRowProps = {
+export const ModelListRow = memo(function ModelListRow(props: {
   index: number;
   slug: string;
   name: string;
@@ -37,12 +37,7 @@ export type ModelListRowProps = {
   jumpLabel?: string | null;
   disabledReason?: string | null;
   onToggleFavorite: (instanceId: ProviderInstanceId, slug: string) => void;
-};
-
-export const ModelListRowContent = function ModelListRowContent({
-  interactive = true,
-  ...props
-}: Omit<ModelListRowProps, "index"> & { interactive?: boolean }) {
+}) {
   const gt = useGT();
   const model = {
     slug: props.slug,
@@ -50,8 +45,19 @@ export const ModelListRowContent = function ModelListRowContent({
     subProvider: props.subProvider,
   };
 
-  return (
-    <>
+  const row = (
+    <ComboboxItem
+      hideIndicator
+      selectedFill={false}
+      index={props.index}
+      value={modelPickerModelKey(props.instanceId, props.slug)}
+      disabled={Boolean(props.disabledReason)}
+      className={cn(
+        "group relative w-full !min-w-0 max-w-full cursor-pointer",
+        props.disabledReason &&
+          "data-disabled:pointer-events-auto data-disabled:cursor-not-allowed",
+      )}
+    >
       {/* One row shape in every tab: the logo names the provider, so Favorites needs no second line. */}
       <ProviderInstanceIcon
         driverKind={props.driverKind}
@@ -66,20 +72,15 @@ export const ModelListRowContent = function ModelListRowContent({
         iconClassName="size-4"
         indicatorBackground="var(--popover)"
       />
-      <div className="min-w-0 flex-auto text-left">
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="min-w-0 flex-1 text-left">
+        <div data-model-label className="flex min-w-0 items-center gap-2">
           <div
             className="min-w-0 truncate text-sm font-normal leading-snug"
             // Names the row in full on hover only when it is cut off.
-            onPointerEnter={
-              interactive
-                ? (event) => {
-                    const name = event.currentTarget;
-                    name.title =
-                      name.scrollWidth > name.clientWidth ? getDisplayModelName(model) : "";
-                  }
-                : undefined
-            }
+            onPointerEnter={(event) => {
+              const name = event.currentTarget;
+              name.title = name.scrollWidth > name.clientWidth ? getDisplayModelName(model) : "";
+            }}
           >
             {getDisplayModelName(model)}
             {/* The logo is decorative, so name the provider for screen readers. */}
@@ -116,61 +117,36 @@ export const ModelListRowContent = function ModelListRowContent({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        {interactive ? (
-          <SharedTooltipTrigger
-            render={
-              <Button
-                size="icon-xs"
-                variant="ghost-muted"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  props.onToggleFavorite(props.instanceId, props.slug);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== "Escape") event.stopPropagation();
-                }}
-                disabled={Boolean(props.disabledReason)}
-                aria-label={props.isFavorite ? gt`Remove from favorites` : gt`Add to favorites`}
-              >
-                <StarIcon
-                  className={cn(
-                    "size-3.5 sm:size-3",
-                    props.isFavorite && "fill-current text-warning",
-                    (!props.isFavorite || props.favoriteStarOnHover) &&
-                      "opacity-0 group-hover:opacity-100 group-data-highlighted:opacity-100 in-focus-visible:opacity-100 pointer-coarse:opacity-100",
-                  )}
-                />
-              </Button>
-            }
-            label={props.isFavorite ? gt`Remove from favorites` : gt`Add to favorites`}
-            align="center"
-          />
-        ) : (
-          <Button size="icon-xs" variant="ghost-muted" tabIndex={-1} aria-hidden="true">
-            <StarIcon className="size-3.5 sm:size-3" />
-          </Button>
-        )}
+        <SharedTooltipTrigger
+          render={
+            <Button
+              size="icon-xs"
+              variant="ghost-muted"
+              onClick={(event) => {
+                event.stopPropagation();
+                props.onToggleFavorite(props.instanceId, props.slug);
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape") event.stopPropagation();
+              }}
+              disabled={Boolean(props.disabledReason)}
+              aria-label={props.isFavorite ? gt`Remove from favorites` : gt`Add to favorites`}
+            >
+              <StarIcon
+                className={cn(
+                  "size-3.5 sm:size-3",
+                  props.isFavorite && "fill-current text-warning",
+                  (!props.isFavorite || props.favoriteStarOnHover) &&
+                    "opacity-0 group-hover:opacity-100 group-data-highlighted:opacity-100 in-focus-visible:opacity-100 pointer-coarse:opacity-100",
+                )}
+              />
+            </Button>
+          }
+          label={props.isFavorite ? gt`Remove from favorites` : gt`Add to favorites`}
+          align="center"
+        />
         {props.jumpLabel ? <Kbd>{props.jumpLabel}</Kbd> : null}
       </div>
-    </>
-  );
-};
-
-export const ModelListRow = memo(function ModelListRow(props: ModelListRowProps) {
-  const row = (
-    <ComboboxItem
-      hideIndicator
-      selectedFill={false}
-      index={props.index}
-      value={modelPickerModelKey(props.instanceId, props.slug)}
-      disabled={Boolean(props.disabledReason)}
-      className={cn(
-        "group relative w-full !min-w-0 max-w-full cursor-pointer",
-        props.disabledReason &&
-          "data-disabled:pointer-events-auto data-disabled:cursor-not-allowed",
-      )}
-    >
-      <ModelListRowContent {...props} />
     </ComboboxItem>
   );
 
