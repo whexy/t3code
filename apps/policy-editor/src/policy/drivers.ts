@@ -1,12 +1,9 @@
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import { AntigravitySettings, ClaudeSettings, CodexSettings } from "@t3tools/contracts/settings";
-import { acpRegistryClient } from "../../../../packages/provider-acp-registry/src/client.ts";
-import { cursorClient } from "../../../../packages/provider-cursor/src/client.ts";
-import { fxClient } from "../../../../packages/provider-fx/src/client.ts";
-import { kiroClient } from "../../../../packages/provider-kiro/src/client.ts";
-import { museClient } from "../../../../packages/provider-muse/src/client.ts";
-import { openCodeClient } from "../../../../packages/provider-opencode/src/client.ts";
-import { piClient } from "../../../../packages/provider-pi/src/client.ts";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+
+import {
+  knownDriverLabels,
+  makeManagedProviders,
+} from "../../../server/src/policy/managedProviders.ts";
 
 export interface KnownDriver {
   readonly id: ProviderDriverKind;
@@ -16,25 +13,19 @@ export interface KnownDriver {
   readonly launchArgs: boolean;
 }
 
-const driver = (id: string, label: string, settings: { readonly fields: object }): KnownDriver => ({
-  id: ProviderDriverKind.make(id),
-  label,
-  binaryPath: "binaryPath" in settings.fields,
-  launchArgs: "launchArgs" in settings.fields,
-});
+const accepts = (driver: ProviderDriverKind, field: "binaryPath" | "launchArgs") =>
+  makeManagedProviders(
+    { instances: Object.fromEntries([[driver, { locked: true, [field]: "x" }]]) },
+    undefined,
+    "linux",
+  )._tag === "Valid";
 
-/** The drivers `limits.providers` may name, built as the server's own list in managedProviders.ts is. */
-export const KNOWN_DRIVERS: ReadonlyArray<KnownDriver> = [
-  driver("codex", "Codex", CodexSettings),
-  driver("claudeAgent", "Claude", ClaudeSettings),
-  driver("antigravity", "Antigravity", AntigravitySettings),
-  ...[
-    cursorClient,
-    fxClient,
-    kiroClient,
-    museClient,
-    openCodeClient,
-    piClient,
-    acpRegistryClient,
-  ].map((client) => driver(client.driverKind, client.label, client.settingsSchema)),
-];
+/** The drivers `limits.providers` may name. */
+export const KNOWN_DRIVERS: ReadonlyArray<KnownDriver> = knownDriverLabels().map(
+  ({ driver, label }) => ({
+    id: driver,
+    label,
+    binaryPath: accepts(driver, "binaryPath"),
+    launchArgs: accepts(driver, "launchArgs"),
+  }),
+);

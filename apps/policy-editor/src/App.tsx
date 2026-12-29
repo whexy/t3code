@@ -57,7 +57,7 @@ import {
 import { Textarea } from "~/components/ui/textarea";
 
 import { nearestRow, rowForKey, SETTING_SECTIONS } from "./policy/catalog.ts";
-import { type OpenedText, parsePolicyText, readPolicyText } from "./policy/document.ts";
+import { type OpenedText, readPolicyText } from "./policy/document.ts";
 import {
   canWriteInPlace,
   download,
@@ -71,6 +71,7 @@ import {
 import { isRecord } from "./policy/json.ts";
 import {
   deletePolicy,
+  linkedPolicy,
   listPolicies,
   type Opened,
   openPolicies,
@@ -84,14 +85,13 @@ import {
   type Fleet,
   INITIAL_SESSION,
   isDirty,
-  type Notice,
   pickerNames,
   sessionReducer,
   type SessionAction,
   textOf,
 } from "./policy/session.ts";
 import { type Problem, type ProblemTarget, validatePolicy } from "./policy/validate.ts";
-import { JsonEditor, ProblemList } from "./ui/controls.tsx";
+import { JsonEditor, ProblemList, RemoveButton } from "./ui/controls.tsx";
 import { Dialog } from "./ui/dialog.tsx";
 import { limitAnchor, LimitsSection } from "./ui/LimitsSection.tsx";
 import { type PolicyKey, settingAnchor, SettingRowView } from "./ui/SettingRowView.tsx";
@@ -158,13 +158,15 @@ function summaryLine(serverRefuses: boolean, errors: number, warnings: number): 
 const scrollTo = (id: string) =>
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
+const carriesFiles = (transfer: DataTransfer) => transfer.types.includes("Files");
+
 const DISCARD = (name: string) => `Discard the unsaved changes to ${name}?`;
 
 const openTask =
-  (name: string | undefined, notice?: Notice) => async (): Promise<SessionAction> => ({
+  (name: string | null | undefined, deleted?: string) => async (): Promise<SessionAction> => ({
     type: "opened",
     ...(await openPolicies(name)),
-    ...(notice === undefined ? {} : { notice }),
+    ...(deleted === undefined ? {} : { deleted }),
   });
 
 /** The open policy's saved version, if any, and what is known about it. */
@@ -244,6 +246,8 @@ export function App({ initialOpen }: { readonly initialOpen: Promise<Opened> }) 
     dispatch({ type: "edit", segments, value });
   const setSetting = (key: string, entry: { value: unknown; locked: boolean } | undefined) =>
     edit(["settings", key], entry);
+  const setUnparsed = (key: string, text: string | undefined) =>
+    dispatch({ type: "unparsed", key, text });
 
   /**
    * Runs one load or save at a time; the task's action ends it. `replacing` tasks load over what
@@ -291,7 +295,25 @@ export function App({ initialOpen }: { readonly initialOpen: Promise<Opened> }) 
 
   const confirmDiscard = () => !dirty || window.confirm(DISCARD(currentLabel));
   const confirmInvalid = () =>
-    verdict.valid || window.confirm("t3 policy check refuses this policy. Save it anyway?");
+    verdict.valid ||
+    window.confirm(
+      `${verdict.serverReason === undefined ? "This policy names settings this editor does not manage." : "t3 policy check refuses this policy."} Save it anyway?`,
+    );
+
+  /** False, with the way on, while a JSON field holds text the policy cannot include. */
+  const checkParsed = () => {
+    const [key] = Object.keys(editing.unparsed);
+    if (key === undefined) return true;
+    dispatch({
+      type: "notice",
+      notice: {
+        tone: "error",
+        text: `Nothing was written: the value of ${key} is not valid JSON. Correct it, then try again.`,
+      },
+    });
+    scrollTo(settingAnchor(key));
+    return false;
+  };
 
   const load = (file: OpenedFile) => {
     if (inFlight.current) return;
@@ -320,15 +342,24 @@ export function App({ initialOpen }: { readonly initialOpen: Promise<Opened> }) 
     });
   };
 
-  const open = async () => {
-    if (!canWriteInPlace()) return fileInput.current?.click();
-    const file = await pickPolicyFile();
-    if (file !== undefined) load(file);
-  };
+  const loadFrom = (reading: Promise<OpenedFile | undefined>) =>
+    void reading.then(
+      (file) => file && load(file),
+      (error: unknown) =>
+        dispatch({
+          type: "notice",
+          notice: {
+            tone: "error",
+            text: `Could not read the file: ${error instanceof Error ? error.message : String(error)}`,
+          },
+        }),
+    );
+
+  const open = () => (canWriteInPlace() ? loadFrom(pickPolicyFile()) : fileInput.current?.click());
 
   const reload = () => {
     if (inFlight.current || !confirmDiscard()) return;
-    run(openTask(targetName), true);
+    run(openTask(fleet.mode === "failed" ? linkedPolicy() : targetName), true);
   };
 
   const switchTo = (name: string) => {
@@ -368,7 +399,7 @@ export function App({ initialOpen }: { readonly initialOpen: Promise<Opened> }) 
     };
 
   const save = () => {
-    if (inFlight.current || !canSave || !confirmInvalid()) return;
+    if (inFlight.current || !canSave || !checkParsed() || !confirmInvalid()) return;
     const submitted: OpenedText = { text, document: policy };
     if (ready === undefined) return run(() => saveFile(submitted), false);
     if (target === undefined) return setNaming("fork");
@@ -390,7 +421,7 @@ export function App({ initialOpen }: { readonly initialOpen: Promise<Opened> }) 
 
   const startDraft = (name: string) => {
     setNaming(undefined);
-    if (!confirmDiscard()) return;
+    if (inFlight.current || !confirmDiscard()) return;
     dispatch({ type: "draft", name });
   };
 
@@ -415,7 +446,7 @@ export function App({ initialOpen }: { readonly initialOpen: Promise<Opened> }) 
     run(async () => {
       const result = await deletePolicy(name, etag);
       if (result.status === "deleted") {
-        return openTask(undefined, { tone: "info", text: `Deleted ${name}.` })();
+        return openTask(undefined, name)();
       }
       return {
         type: "settled",
@@ -438,7 +469,7 @@ export function App({ initialOpen }: { readonly initialOpen: Promise<Opened> }) 
     const shortcut = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
-        save();
+        if (naming === undefined && !pasteOpen) save();
       }
     };
     window.addEventListener("beforeunload", beforeUnload);
@@ -487,8 +518,10 @@ export function App({ initialOpen }: { readonly initialOpen: Promise<Opened> }) 
   const straysAt = (path: string) => strayKeys.filter((key) => nearestRow(key)?.path === path);
   const orphanKeys = strayKeys.filter((key) => nearestRow(key) === undefined);
   const record = isRecord(policy) ? policy : {};
-  const unknownTopKeys = Object.keys(record).filter(
-    (key) => !["schemaVersion", "organization", "supportUrl", "settings", "limits"].includes(key),
+  const removableTopKeys = Object.keys(record).filter((key) =>
+    key === "settings" || key === "limits"
+      ? !isRecord(record[key])
+      : !["schemaVersion", "organization", "supportUrl"].includes(key),
   );
 
   const sectionOf = (target: ProblemTarget) =>
@@ -523,12 +556,12 @@ export function App({ initialOpen }: { readonly initialOpen: Promise<Opened> }) 
           New policy…
         </MenuItem>
         {ready === undefined ? null : (
-          <MenuItem disabled={busy} onClick={() => setNaming("fork")}>
+          <MenuItem disabled={busy} onClick={() => checkParsed() && setNaming("fork")}>
             <GitForkIcon />
             Fork…
           </MenuItem>
         )}
-        <MenuItem disabled={busy} onClick={() => void open()}>
+        <MenuItem disabled={busy} onClick={open}>
           <FolderOpenIcon />
           Open file…
         </MenuItem>
@@ -536,7 +569,7 @@ export function App({ initialOpen }: { readonly initialOpen: Promise<Opened> }) 
           <ClipboardPasteIcon />
           Paste JSON…
         </MenuItem>
-        <MenuItem onClick={() => download(editing.name, text)}>
+        <MenuItem onClick={() => checkParsed() && download(editing.name, text)}>
           <DownloadIcon />
           Download
         </MenuItem>
@@ -569,17 +602,19 @@ export function App({ initialOpen }: { readonly initialOpen: Promise<Opened> }) 
       // The web stylesheet locks body and #root scrolling, so the editor scrolls this element.
       className="relative h-dvh overflow-y-auto bg-canvas font-sans text-ink scrollbar-gutter-both"
       onDragOver={(event) => {
-        if (![...event.dataTransfer.types].includes("Files")) return;
+        if (!carriesFiles(event.dataTransfer)) return;
         event.preventDefault();
         setDragging(true);
       }}
       onDragLeave={(event) => {
-        if (event.currentTarget === event.target) setDragging(false);
+        const entered = event.relatedTarget;
+        if (!(entered instanceof Node && event.currentTarget.contains(entered))) setDragging(false);
       }}
       onDrop={(event) => {
+        if (!carriesFiles(event.dataTransfer)) return;
         event.preventDefault();
         setDragging(false);
-        void readDroppedFile(event.dataTransfer).then((file) => file && load(file));
+        loadFrom(readDroppedFile(event.dataTransfer));
       }}
     >
       {dragging ? (
@@ -595,7 +630,7 @@ export function App({ initialOpen }: { readonly initialOpen: Promise<Opened> }) 
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
-          if (file) void readInputFile(file).then(load);
+          if (file) loadFrom(readInputFile(file));
         }}
       />
 
@@ -842,22 +877,13 @@ export function App({ initialOpen }: { readonly initialOpen: Promise<Opened> }) 
             >
               <ProblemList problems={documentProblems("schemaVersion")} />
             </SettingsRow>
-            {unknownTopKeys.map((key) => (
+            {removableTopKeys.map((key) => (
               <SettingsRow
                 key={key}
                 id={`policy:${key}`}
                 invalid
                 title={<code className="font-mono">{key}</code>}
-                control={
-                  <Button
-                    size="sm"
-                    variant="destructive-outline"
-                    onClick={() => edit([key], undefined)}
-                  >
-                    <Trash2Icon />
-                    Remove
-                  </Button>
-                }
+                control={<RemoveButton onClick={() => edit([key], undefined)} />}
               >
                 <ProblemList problems={documentProblems(key)} />
               </SettingsRow>
@@ -886,16 +912,7 @@ export function App({ initialOpen }: { readonly initialOpen: Promise<Opened> }) 
                   id={settingAnchor(key)}
                   invalid
                   title={<code className="font-mono">{key}</code>}
-                  control={
-                    <Button
-                      size="sm"
-                      variant="destructive-outline"
-                      onClick={() => setSetting(key, undefined)}
-                    >
-                      <Trash2Icon />
-                      Remove
-                    </Button>
-                  }
+                  control={<RemoveButton onClick={() => setSetting(key, undefined)} />}
                 >
                   <div className="mt-3">
                     <JsonEditor label={`${key} as written`} value={settings[key]} readOnly />
@@ -928,7 +945,9 @@ export function App({ initialOpen }: { readonly initialOpen: Promise<Opened> }) 
                     problems={settingProblems(row.path)}
                     entries={entryKeys(row.path).map(keyItem)}
                     strays={straysAt(row.path).map(keyItem)}
+                    unparsed={editing.unparsed}
                     setSetting={setSetting}
+                    setUnparsed={setUnparsed}
                   />
                 </Fragment>
               ))}
@@ -1057,11 +1076,9 @@ function NameDialog({
       ? undefined
       : !POLICY_NAME.test(name)
         ? "Use up to 63 lowercase letters, digits and hyphens, starting with a letter or digit."
-        : name === "policy"
-          ? "The name policy is reserved for the single-policy server's file."
-          : taken.includes(name)
-            ? `${name} already exists.`
-            : undefined;
+        : taken.includes(name)
+          ? `${name} already exists.`
+          : undefined;
   const valid = name !== "" && problem === undefined;
   const title = naming === "new" ? "New policy" : from === undefined ? "Save as" : `Fork ${from}`;
   const description =
@@ -1112,7 +1129,7 @@ function PasteDialog({
   readonly onImport: (text: string) => void;
 }) {
   const [text, setText] = useState("");
-  const parsed = text.trim() === "" ? undefined : parsePolicyText(text);
+  const parsed = text.trim() === "" ? undefined : readPolicyText(text);
   return (
     <Dialog
       open={open}

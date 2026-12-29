@@ -16,7 +16,7 @@ import { KNOWN_DRIVERS } from "../policy/drivers.ts";
 import { isRecord } from "../policy/json.ts";
 import { SETTINGS_COPY } from "../policy/settingsCopy.ts";
 import type { Problem } from "../policy/validate.ts";
-import { ProblemList, StateToggle } from "./controls.tsx";
+import { ProblemList, RemoveButton, StateToggle } from "./controls.tsx";
 import { SettingsRow, SettingsSection } from "./settingsLayout.tsx";
 
 export type SetLimit = (segments: ReadonlyArray<string>, value: unknown) => void;
@@ -446,7 +446,12 @@ export function LimitsSection({
         control={
           <StateToggle
             label="Allowed providers policy state"
-            value={providers.allowedDrivers === undefined ? "unset" : "set"}
+            value={
+              (isRecord(limits.providers) ? providers.allowedDrivers : limits.providers) ===
+              undefined
+                ? "unset"
+                : "set"
+            }
             states={["unset", "set"] as const}
             labels={{ unset: "Not set", set: "Only these" }}
             onChange={(next) =>
@@ -521,7 +526,7 @@ export function LimitsSection({
         control={
           <StateToggle
             label="Updates policy state"
-            value={updates === undefined ? "unset" : "set"}
+            value={limits.updates === undefined ? "unset" : "set"}
             states={["unset", "set"] as const}
             labels={{ unset: "Not set", set: "Set" }}
             onChange={(next) =>
@@ -585,16 +590,7 @@ export function LimitsSection({
           id={limitAnchor(key)}
           invalid
           title={<code>limits.{key}</code>}
-          control={
-            <Button
-              size="sm"
-              variant="destructive-outline"
-              onClick={() => setLimit([key], undefined)}
-            >
-              <Trash2Icon />
-              Remove
-            </Button>
-          }
+          control={<RemoveButton onClick={() => setLimit([key], undefined)} />}
         >
           <ProblemList problems={problemsFor(key)} />
         </SettingsRow>

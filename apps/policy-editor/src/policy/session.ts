@@ -1,6 +1,6 @@
 import { NEW_POLICY, type OpenedText, readPolicyText, serializePolicy } from "./document.ts";
 import type { PolicyFileHandle } from "./files.ts";
-import { jsonEqual, setPath } from "./json.ts";
+import { getPath, jsonEqual, setPath } from "./json.ts";
 import { type Opened, type PolicySummary, type RemoteSave, sha12 } from "./remote.ts";
 
 export interface Editing {
@@ -12,6 +12,8 @@ export interface Editing {
    * but not this, so an imported policy stays unsaved until Save.
    */
   readonly saved: string | undefined;
+  /** Text typed into a setting's JSON field that does not parse, by setting key. */
+  readonly unparsed: Readonly<Record<string, string>>;
   /** The file name Download and file saves use. */
   readonly name: string;
   readonly handle: PolicyFileHandle | undefined;
@@ -21,6 +23,7 @@ export const FRESH: Editing = {
   document: NEW_POLICY,
   opened: undefined,
   saved: undefined,
+  unparsed: {},
   name: "policy.json",
   handle: undefined,
 };
@@ -74,6 +77,8 @@ export const INITIAL_SESSION: Session = {
 
 export type SessionAction =
   | { readonly type: "edit"; readonly segments: ReadonlyArray<string>; readonly value: unknown }
+  /** Text in a setting's JSON field that does not parse; undefined once it does. */
+  | { readonly type: "unparsed"; readonly key: string; readonly text: string | undefined }
   | { readonly type: "replace"; readonly editing: Editing; readonly notice: Notice | undefined }
   | { readonly type: "notice"; readonly notice: Notice | undefined }
   | { readonly type: "begin"; readonly replacing: boolean }
@@ -88,7 +93,8 @@ export type SessionAction =
       readonly document: unknown;
       readonly notice: Notice | undefined;
     }
-  | ({ readonly type: "opened"; readonly notice?: Notice } & Opened)
+  /** `deleted` names the policy whose deletion led to this load. */
+  | ({ readonly type: "opened"; readonly deleted?: string } & Opened)
   /** A new policy that exists only here until Save creates it. */
   | { readonly type: "draft"; readonly name: string }
   | {
@@ -107,6 +113,7 @@ export type SessionAction =
 export const textOf = (editing: Editing) => serializePolicy(editing.document, editing.opened);
 
 export function isDirty(editing: Editing, text = textOf(editing)): boolean {
+  if (Object.keys(editing.unparsed).length > 0) return true;
   return editing.saved === undefined
     ? !jsonEqual(editing.document, NEW_POLICY)
     : text !== editing.saved;
@@ -132,7 +139,7 @@ export function afterRemoteSave(
         ...(policies === undefined ? {} : { policies }),
         notice: {
           tone: "info",
-          text: `Saved ${name} (${sha12(result.etag)}). Hosts following it pick it up within about 2 minutes, restarting their T3 server to apply it.`,
+          text: `Saved ${name} (${sha12(result.etag)}). Hosts following it pick it up within about 10 minutes, restarting their T3 server to apply it.`,
         },
       };
     case "conflict":
@@ -154,62 +161,82 @@ export function afterRemoteSave(
   }
 }
 
-function opened(state: Session, action: Extract<SessionAction, { type: "opened" }>): Session {
+type OpenedAction = Extract<SessionAction, { type: "opened" }>;
+
+/** What became of the policy that was open or asked for, whatever loads in its place. */
+function fateOf(state: Session, { deleted, missing }: OpenedAction): Notice | undefined {
+  if (deleted !== undefined) return { tone: "info", text: `Deleted ${deleted}.` };
+  const target = state.fleet.mode === "ready" ? state.fleet.target : undefined;
+  // A draft was never stored, so reloading only discards it.
+  const discarded = target?.etag === null && target.name === missing;
+  return missing === undefined || discarded
+    ? undefined
+    : { tone: "error", text: `There is no policy named ${missing}.` };
+}
+
+/** Closes a policy the server no longer has, so a failed load does not leave it open. */
+function withoutPolicy(state: Session, name: string | undefined): Session {
+  if (name === undefined || state.fleet.mode !== "ready") return state;
+  const policies = state.fleet.policies.filter((policy) => policy.name !== name);
+  return { ...state, editing: FRESH, fleet: { mode: "ready", policies, target: undefined } };
+}
+
+function opened(before: Session, action: OpenedAction): Session {
   const { list, name, load } = action;
+  const state = withoutPolicy(before, action.deleted);
+  const fate = fateOf(before, action);
+  const failure = (text: string): Notice => ({
+    tone: "error",
+    text: fate === undefined ? text : `${fate.text} ${text}`,
+  });
   switch (list.status) {
     case "absent":
       return { ...state, fleet: { mode: "files" } };
     case "failed":
       // A failed reload leaves the policy being edited, and its ETag, as they were.
       return state.fleet.mode === "ready"
-        ? {
-            ...state,
-            notice: {
-              tone: "error",
-              text: `Could not reload the policies: ${sentence(list.message)}`,
-            },
-          }
+        ? { ...state, notice: failure(`Could not reload the policies: ${sentence(list.message)}`) }
         : {
             ...state,
             fleet: { mode: "failed" },
-            notice: {
-              tone: "error",
-              text: `Could not load the policies: ${sentence(list.message)} Retry before saving.`,
-            },
+            notice: failure(
+              `Could not load the policies: ${sentence(list.message)} Retry before saving.`,
+            ),
           };
     case "listed":
       break;
   }
   const { policies } = list;
-  const empty = (notice: Notice | undefined): Session => ({
+  const empty = (notice: Notice): Session => ({
     ...state,
     editing: FRESH,
     fleet: { mode: "ready", policies, target: undefined },
-    notice: action.notice ?? notice,
+    notice,
   });
   if (name === undefined || load === undefined) {
-    return empty({
-      tone: "info",
-      text: "No policy is stored yet. Save names and publishes this one.",
-    });
+    return empty(
+      fate ?? {
+        tone: "info",
+        text: "No policy is stored yet. Save names and publishes this one.",
+      },
+    );
   }
   switch (load.status) {
     case "missing":
-      return empty({ tone: "error", text: `There is no policy named ${name}.` });
+      return empty(failure(`There is no policy named ${name}.`));
     case "failed":
       return state.fleet.mode === "ready"
         ? {
             ...state,
             fleet: { ...state.fleet, policies },
-            notice: { tone: "error", text: `Could not load ${name}: ${sentence(load.message)}` },
+            notice: failure(`Could not load ${name}: ${sentence(load.message)}`),
           }
         : {
             ...state,
             fleet: { mode: "failed" },
-            notice: {
-              tone: "error",
-              text: `Could not load ${name}: ${sentence(load.message)} Retry before saving.`,
-            },
+            notice: failure(
+              `Could not load ${name}: ${sentence(load.message)} Retry before saving.`,
+            ),
           };
     case "saved":
       break;
@@ -221,10 +248,9 @@ function opened(state: Session, action: Extract<SessionAction, { type: "opened" 
       ...state,
       editing: { ...FRESH, name: `${name}.json` },
       fleet: { mode: "ready", policies, target: { ...target, unreadable: true } },
-      notice: {
-        tone: "error",
-        text: `The saved ${name} (${sha12(load.etag)}) cannot be opened: ${sentence(read.message)} This is a new policy; Save asks before replacing the saved one.`,
-      },
+      notice: failure(
+        `The saved ${name} (${sha12(load.etag)}) cannot be opened: ${sentence(read.message)} This is a new policy; Save asks before replacing the saved one.`,
+      ),
     };
   }
   return {
@@ -233,11 +259,33 @@ function opened(state: Session, action: Extract<SessionAction, { type: "opened" 
       document: read.document,
       opened: { text: load.text, document: read.document },
       saved: load.text,
+      unparsed: {},
       name: `${name}.json`,
       handle: undefined,
     },
     fleet: { mode: "ready", policies, target: { ...target, unreadable: false } },
-    notice: action.notice,
+    notice: fate,
+  };
+}
+
+function withUnparsed(editing: Editing, key: string, text: string | undefined): Editing {
+  if (editing.unparsed[key] === text) return editing;
+  const { [key]: _replaced, ...others } = editing.unparsed;
+  return { ...editing, unparsed: text === undefined ? others : { ...others, [key]: text } };
+}
+
+/** `editing` with one value set. Switching a setting between default and locked keeps its text. */
+function withEdit(editing: Editing, segments: ReadonlyArray<string>, value: unknown): Editing {
+  const [section, key] = segments;
+  const document = setPath(editing.document, segments, value);
+  const keepsValue =
+    value !== undefined &&
+    jsonEqual(getPath(editing.document, [...segments, "value"]), getPath(value, ["value"]));
+  return {
+    ...(section === "settings" && key !== undefined && !keepsValue
+      ? withUnparsed(editing, key, undefined)
+      : editing),
+    document,
   };
 }
 
@@ -246,13 +294,10 @@ export function sessionReducer(state: Session, action: SessionAction): Session {
     case "edit":
       // A load replaces the whole document, so the editor is read-only until it settles.
       if (state.fleet.mode === "loading" || state.replacing) return state;
-      return {
-        ...state,
-        editing: {
-          ...state.editing,
-          document: setPath(state.editing.document, action.segments, action.value),
-        },
-      };
+      return { ...state, editing: withEdit(state.editing, action.segments, action.value) };
+    case "unparsed":
+      if (state.fleet.mode === "loading" || state.replacing) return state;
+      return { ...state, editing: withUnparsed(state.editing, action.key, action.text) };
     case "replace":
       return { ...state, editing: action.editing, notice: action.notice };
     case "notice":
@@ -267,6 +312,7 @@ export function sessionReducer(state: Session, action: SessionAction): Session {
           opened: { text: action.file.text, document: action.document },
           // Opening a file to save back to it is not a change; importing into a policy is.
           saved: state.fleet.mode === "files" ? action.file.text : state.editing.saved,
+          unparsed: {},
           name: state.fleet.mode === "files" ? action.file.name : state.editing.name,
           handle: state.fleet.mode === "files" ? action.file.handle : undefined,
         },
@@ -307,9 +353,7 @@ export function sessionReducer(state: Session, action: SessionAction): Session {
                 policies:
                   policies ??
                   state.fleet.policies.map((policy) =>
-                    policy.name === target.name
-                      ? { ...policy, etag: target.etag, modifiedAt: target.savedAt }
-                      : policy,
+                    policy.name === target.name ? { ...policy, etag: target.etag } : policy,
                   ),
               },
         notice: action.notice,

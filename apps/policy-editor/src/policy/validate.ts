@@ -39,6 +39,19 @@ export interface Verdict {
 type Settings = Record<string, ManagedPolicySetting>;
 type Platform = "linux" | "win32";
 
+/**
+ * Settings T3 no longer has, with what replaces each. The server still applies one locked to
+ * false, as its replacement, and ignores any other value, before it reads the rest.
+ */
+const RETIRED_SETTINGS: ReadonlyMap<string, string> = new Map([
+  ["linkedEnvironmentsEnabled", 'set "limits.linkedEnvironments" to false'],
+  ["mcpGatewayEnabled", 'set "limits.mcpGateway" to false'],
+  ["simlockDeviceHostsEnabled", 'lock "simlockDeviceHosts" to an empty list'],
+]);
+
+const withoutRetired = (settings: Settings): Settings =>
+  Object.fromEntries(Object.entries(settings).filter(([key]) => !RETIRED_SETTINGS.has(key)));
+
 // As the server reads a policy file: a key it does not know might be a restriction it cannot enforce.
 const STRICT = { onExcessProperty: "error" } as const;
 const decodeDocument = Schema.decodeUnknownExit(ManagedPolicyDocument, STRICT);
@@ -152,12 +165,18 @@ function culpritsOf(
     if (within.length > 0) return within;
   }
   // The rest name no path; find the entries the server refuses on their own for that reason.
-  return Object.keys(entries).filter((key) => {
-    const entry = entries[key];
-    if (entry === undefined) return false;
-    const alone = makeManagedSettings({ [key]: entry }, maxRuntimeMode);
-    return alone._tag === "Invalid" && alone.reason === reason;
+  const alone = Object.entries(entries).filter(([key, entry]) => {
+    const result = makeManagedSettings({ [key]: entry }, maxRuntimeMode);
+    return result._tag === "Invalid" && result.reason === reason;
   });
+  // An entry that needs another one beside it is refused for that first, whatever its value.
+  const culprits =
+    alone.length > 0
+      ? alone
+      : Object.entries(entries).filter(
+          ([key, entry]) => typeDetail(key, entry.value) !== undefined,
+        );
+  return culprits.map(([key]) => key);
 }
 
 /** Why the settings schema rejects `value` at `key`, which the server reports only in general. */
@@ -226,7 +245,13 @@ function providersProblems(
 }
 
 /** Why the editor refuses a key the server accepts: it is not one the editor shows. */
-function unshownReason(key: string): string {
+function unshownReason(key: string, entry: ManagedPolicySetting): string {
+  const replacement = RETIRED_SETTINGS.get(key);
+  if (replacement !== undefined) {
+    return entry.locked && entry.value === false
+      ? `"${key}" is a retired setting, but T3 still enforces this lock. To keep it, ${replacement}, then remove "${key}".`
+      : `"${key}" is a retired setting, and this value does nothing. Remove it.`;
+  }
   const hidden = HIDDEN_SETTINGS.get(key);
   const remove = `t3 policy check accepts "${key}", but this editor manages only what is a user's choice, so remove it.`;
   if (hidden !== undefined) return `${hidden} ${remove}`;
@@ -277,16 +302,13 @@ export function validatePolicy(document: unknown): Verdict {
     const exit = decodeSetting(entry);
     if (Exit.isSuccess(exit)) settings[key] = exit.value;
   }
-  problems.push(...settingsProblems(settings, maxRuntimeMode));
+  problems.push(...settingsProblems(withoutRetired(settings), maxRuntimeMode));
   const providerLimits = decodeProviderLimits(limits.providers ?? {});
-  if (
-    Exit.isSuccess(providerLimits) &&
-    (limits.providers !== undefined || maxRuntimeMode !== undefined)
-  ) {
+  if (Exit.isSuccess(providerLimits)) {
     problems.push(...providersProblems(providerLimits.value, maxRuntimeMode));
   }
 
-  for (const key of Object.keys(settings)) {
+  for (const [key, entry] of Object.entries(settings)) {
     const flagged = problems.some(
       (problem) => problem.target.kind === "setting" && problem.target.key === key,
     );
@@ -294,7 +316,7 @@ export function validatePolicy(document: unknown): Verdict {
       problems.push({
         target: { kind: "setting", key },
         severity: "error",
-        message: unshownReason(key),
+        message: unshownReason(key, entry),
       });
     }
   }
@@ -311,16 +333,7 @@ function serverReason(decoded: Exit.Exit<ManagedPolicyDocument, unknown>): strin
   if (Exit.isFailure(decoded)) return "does not match the policy schema";
   const document = decoded.value;
   const maxRuntimeMode = document.limits?.maxRuntimeMode;
-  // The server turns retired switches into limits before it reads settings.
-  const {
-    linkedEnvironmentsEnabled: _links,
-    mcpGatewayEnabled: _gateway,
-    simlockDeviceHostsEnabled: _simlock,
-    ...current
-  } = document.settings ?? {};
-  const settings = makeManagedSettings(current, maxRuntimeMode);
+  const settings = makeManagedSettings(withoutRetired(document.settings ?? {}), maxRuntimeMode);
   if (settings._tag === "Invalid") return settings.reason;
-  const providerLimits = document.limits?.providers;
-  if (providerLimits === undefined && maxRuntimeMode === undefined) return undefined;
-  return providersCheck(providerLimits ?? {}, maxRuntimeMode, "linux");
+  return providersCheck(document.limits?.providers ?? {}, maxRuntimeMode, "linux");
 }

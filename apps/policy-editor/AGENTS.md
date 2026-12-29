@@ -1,7 +1,7 @@
 # Policy editor
 
 These rules add to the repository's `AGENTS.md` for work under `apps/policy-editor`. The editor
-is a fork-only app: keep its changes inside this directory so the daily rebase onto upstream does
+is a fork-only app: keep its changes inside this directory so the rebase onto upstream does
 not conflict.
 
 ## Frost and the borrowed web controls
@@ -22,9 +22,11 @@ points the web roles they use (primary, border, ring, destructive, ...) at Frost
 ## Design rules (Frost)
 
 This project uses Frost, the design language of www.whexy.com. Values
-live in `src/styles/frost/tokens.css`; components and blocks are described
-by the `frost` skill. For UI work, use the `frost-page`,
-`frost-component` and `frost-review` skills.
+live in `../mcp/styles/frost/tokens.css`, which this app shares with the MCP
+bridge's admin page: do not install a second copy, and check that page too when
+you change those files. Components and blocks are described by the `frost`
+skill, which also holds the page, component and review procedures. Load it for
+any UI work.
 
 - Take every color, radius, shadow and font from `tokens.css`, and never write a hex code, px value or arbitrary `[...]` class outside it. A stray value is how a design drifts one screen at a time.
 - Write semantic tokens (`text-ink-muted`, `bg-canvas`, `outline-accent`), not primitives (`text-neutral-500`). Names that say what a value is for survive a palette change.

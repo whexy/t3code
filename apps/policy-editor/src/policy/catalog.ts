@@ -42,6 +42,10 @@ export const HIDDEN_SETTINGS: ReadonlyMap<string, string> = new Map([
     "defaultAppearanceSetAt",
     "State the server keeps: it stamps each `t3 theme` appearance change so clients apply it.",
   ],
+  [
+    "defaultSidebarRowLayoutSetAt",
+    "State the server keeps: it stamps each sidebar row layout an agent sets so clients apply it.",
+  ],
   ["backgroundActivity.schemaVersion", "The format version of backgroundActivity, not a choice."],
   ["automaticGitFetchInterval", legacy("backgroundActivity.overrides.automaticGitFetchInterval")],
   [
@@ -77,7 +81,6 @@ export type SettingControl =
 
 export interface SettingRow {
   readonly path: string;
-  readonly segments: ReadonlyArray<string>;
   readonly section: string;
   readonly group: string | null;
   readonly title: string;
@@ -87,6 +90,8 @@ export interface SettingRow {
   readonly builtIn: unknown;
   /** A record such as `providerInstances`, whose entries a policy can also manage one at a time. */
   readonly hasEntries: boolean;
+  /** Whether that record's keys may contain a dot, such as the model name `gpt-5.1`. */
+  readonly dottedKeys: boolean;
 }
 
 export interface SettingSection {
@@ -133,6 +138,18 @@ function shapeOf(ast: AST.AST): Shape {
     } else kinds.add(member._tag);
   }
   return { nullable, literals, kinds, ...(struct === undefined ? {} : { struct }) };
+}
+
+/** Whether a record's key schema takes a dot. Its encoded form, which `shapeOf` reads, is any string. */
+function takesDottedKeys(ast: AST.AST): boolean {
+  if (AST.isUnion(ast)) return ast.types.some(takesDottedKeys);
+  return (
+    AST.isObjects(ast) &&
+    ast.indexSignatures.some(({ parameter }) => {
+      const key = Schema.make(parameter);
+      return Schema.is(key)("a.b");
+    })
+  );
 }
 
 const onlyKind = (shape: Shape, kind: string) => shape.kinds.size === 1 && shape.kinds.has(kind);
@@ -227,17 +244,16 @@ function buildCatalog(): ReadonlyArray<SettingSection> {
       return;
     }
     const copy = copyByPath.get(path);
-    const segments = path.split(".");
     rows.push({
       path,
-      segments,
       section: copy?.section ?? OTHER_SECTION.id,
       group: copy?.group ?? null,
       title: copy?.title ?? path,
       description: copy?.description ?? null,
       control: controlFor(shape, copy),
-      builtIn: getPath(BUILT_IN_SETTINGS, segments),
+      builtIn: getPath(BUILT_IN_SETTINGS, path.split(".")),
       hasEntries: onlyKind(shape, "record") && !shape.nullable,
+      dottedKeys: takesDottedKeys(ast),
     });
   };
   for (const [key, field] of Object.entries(ServerSettings.fields)) addRows(key, field.ast);
@@ -268,6 +284,20 @@ export function rowForKey(key: string): SettingRow | undefined {
   const segments = key.split(".");
   const parent = SETTING_ROWS.get(segments.slice(0, -1).join("."));
   return parent?.hasEntries === true && segments.at(-1) !== "" ? parent : undefined;
+}
+
+/** Why a policy cannot gain an entry named `id` in the record `row`, which has `taken` already. */
+export function entryIdProblem(
+  { path, dottedKeys }: Pick<SettingRow, "path" | "dottedKeys">,
+  id: string,
+  taken: ReadonlyArray<string>,
+): string | undefined {
+  if (id.includes(".")) {
+    return dottedKeys
+      ? `T3 Code reads a dot as a step into a setting, so a key with a dot cannot be managed on its own. Set the whole value of "${path}" instead, with all of its entries.`
+      : `A key in "${path}" cannot contain a dot.`;
+  }
+  return taken.includes(`${path}.${id}`) ? `${id} already exists.` : undefined;
 }
 
 /** The nearest row at or above `key`, to show a problem with a key the editor does not show. */

@@ -36,7 +36,6 @@ export function SettingsGroupHeading({ children }: { readonly children: ReactNod
 
 export function SettingsRow({
   title,
-  badge,
   description,
   status,
   control,
@@ -46,7 +45,6 @@ export function SettingsRow({
   ...props
 }: Omit<ComponentPropsWithoutRef<"div">, "title"> & {
   readonly title: ReactNode;
-  readonly badge?: ReactNode;
   readonly description?: ReactNode;
   readonly status?: ReactNode;
   readonly control?: ReactNode;
@@ -58,7 +56,6 @@ export function SettingsRow({
   const heading = (
     <div className="flex min-h-5 flex-wrap items-center gap-1.5">
       <h3 className="font-title text-sm font-semibold text-ink">{title}</h3>
-      {badge}
     </div>
   );
   const text = (

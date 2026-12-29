@@ -1,8 +1,9 @@
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
-import { LockIcon } from "lucide-react";
+import { LockIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import {
   NumberField,
@@ -22,7 +23,7 @@ import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 
 import type { ControlOptionValue, SettingControl } from "../policy/catalog.ts";
-import { isRecord, jsonEqual } from "../policy/json.ts";
+import { isRecord, jsonEqual, parseJson } from "../policy/json.ts";
 import type { Problem } from "../policy/validate.ts";
 
 export type SettingState = "unset" | "default" | "locked";
@@ -72,7 +73,7 @@ export function StateToggle<State extends string>({
 
 const optionKey = (value: unknown) => JSON.stringify(value) ?? "undefined";
 
-/** How a value reads in the setting's own terms, for "Built-in default: …". */
+/** How a value reads in the setting's own terms, for "Built-in: …". */
 export function describeValue(control: SettingControl, value: unknown): string {
   if (value === undefined) return "not set; T3 Code decides";
   switch (control.kind) {
@@ -276,54 +277,62 @@ function pretty(value: unknown, indent = ""): string {
 }
 
 /**
- * A JSON value edited as text. Text that does not parse stays as typed, with the parse error,
- * until it parses or the value changes from outside.
+ * A JSON value edited as text. The session holds text that does not parse, so that Save sees it
+ * and opening another policy drops it.
  */
 export function JsonEditor({
   value,
+  unparsed,
   onChange,
+  onUnparsed,
   label,
   readOnly = false,
 }: {
   readonly value: unknown;
+  /** The field's text while it does not parse; it is shown instead of the value. */
+  readonly unparsed?: string | undefined;
   readonly onChange?: (value: unknown) => void;
+  readonly onUnparsed?: (text: string | undefined) => void;
   readonly label: string;
   readonly readOnly?: boolean;
 }) {
-  const [draft, setDraft] = useState({ text: pretty(value), source: value, error: "" });
+  const [draft, setDraft] = useState({ text: pretty(value), source: value });
   if (!jsonEqual(draft.source, value)) {
-    setDraft({ text: pretty(value), source: value, error: "" });
+    setDraft({ text: pretty(value), source: value });
   }
-  const lines = Math.min(16, Math.max(1, draft.text.split("\n").length));
+  const shown = unparsed ?? draft.text;
+  const refused = unparsed === undefined ? undefined : parseJson(unparsed);
+  const lines = Math.min(16, Math.max(1, shown.split("\n").length));
   return (
     <div className="space-y-1">
       <textarea
         aria-label={label}
-        aria-invalid={draft.error !== "" || undefined}
+        aria-invalid={refused !== undefined || undefined}
         className="code-field"
         rows={lines}
         spellCheck={false}
         readOnly={readOnly}
-        value={draft.text}
+        value={shown}
         onChange={(event) => {
           const text = event.target.value;
-          try {
-            const parsed: unknown = JSON.parse(text);
-            setDraft({ text, source: parsed, error: "" });
-            onChange?.(parsed);
-          } catch (error) {
-            setDraft({
-              text,
-              source: draft.source,
-              error: error instanceof Error ? error.message : String(error),
-            });
-          }
+          const parsed = parseJson(text);
+          onUnparsed?.(parsed.ok ? undefined : text);
+          if (!parsed.ok) return;
+          setDraft({ text, source: parsed.document });
+          onChange?.(parsed.document);
         }}
       />
-      {draft.error === "" ? null : (
-        <p className="text-xs text-ink">Not valid JSON: {draft.error}</p>
-      )}
+      {refused?.ok === false ? <p className="text-xs text-ink">{refused.message}</p> : null}
     </div>
+  );
+}
+
+export function RemoveButton({ onClick }: { readonly onClick: () => void }) {
+  return (
+    <Button size="sm" variant="destructive-outline" onClick={onClick}>
+      <Trash2Icon />
+      Remove
+    </Button>
   );
 }
 

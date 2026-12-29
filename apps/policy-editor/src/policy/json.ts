@@ -1,6 +1,19 @@
-export type JsonObject = Record<string, unknown>;
+export type ParsedJson =
+  | { readonly ok: true; readonly document: unknown }
+  | { readonly ok: false; readonly message: string };
 
-export const isRecord = (value: unknown): value is JsonObject =>
+export function parseJson(text: string): ParsedJson {
+  try {
+    return { ok: true, document: JSON.parse(text) };
+  } catch (error) {
+    return {
+      ok: false,
+      message: `Not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+}
+
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
 export function getPath(tree: unknown, segments: ReadonlyArray<string>): unknown {

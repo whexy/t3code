@@ -8,7 +8,6 @@ export const POLICY_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 export interface PolicySummary {
   readonly name: string;
   readonly etag: string;
-  readonly modifiedAt: Date;
   /** Where hosts fetch it, on the public listener. */
   readonly publicUrl: string;
 }
@@ -31,12 +30,12 @@ export type RemoteLoad =
 
 export type RemoteSave =
   | { readonly status: "saved"; readonly etag: string; readonly savedAt: Date }
-  | { readonly status: "conflict"; readonly message: string }
+  | { readonly status: "conflict" }
   | { readonly status: "error"; readonly message: string };
 
 export type RemoteDelete =
   | { readonly status: "deleted" }
-  | { readonly status: "conflict"; readonly message: string }
+  | { readonly status: "conflict" }
   | { readonly status: "error"; readonly message: string };
 
 // The policy server answers every API request, errors included, with JSON.
@@ -67,16 +66,11 @@ async function errorOf(response: Response): Promise<string> {
 
 function summaryOf(value: unknown): PolicySummary | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { name, etag, modifiedAt, publicUrl } = value as Record<string, unknown>;
-  if (
-    typeof name !== "string" ||
-    typeof etag !== "string" ||
-    typeof modifiedAt !== "string" ||
-    typeof publicUrl !== "string"
-  ) {
+  const { name, etag, publicUrl } = value as Record<string, unknown>;
+  if (typeof name !== "string" || typeof etag !== "string" || typeof publicUrl !== "string") {
     return undefined;
   }
-  return { name, etag, modifiedAt: new Date(modifiedAt), publicUrl };
+  return { name, etag, publicUrl };
 }
 
 /** `dev` is true under `vp dev`, where a missing policy server means the editor works on files. */
@@ -135,7 +129,7 @@ export async function savePolicy(
         ...(etag === null ? { "If-None-Match": "*" } : { "If-Match": etag }),
       },
     });
-    if (response.status === 412) return { status: "conflict", message: await errorOf(response) };
+    if (response.status === 412) return { status: "conflict" };
     const newEtag = response.headers.get("ETag");
     if (response.ok && newEtag !== null) {
       return { status: "saved", etag: newEtag, savedAt: savedAtOf(response) };
@@ -153,7 +147,7 @@ export async function deletePolicy(name: string, etag: string): Promise<RemoteDe
       headers: { "If-Match": etag },
     });
     if (response.status === 204) return { status: "deleted" };
-    if (response.status === 412) return { status: "conflict", message: await errorOf(response) };
+    if (response.status === 412) return { status: "conflict" };
     return { status: "error", message: await errorOf(response) };
   } catch (error) {
     return { status: "error", message: messageOf(error) };
@@ -165,16 +159,25 @@ export interface Opened {
   readonly list: RemoteList;
   readonly name: string | undefined;
   readonly load: RemoteLoad | undefined;
+  /** The policy asked for, when the server does not store it. */
+  readonly missing?: string;
 }
+
+/** The policy a `?policy=` link names. */
+export const linkedPolicy = () => new URLSearchParams(window.location.search).get("policy");
 
 /** Lists the policies and loads `requested`, or the first one when it is not stored. */
 export async function openPolicies(requested: string | null | undefined): Promise<Opened> {
   const list = await listPolicies({ dev: import.meta.env.DEV });
   if (list.status !== "listed") return { list, name: undefined, load: undefined };
-  const name = list.policies.some((policy) => policy.name === requested)
-    ? (requested ?? undefined)
-    : list.policies[0]?.name;
-  return { list, name, load: name === undefined ? undefined : await loadPolicy(name) };
+  const stored = list.policies.some((policy) => policy.name === requested);
+  const name = stored ? (requested ?? undefined) : list.policies[0]?.name;
+  return {
+    list,
+    name,
+    load: name === undefined ? undefined : await loadPolicy(name),
+    ...(requested && !stored ? { missing: requested } : {}),
+  };
 }
 
 /** The first 12 hex digits of the policy's sha256, as hosts log it. */
