@@ -24,8 +24,11 @@ import * as Schema from "effect/Schema";
 
 /** Bounds consecutive comment-only wakes to stop bot reply loops; check, conflict, or push news resets it. */
 export const PULL_REQUEST_WATCH_WAKE_LIMIT = 10;
-/** How long a head may go without any check before the agent is told none reported. */
-export const PULL_REQUEST_WATCH_NO_CHECKS_MS = 15 * 60_000;
+/**
+ * How long a head may go without any check before the agent is told none reported. The watch stays
+ * on, so checks that show up later still wake it.
+ */
+export const PULL_REQUEST_WATCH_NO_CHECKS_MS = 5 * 60_000;
 const LISTED_ITEMS = 10;
 const SNIPPET_LENGTH = 200;
 

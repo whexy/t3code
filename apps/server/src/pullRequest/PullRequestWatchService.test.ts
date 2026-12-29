@@ -8,7 +8,10 @@ import type {
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { PullRequestSummary } from "@t3tools/contracts/pullRequest";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+import type {
+  PullRequestSeenChecks,
+  ThreadPullRequestLink,
+} from "@t3tools/contracts/threadPullRequest";
 import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
 import { fakePullRequestProvider } from "@t3tools/source-control-testing/fakeSourceControlDriver";
 import { describe, expect, it } from "@effect/vitest";
@@ -125,8 +128,8 @@ function makeLink(
 interface HarnessOptions {
   readonly thread?: OrchestrationV2AppThread;
   readonly readFailure?: PullRequestProviderError;
-  readonly readState?: PullRequestSummary["state"];
-  readonly readChecksState?: PullRequestSummary["checksState"];
+  readState?: PullRequestSummary["state"];
+  readChecksState?: PullRequestSummary["checksState"];
   readonly snoozedUntil?: string;
 }
 
@@ -209,8 +212,11 @@ const makeHarness = Effect.fn("makePullRequestWatchHarness")(function* (
   return {
     commands,
     getThread: () => engine.getThreadShell(THREAD_ID),
-    setWatching: (watching: boolean, target: PullRequestTarget) =>
-      service.setWatching({ threadId: THREAD_ID, target, watching }),
+    setWatching: (
+      watching: boolean,
+      target: PullRequestTarget,
+      seenChecks?: PullRequestSeenChecks,
+    ) => service.setWatching({ threadId: THREAD_ID, target, watching, seenChecks }),
   };
 });
 
@@ -221,6 +227,7 @@ describe("PullRequestWatchService", () => {
         const cases = [
           [{}, false, false],
           [{ readChecksState: "pending" }, false, true],
+          [{ readChecksState: null }, true, true],
           [{ readChecksState: "failing" }, true, false],
           [
             {
@@ -272,6 +279,39 @@ describe("PullRequestWatchService", () => {
           url: "https://github.com/t3tools/t3code/pull/9",
         });
         expect(result).toMatchObject({ wasWatching: false, checksState: "passing" });
+      }),
+    ),
+  );
+
+  it.effect("answers every call from the PR as it is now, even while the watch is on", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const host: HarnessOptions = { readChecksState: "pending" };
+        const harness = yield* makeHarness(host);
+        const watch = (seen?: PullRequestSeenChecks) =>
+          harness.setWatching(true, { number: 9 }, seen);
+        const quiet = yield* watch("pending");
+        expect(quiet).toMatchObject({ watching: true, checksState: "pending", changed: false });
+        expect(quiet.next).toBeUndefined();
+
+        host.readChecksState = "passing";
+        for (const _ of [1, 2]) {
+          expect(yield* watch("pending")).toMatchObject({
+            wasWatching: true,
+            checksState: "passing",
+            changed: true,
+          });
+        }
+
+        // A failure the agent already knows is not handed back as new work.
+        host.readChecksState = "failing";
+        expect((yield* watch("pending")).next).toBeDefined();
+        expect((yield* watch("failing")).next).toBeUndefined();
+
+        host.readState = "merged";
+        expect(yield* watch("pending")).toMatchObject({ watching: false, state: "merged" });
+        const persisted = yield* harness.getThread();
+        expect(persisted?.pullRequests?.find((link) => link.number === 9)?.watch).toBeUndefined();
       }),
     ),
   );

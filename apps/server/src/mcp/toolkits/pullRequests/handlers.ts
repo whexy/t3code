@@ -25,6 +25,7 @@ import {
   SourceControlProviderError,
 } from "@t3tools/contracts/sourceControl";
 import type {
+  PullRequestSeenChecks,
   PullRequestWatchUntil,
   ThreadPullRequestLink,
 } from "@t3tools/contracts/threadPullRequest";
@@ -97,7 +98,7 @@ import {
   PullRequestsToolkit,
   type ThreadPullRequestEntry,
   alreadyEndedWatchNext,
-  CHECKS_ALREADY_PASSED_WATCH_NEXT,
+  checksAlreadyPassedWatchNext,
   snoozedUnwatchNext,
   CHILD_PULL_REQUEST_REPORT_NEXT,
 } from "./tools.ts";
@@ -608,7 +609,10 @@ const make = Effect.gen(function* () {
 
   // The domain service owns the registration span.
   const setWatching = Effect.fnUntraced(function* (
-    input: PullRequestTargetInput & { readonly until?: PullRequestWatchUntil | undefined },
+    input: PullRequestTargetInput & {
+      readonly until?: PullRequestWatchUntil | undefined;
+      readonly seenChecks?: PullRequestSeenChecks | undefined;
+    },
     watching: boolean,
   ) {
     const scope = yield* McpInvocationContext.requireMcpCapability("pull-requests");
@@ -620,13 +624,19 @@ const make = Effect.gen(function* () {
       });
     }
     return yield* watches
-      .setWatching({ threadId, target: input, watching, until: input.until })
+      .setWatching({
+        threadId,
+        target: input,
+        watching,
+        until: input.until,
+        seenChecks: input.seenChecks,
+      })
       .pipe(
         Effect.map((result) =>
           result.state !== undefined
             ? { ...result, next: alreadyEndedWatchNext(result.state) }
             : result.checksState === "passing"
-              ? { ...result, next: CHECKS_ALREADY_PASSED_WATCH_NEXT }
+              ? { ...result, next: checksAlreadyPassedWatchNext(result.next) }
               : result.snoozedUntil !== undefined
                 ? { ...result, next: snoozedUnwatchNext(result.snoozedUntil) }
                 : result,
