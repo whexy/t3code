@@ -18,9 +18,21 @@ export function createFreshSideChats() {
       const count = screens.get(key);
       if (count !== undefined) screens.set(key, Math.max(0, count - 1));
     },
-    /** True once, for a fresh side chat no screen shows any more. */
-    takeAbandoned: (key: string) => {
-      if (screens.get(key) !== 0) return false;
+    /** True once, for a fresh side chat no screen shows any more and nothing was written in. */
+    takeAbandoned: (
+      key: string,
+      written: {
+        readonly draft: {
+          readonly text: string;
+          readonly attachments: ReadonlyArray<unknown>;
+        };
+        /** The server counts the side chat as unused until these are delivered. */
+        readonly queuedMessages: ReadonlyArray<unknown>;
+      },
+    ) => {
+      const { draft, queuedMessages } = written;
+      if (draft.text.trim().length > 0 || draft.attachments.length > 0) return false;
+      if (queuedMessages.length > 0 || screens.get(key) !== 0) return false;
       screens.delete(key);
       return true;
     },

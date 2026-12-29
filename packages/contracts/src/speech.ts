@@ -46,29 +46,38 @@ export const CloudSpeechKeys = Schema.Struct({
 });
 export type CloudSpeechKeys = typeof CloudSpeechKeys.Type;
 
+/** A URL setting with no credentials and nothing `forbidden` in its text; empty means unset. */
+export const settingsUrl = (protocol: RegExp, forbidden: RegExp, message: string) =>
+  Schema.String.check(
+    Schema.isMaxLength(2048),
+    Schema.makeFilter((value) => {
+      if (value === "") return true;
+      try {
+        const url = new URL(value);
+        if (
+          protocol.test(url.protocol) &&
+          !url.username &&
+          !url.password &&
+          !forbidden.test(value)
+        ) {
+          return true;
+        }
+      } catch {}
+      return message;
+    }),
+  );
+
 /** A full `POST` URL for an OpenAI Whisper-compatible transcription API; empty means unset. */
-export const CloudSpeechWhisperUrl = Schema.String.check(
-  Schema.isMaxLength(2048),
-  Schema.makeFilter((value) => {
-    if (value === "") return true;
-    try {
-      const { protocol, username, password } = new URL(value);
-      if (/^https?:$/.test(protocol) && !username && !password && !/\s/.test(value)) return true;
-    } catch {}
-    return "Enter a full http(s) URL without credentials, such as https://example.com/v1/audio/transcriptions.";
-  }),
+export const CloudSpeechWhisperUrl = settingsUrl(
+  /^https?:$/,
+  /\s/,
+  "Enter a full http(s) URL without credentials, such as https://example.com/v1/audio/transcriptions.",
 );
 /** A `wss://` realtime transcription URL for the same Whisper endpoint; empty means batch only. */
-export const CloudSpeechWhisperStreamingUrl = Schema.String.check(
-  Schema.isMaxLength(2048),
-  Schema.makeFilter((value) => {
-    if (value === "") return true;
-    try {
-      const { protocol, username, password } = new URL(value);
-      if (protocol === "wss:" && !username && !password && !/\s/.test(value)) return true;
-    } catch {}
-    return "Enter a full wss:// URL without credentials, such as wss://example.com/v1/realtime?intent=transcription.";
-  }),
+export const CloudSpeechWhisperStreamingUrl = settingsUrl(
+  /^wss:$/,
+  /\s/,
+  "Enter a full wss:// URL without credentials, such as wss://example.com/v1/realtime?intent=transcription.",
 );
 export const CloudSpeechWhisperModel = TrimmedNonEmptyString.check(Schema.isMaxLength(160));
 export const DEFAULT_CLOUD_SPEECH_WHISPER_MODEL = "whisper-1";
@@ -165,11 +174,15 @@ export class CloudSpeechError extends Schema.TaggedError<CloudSpeechError>()(
           ? "Set up the Whisper-compatible endpoint in Settings → Voice."
           : `Add your ${name} API key in Settings → Voice.`;
       case "key-changed":
-        return `The ${name} key changed before your recording was sent. Try again.`;
+        return this.provider === "whisper"
+          ? "The Whisper endpoint settings changed before your recording was sent. Try again."
+          : `The ${name} key changed before your recording was sent. Try again.`;
       case "unreadable-key":
         return `Couldn’t read the ${name} API key. Unlock the vault on the selected environment or update the key in Settings → Voice. No audio was sent to ${name}.`;
       case "rejected-key":
-        return `${name} rejected this API key. Check its permissions and billing in Settings → Voice.`;
+        return this.provider === "whisper"
+          ? "The Whisper endpoint refused access. Check its API key in Settings → Voice."
+          : `${name} rejected this API key. Check its permissions and billing in Settings → Voice.`;
       case "rate-limit":
         return `${name} reached a usage limit. Check the account's quota or try again later.`;
       case "model-unavailable":

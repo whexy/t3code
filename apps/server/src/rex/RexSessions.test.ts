@@ -1,7 +1,9 @@
 import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
@@ -23,7 +25,14 @@ interface FakeSession {
 const makeFakeRex = () => {
   const sessions = new Map<string, FakeSession>();
   const killed: Array<string> = [];
-  const state = { next: 1, listFails: false, createFails: false, created: 0 };
+  const state = {
+    next: 1,
+    listFails: false,
+    createFails: false,
+    created: 0,
+    /** Runs once the session exists but before `rex new` answers. */
+    beforeAnswer: Effect.void as Effect.Effect<void>,
+  };
   const failure = (operation: string) =>
     new RexCli.RexCliError({ operation, message: "rex server is not running" });
   const cli = RexCli.RexCli.of({
@@ -40,6 +49,7 @@ const makeFakeRex = () => {
         const sessionId = `session:${state.next++}`;
         sessions.set(sessionId, { label, takenOver: false });
         state.created++;
+        yield* state.beforeAnswer;
         return sessionId;
       }),
     takenOver: (sessionId) => Effect.succeed(sessions.get(sessionId)?.takenOver ?? false),
@@ -241,6 +251,43 @@ it.effect("a host-side failure carries Rex's message and leaves no record", () =
   }).pipe(Effect.provide(layer));
 });
 
+it.effect("a late look for a failed click's session leaves the next click's session alone", () => {
+  const { rex, layer } = setup();
+  return Effect.gen(function* () {
+    const rexSessions = yield* RexSessions.RexSessions;
+    rex.state.createFails = true;
+    rex.state.listFails = true;
+    yield* Effect.flip(rexSessions.open(CWD));
+    rex.state.createFails = false;
+    rex.state.listFails = false;
+    const opened = yield* rexSessions.open(CWD);
+    yield* rexSessions.report({ cwd: CWD, ...opened, outcome: "confirm" });
+    yield* TestClock.adjust("30 seconds");
+    assert.deepStrictEqual(yield* record(), { st: "confirmed", sessionId: opened.sessionId });
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a click whose client disconnects during `rex new` is still cleaned up", () => {
+  const { rex, layer } = setup();
+  return Effect.gen(function* () {
+    const rexSessions = yield* RexSessions.RexSessions;
+    const created = yield* Deferred.make<void>();
+    const answer = yield* Deferred.make<void>();
+    rex.state.beforeAnswer = Deferred.succeed(created, undefined).pipe(
+      Effect.andThen(Deferred.await(answer)),
+    );
+    const click = yield* Effect.forkChild(rexSessions.open(CWD));
+    yield* Deferred.await(created);
+    yield* Fiber.interrupt(click);
+    yield* Deferred.succeed(answer, undefined);
+    // A report waits for the worktree's lock, so the click's work is done after it.
+    yield* rexSessions.report({ cwd: CWD, clickId: "x", sessionId: "x", outcome: "confirm" });
+    yield* TestClock.adjust("30 seconds");
+    assert.deepStrictEqual(rex.killed, ["session:1"]);
+    assert.strictEqual(yield* record(), undefined);
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect("a path that isn't a folder on the host fails the click before Rex runs", () => {
   const { rex, layer } = setup();
   return Effect.gen(function* () {
@@ -279,8 +326,6 @@ it.effect("startup turns an intent's session into an unheld pending one and size
   return Effect.gen(function* () {
     const rexSessions = yield* RexSessions.RexSessions;
     // A request waits for its worktree's startup.
-    yield* rexSessions.status();
-    yield* record(CWD);
     yield* rexSessions.report({ cwd: CWD, clickId: "x", sessionId: "x", outcome: "confirm" });
     assert.deepStrictEqual(rex.killed, ["session:7"]);
     assert.strictEqual(yield* record(CWD), undefined);

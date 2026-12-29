@@ -100,7 +100,7 @@ function taskFixture() {
   return { projection: { ...projection, runs: [run] }, run };
 }
 
-it("starts a subagent child with none of the parent's issue links", () => {
+it("starts a subagent child with none of the parent's issue links or its tip", () => {
   const parent: OrchestrationV2AppThread = {
     ...makeParentThread(),
     issues: [
@@ -117,6 +117,7 @@ it("starts a subagent child with none of the parent's issue links", () => {
         title: "Parent's issue",
       },
     ],
+    tip: { level: "tip", title: "Safe to settle", body: "All merged." },
   };
   const child = makeSubagentChildThread({
     parentThread: parent,
@@ -131,6 +132,7 @@ it("starts a subagent child with none of the parent's issue links", () => {
     creationSource: "mcp",
   });
   assert.deepStrictEqual(child.issues ?? [], []);
+  assert.isUndefined(child.tip);
 });
 
 it("truncates long subagent titles at a grapheme boundary", () => {

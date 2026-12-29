@@ -36,9 +36,7 @@ const runCli = (args: ReadonlyArray<string>, env: Record<string, string>) =>
     return (yield* TestConsole.logLines).filter((line): line is string => typeof line === "string");
   }).pipe(
     withEnv(env),
-    Effect.provide(
-      Layer.mergeAll(NodeCrypto.layer, NetService.layer, FetchHttpClient.layer, TestConsole.layer),
-    ),
+    Effect.provide(Layer.mergeAll(NetService.layer, Layer.fresh(TestConsole.layer))),
   );
 
 const policyDir = Effect.gen(function* () {
@@ -66,6 +64,22 @@ it.layer(layerPolicy)("ManagedPolicy path override", (it) => {
       const unmanaged = yield* loadPolicy({ [ManagedPolicy.pathOverrideVariable]: missing });
       assert.equal(unmanaged.path, missing);
       assert.isUndefined(unmanaged.document);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("starts without restrictions when an optional remote policy is unusable", () =>
+    Effect.gen(function* () {
+      const { dir, file } = yield* policyDir;
+      const remote = { url: "https://policy.example.test", publicKeys: ["-"], required: false };
+      yield* (yield* FileSystem.FileSystem).writeFileString(
+        file,
+        JSON.stringify({ schemaVersion: 1, organization: "Example", remote }),
+      );
+      const policy = yield* loadPolicy({ [ManagedPolicy.pathOverrideVariable]: file }).pipe(
+        Effect.provideService(HostProcess.HomeDirectory, dir),
+      );
+      assert.equal(policy.path, file);
+      assert.isUndefined(policy.document?.limits);
     }).pipe(Effect.scoped),
   );
 

@@ -96,7 +96,7 @@ function UsageBody({ usage }: { readonly usage: HomeUsage }) {
       </div>
       <HomeCardChart lines={families} top={formatTokens(peak, locale)} bottom="0" tooltip={tooltip}>
         <span>{day(0)}</span>
-        <span>{day(lastDay)}</span>
+        {lastDay === 0 ? null : <span>{day(lastDay)}</span>}
       </HomeCardChart>
       <div aria-hidden className="flex flex-wrap gap-x-3 gap-y-0.5 text-2xs text-muted-foreground">
         {families.map(({ key, label, color }) => (

@@ -3,10 +3,11 @@ import {
   isListedThreadLineage,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
-import { superThreadIdOfGroup } from "@t3tools/contracts/superThread";
+import { type SuperThreadFollowedRun, superThreadIdOfGroup } from "@t3tools/contracts/superThread";
 
 import {
   backgroundWorkHoldsCompletion,
+  backgroundWorkNeedsUserAction,
   monitorHoldsWakeCompletion,
 } from "./orchestrationV2PendingBackgroundWork.ts";
 
@@ -47,16 +48,18 @@ export type SuperThreadMemberActivity = Pick<
 /**
  * A super thread's completion while members work only pauses its task: their outcomes wake it.
  * A member works through background work that holds its own completion, as in its awareness; one
- * waiting on the user ends the hold. `followingElsewhere`: a followed run in a linked environment.
+ * waiting on the user ends the hold. `following`: the runs it follows in linked environments.
  */
 export function superThreadMembersHoldCompletion(
   members: Iterable<SuperThreadMemberActivity>,
-  followingElsewhere = false,
+  following: ReadonlyArray<Pick<SuperThreadFollowedRun, "waiting">> = [],
 ): boolean {
-  let working = followingElsewhere;
+  if (following.some((run) => run.waiting === true)) return false;
+  let working = following.length > 0;
   for (const member of members) {
     const request = member.pendingRuntimeRequest;
     if (request != null && request.kind !== "auth_refresh") return false;
+    if (backgroundWorkNeedsUserAction(member.pendingBackgroundTasks ?? [])) return false;
     switch (member.activityRunStatus ?? member.status) {
       case "queued":
       case "preparing":

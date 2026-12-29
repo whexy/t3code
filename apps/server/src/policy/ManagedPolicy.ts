@@ -207,11 +207,14 @@ function summarizeLimits(
 
 const checkRemote = (document: ManagedPolicyDocument) => fromDocument("remote", document);
 
-/** Read and validate the policy at `path`; a missing file means no policy. */
-export const load = Effect.fn("ManagedPolicy.load")(function* (path: string) {
+/**
+ * Read and validate the policy at `path`; a missing file means no policy. Only an `installed` file
+ * may fall back when the remote policy it points at is unusable.
+ */
+export const load = Effect.fn("ManagedPolicy.load")(function* (path: string, installed = false) {
   const document = yield* readManagedPolicyFile(path);
   if (document === undefined) return yield* fromDocument(path, undefined);
-  const found = yield* resolveRemotePolicy({ source: path, document }, checkRemote, false);
+  const found = yield* resolveRemotePolicy({ source: path, document }, checkRemote, installed);
   return yield* fromDocument(found.source, found.document);
 });
 
@@ -229,7 +232,7 @@ const make = Effect.gen(function* () {
   const overridePath = yield* pathOverride;
   const platform = yield* HostProcess.Platform;
   const policy = yield* Option.match(overridePath, {
-    onSome: load,
+    onSome: (path) => load(path, true),
     onNone: () =>
       readManagedPolicy(
         platform,

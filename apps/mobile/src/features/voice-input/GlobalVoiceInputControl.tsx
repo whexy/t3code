@@ -10,6 +10,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { CompactVoiceWaveform, ComposerDictationError } from "./ComposerDictationControl";
+import { VoiceInputNoticeToast } from "./VoiceInputNotice";
 import { useGlobalVoiceInput } from "./VoiceInputProvider";
 import { resolveVoiceComposerPresentation } from "./voiceInputPresentation";
 
@@ -29,6 +30,7 @@ export function GlobalVoiceInputControl(props: { readonly children: ReactNode })
     <>
       <View className="flex-1">{props.children}</View>
       {pill && Platform.OS === "ios" ? <FullWindowOverlay>{pill}</FullWindowOverlay> : pill}
+      <VoiceInputNoticeToast />
     </>
   );
 }

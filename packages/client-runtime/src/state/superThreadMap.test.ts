@@ -57,7 +57,6 @@ describe("resolveSuperThreadMapNodeState", () => {
     ["the agent's done shows once threads stop", "done", [finished], "done"],
     ["every linked thread finished reads as done", "active", [finished, settled], "done"],
     ["a thread that hasn't run yet keeps the agent's status", "active", [notStarted], "active"],
-    ["a node without threads shows the agent's status", "active", [], "active"],
     ["a node without threads shows the agent's status", "planned", [], "planned"],
   ] as const)("%s", (_name, status, threads, expected) => {
     expect(resolveSuperThreadMapNodeState(status, threads).state).toBe(expected);

@@ -5,7 +5,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react-native";
-import { useRef } from "react";
+import type { RefObject } from "react";
 import { Platform, Pressable, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -25,14 +25,17 @@ import { markSuperThreadDraft } from "./superThreadCreations";
  */
 export function NewSuperThreadRow(props: {
   readonly option: { readonly environmentId: EnvironmentId; readonly ready: boolean } | null;
+  /** The request a tap started; the picker aborts it when the person leaves or picks another row. */
+  readonly pendingRef: RefObject<AbortController | null>;
+  readonly onStart: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
   const openScratch = useAtomCommand(projectEnvironment.openScratch, { reportFailure: false });
   const selectDetail = useSelectWorkspaceDetail();
-  const inFlight = useRef(false);
-  if (props.option === null) return null;
-  const { environmentId, ready } = props.option;
+  const { option, pendingRef, onStart } = props;
+  if (option === null) return null;
+  const { environmentId, ready } = option;
   const title = gt`New super thread`;
   const subtitle = gt`Coordinate threads across projects`;
 
@@ -42,25 +45,32 @@ export function NewSuperThreadRow(props: {
       thrownErrorMessage(error, m) ??
         gt`The folder for threads without a project could not be created.`,
     );
-  const openDraft = async () => {
+  const openDraft = async (signal: AbortSignal) => {
     const scratch = await openScratch({ environmentId, input: {} });
+    if (signal.aborted) return;
     if (scratch._tag === "Failure") {
       if (!isAtomCommandInterrupted(scratch)) fail(squashAtomCommandFailure(scratch));
       return;
     }
     await waitForComposerDraftsLoaded();
+    if (signal.aborted) return;
     const draftId = createNewTaskDraft({ environmentId, projectId: scratch.value.id });
     await markSuperThreadDraft(draftId);
+    if (signal.aborted) return;
     selectDetail({
       name: "Thread",
       params: { draft: { environmentId, projectId: scratch.value.id, title, draftId } },
     });
   };
   const start = async () => {
-    if (!ready || inFlight.current) return;
-    inFlight.current = true;
-    await openDraft().catch(fail);
-    inFlight.current = false;
+    if (!ready || pendingRef.current) return;
+    onStart();
+    const request = new AbortController();
+    pendingRef.current = request;
+    await openDraft(request.signal).catch((error: unknown) => {
+      if (!request.signal.aborted) fail(error);
+    });
+    if (pendingRef.current === request) pendingRef.current = null;
   };
   const icon = (size: number) => (
     <SymbolView

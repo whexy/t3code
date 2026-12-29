@@ -8,7 +8,6 @@ const APP_VERSION = "0.1.10-nightly.20261113.4656.20261114020203";
 const bundle = (updateId: string, runtimeVersion = APP_VERSION): DevState.StoredBundle => ({
   updateId,
   commit: null,
-  createdAt: "2026-11-15T08:00:00.000Z",
   runtimeVersion,
 });
 
@@ -18,9 +17,6 @@ const manifest = (id: string, runtimeVersion = APP_VERSION): DevUpdateManifest =
   runtimeVersion,
   launchAsset: {
     hash: "abc",
-    key: "bundle",
-    contentType: "application/gzip",
-    fileExtension: "tgz",
     url: "https://ota.clusters.work/t3code/assets/abc.tgz",
   },
   metadata: { gitCommit: "4b825dc" },
@@ -76,7 +72,6 @@ describe("applyManifestResponse", () => {
       bundle: {
         updateId: "c",
         commit: "4b825dc",
-        createdAt: "2026-11-15T09:00:00.000Z",
         runtimeVersion: APP_VERSION,
       },
     });
@@ -110,7 +105,7 @@ it("turning the lane off sends the next launch to the embedded bundle", () => {
   expect(DevState.toBridgeState({ state, running: bundle("a"), appVersion: APP_VERSION })).toEqual({
     enabled: false,
     runtimeVersion: APP_VERSION,
-    running: { updateId: "a", commit: null, createdAt: "2026-11-15T08:00:00.000Z" },
+    running: { updateId: "a", commit: null },
     pending: null,
   });
 });

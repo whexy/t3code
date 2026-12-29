@@ -1614,17 +1614,9 @@ export const ServerSettings = Schema.Struct({
     ),
   ),
   cloudSpeechWhisper: CloudSpeechWhisperEndpoint.pipe(
-    Schema.withDecodingDefault(
-      Effect.succeed({ url: "", model: DEFAULT_CLOUD_SPEECH_WHISPER_MODEL, streamingUrl: "" }),
-    ),
+    Schema.withDecodingDefault(Effect.succeed({})),
   ),
-  homeCards: HomeCardsSettings.pipe(
-    Schema.withDecodingDefault(
-      Effect.succeed({
-        quotaUrl: "",
-      }),
-    ),
-  ),
+  homeCards: HomeCardsSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   speechModelId: Schema.String.pipe(
     Schema.withDecodingDefault(Effect.succeed("handy-computer/parakeet-unified-en-0.6b-gguf")),
   ),

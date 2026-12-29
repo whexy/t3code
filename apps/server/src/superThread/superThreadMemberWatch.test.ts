@@ -10,6 +10,7 @@ import {
   RunId,
   RuntimeRequestId,
   ThreadId,
+  TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2DomainEvent,
@@ -30,6 +31,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
+import type { ThreadWaitAnyResult } from "../mcp/toolkits/threadWaitAny/tools.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
@@ -52,6 +54,11 @@ const adapter = {
 
 /** What the linked environment answers when the watch waits on a member's run there. */
 const remoteRun = Deferred.makeUnsafe<"completed" | "failed">();
+/** A second run of that member, which stays queued behind the first. */
+const remoteQueuedRunId = RunId.make("run:remote-member-queued");
+/** What it answers each time a follower looks for a request of that member. */
+const remoteLooks = Array.from({ length: 6 }, () => Deferred.makeUnsafe<ThreadWaitAnyResult>());
+const looksByFiber = new Map<number, number>();
 
 const layerDatabase = SqlitePersistence.layerMemory;
 const layerTest = Layer.mergeAll(
@@ -70,15 +77,23 @@ const layerWatch = SuperThreadMemberWatch.layer.pipe(
   ),
   Layer.provide(
     Layer.mock(PeerForwarding.PeerForwarding)({
+      call: () =>
+        Effect.withFiber((fiber) => {
+          const look = looksByFiber.get(fiber.id) ?? 0;
+          looksByFiber.set(fiber.id, look + 1);
+          return Deferred.await(remoteLooks[look]!);
+        }) as never,
       waitForThread: (_scope, _environmentId, input) =>
-        Deferred.await(remoteRun).pipe(
-          Effect.map((status) => ({
-            threadId: input.threadId,
-            runId: input.runId ?? null,
-            status,
-            timedOut: false,
-          })),
-        ),
+        input.runId === remoteQueuedRunId
+          ? Effect.never
+          : Deferred.await(remoteRun).pipe(
+              Effect.map((status) => ({
+                threadId: input.threadId,
+                runId: input.runId ?? null,
+                status,
+                timedOut: false,
+              })),
+            ),
     }),
   ),
 );
@@ -296,6 +311,20 @@ it.effect(
       yield* t.ask(secondRun, "dynamic_tool_call");
       // Later outcomes join the wake that is still queued.
       yield* t.ask(secondRun, "user_input");
+      // A secret card asks the person without a runtime request.
+      yield* t.orchestrator
+        .dispatch({
+          type: "secret_request.record",
+          commandId: CommandId.make("secret:second"),
+          threadId: second,
+          runId: secondRun.id,
+          nodeId: secondRun.rootNodeId!,
+          turnItemId: TurnItemId.make("secret:second"),
+          label: "API key",
+          reason: "To deploy",
+          secretStatus: "pending",
+        })
+        .pipe(Effect.flatMap(t.observe));
       yield* t.finish(secondRun, "failed");
       const [wake, ...others] = yield* t.wakesOf(superThreadId);
       assert.deepEqual(others, []);
@@ -305,13 +334,14 @@ it.effect(
         [
           `- "${lead}" (threadId ${lead}, environmentId ${here}) completed its run.`,
           `- "${second}" (threadId ${second}, environmentId ${here}) is waiting for the user to answer an approval or a question.`,
+          `- "${second}" (threadId ${second}, environmentId ${here}) is waiting for the user to answer an approval or a question.`,
           `- "${second}" (threadId ${second}, environmentId ${here}) failed.`,
         ],
       );
       assert.deepEqual(wake!.message.notification, {
         source: { kind: "system" },
         outcome: "updated",
-        summary: "3 launched threads changed state",
+        summary: "4 launched threads changed state",
       });
 
       // Its own run ending wakes nothing more.
@@ -341,7 +371,7 @@ it.effect("a settled super thread is not woken and stays settled", () =>
 );
 
 it.effect(
-  "a run the super thread started in a linked environment wakes it when it ends there",
+  "a run the super thread started in a linked environment wakes it once when it asks the person and when it ends",
   () =>
     Effect.gen(function* () {
       const t = yield* setup;
@@ -349,45 +379,65 @@ it.effect(
       const remote = ThreadId.make("thread-remote-member");
       const remoteRunId = RunId.make("run:remote-member");
       yield* t.create(superThreadId, true);
-      const watch = yield* SuperThreadMemberWatch.SuperThreadMemberWatch;
-      const { sequence } = yield* t.orchestrator
-        .dispatch({
-          type: "super_thread.member.follow",
-          commandId: CommandId.make("follow:remote"),
-          threadId: superThreadId,
-          run: { environmentId: box, threadId: remote, runId: remoteRunId },
-        })
-        .pipe(
-          Effect.tap((result) =>
-            Effect.forEach(result.storedEvents, ({ event }) => watch.handle(event), {
-              discard: true,
-            }),
-          ),
-          Effect.map((result) => ({ sequence: result.storedEvents[0]!.sequence })),
-        );
+      const run = { environmentId: box, threadId: remote, runId: remoteRunId };
+      const queuedRun = { ...run, runId: remoteQueuedRunId };
+      const follow = (followedRun: typeof run) =>
+        t.orchestrator
+          .dispatch({
+            type: "super_thread.member.follow",
+            commandId: CommandId.make(`follow:${followedRun.runId}`),
+            threadId: superThreadId,
+            run: followedRun,
+          })
+          .pipe(Effect.tap(t.observe));
+      yield* follow(run);
+      const followed = yield* follow(queuedRun);
       const followedOf = t.projections
         .getThreadRecords(superThreadId, [])
         .pipe(Effect.map(({ thread }) => thread.superThread?.following ?? []));
-      assert.equal((yield* followedOf).length, 1);
+      assert.equal((yield* followedOf).length, 2);
 
-      const woken = yield* t.orchestrator
-        .streamStoredEventsFrom({
-          threadId: superThreadId,
-          afterSequence: sequence,
-          eventType: "thread.tags-updated",
-        })
-        .pipe(
-          Stream.filter(
-            ({ event }) =>
-              event.type === "thread.tags-updated" &&
-              event.payload.superThread?.following?.length === 0,
-          ),
-          Stream.runHead,
-          Effect.forkScoped,
-        );
+      let sequence = followed.storedEvents[0]!.sequence;
+      /** Waits for the next change of the followed runs, and returns them. */
+      const nextFollowed = Effect.gen(function* () {
+        const changed = yield* t.orchestrator
+          .streamStoredEventsFrom({
+            threadId: superThreadId,
+            afterSequence: sequence,
+            eventType: "thread.tags-updated",
+          })
+          .pipe(Stream.runHead, Effect.map(Option.getOrThrow));
+        sequence = changed.sequence;
+        return changed.event.type === "thread.tags-updated"
+          ? changed.event.payload.superThread?.following
+          : undefined;
+      });
+      const nothing = { ready: [], cursor: "m:a", timedOut: true };
+      const asked = {
+        ready: [{ threadId: remote, runId: remoteRunId, status: "waiting", request: "command" }],
+        cursor: "m:a",
+        timedOut: false,
+      } satisfies ThreadWaitAnyResult;
+      yield* Deferred.succeed(remoteLooks[0]!, asked);
+      // Both followers see the one request; the second adds no wake.
+      assert.deepEqual(yield* nextFollowed, [{ ...run, waiting: true }, queuedRun]);
+      const [askedWake] = yield* t.wakesOf(superThreadId);
+      assert.include(askedWake!.message.text, "is waiting for the user to answer");
+      yield* t.finish(askedWake!.run, "completed");
+      // Quiet with the request still open, then quiet once it is answered.
+      for (const [index, seen] of [nothing, asked, nothing, nothing].entries()) {
+        yield* Deferred.succeed(remoteLooks[index + 1]!, seen);
+      }
+      // Each follower reports that its run goes on.
+      yield* nextFollowed;
+      assert.deepEqual(yield* nextFollowed, [run, queuedRun]);
+      assert.lengthOf(yield* t.wakesOf(superThreadId), 1);
+
       yield* Deferred.succeed(remoteRun, "completed");
-      assert.isTrue(Option.isSome(yield* Fiber.join(woken)));
-      const [wake] = yield* t.wakesOf(superThreadId);
+      assert.deepEqual(yield* nextFollowed, [queuedRun]);
+      const wakes = yield* t.wakesOf(superThreadId);
+      assert.lengthOf(wakes, 2);
+      const wake = wakes.find(({ run }) => run.id !== askedWake!.run.id);
       assert.include(
         wake!.message.text,
         `(threadId ${remote}, environmentId ${box}) completed its run.`,
@@ -399,7 +449,7 @@ it.effect(
         outcome: "completed",
         summary: `${remote} completed`,
       });
-      assert.deepEqual(yield* followedOf, []);
+      assert.deepEqual(yield* followedOf, [queuedRun]);
     }).pipe(Effect.provide(layerWatch), Effect.scoped),
 );
 
@@ -459,14 +509,23 @@ it.effect(
       assert.equal((yield* t.wakesOf(superThreadId)).length, 2);
 
       yield* setAlarm("again", 30);
-      yield* t.orchestrator
-        .dispatch({
-          type: "thread.settle",
-          commandId: CommandId.make("settle:alarm-super"),
-          threadId: superThreadId,
-        })
-        .pipe(Effect.flatMap(t.observe));
+      // The alarm comes due before the watch hears of the settle, and rings nothing.
+      yield* t.orchestrator.dispatch({
+        type: "thread.settle",
+        commandId: CommandId.make("settle:alarm-super"),
+        threadId: superThreadId,
+      });
       yield* TestClock.adjust(Duration.hours(3));
       assert.equal((yield* t.wakesOf(superThreadId)).length, 2);
+
+      // Reopened without a new turn, it still rings.
+      yield* t.orchestrator.dispatch({
+        type: "thread.unsettle",
+        commandId: CommandId.make("unsettle:alarm-super"),
+        threadId: superThreadId,
+        reason: "user",
+      });
+      yield* ringAfter(1);
+      assert.equal((yield* t.wakesOf(superThreadId)).length, 3);
     }).pipe(Effect.provide(layerWatch), Effect.scoped),
 );

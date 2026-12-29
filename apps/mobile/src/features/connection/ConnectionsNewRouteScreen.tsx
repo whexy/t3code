@@ -133,9 +133,9 @@ function PairingForm({
   // Wait for a tap when sign-in comes first, and park the camera after a good scan.
   const [scannerPaused, setScannerPaused] = useState(signInFirst);
   const cameraActive = cameraPermission?.granted === true && screenFocused && !scannerPaused;
-  const fleetScan = useFleetPairingScan(() => {
-    setHostInput("");
-    setCodeInput("");
+  const fleetScan = useFleetPairingScan((link) => {
+    // The field may already hold the next code, entered while this one was pairing.
+    setHostInput((current) => (current.trim() === link ? "" : current));
     onChangeConnectionPairingUrl("");
   }, routeFor !== undefined);
 
@@ -187,7 +187,9 @@ function PairingForm({
     }
 
     // A fleet code parks the camera too, so the code still in view is not redeemed again.
-    if (fleetScan.take(data, handleSubmit)) return setScannerPaused(true);
+    const fleetCode = fleetScan.take(data, handleSubmit);
+    if (fleetCode === "busy") return;
+    if (fleetCode) return setScannerPaused(true);
     setScannerLocked(true);
 
     try {

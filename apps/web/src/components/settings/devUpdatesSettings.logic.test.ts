@@ -6,7 +6,6 @@ import { describeDevUpdates } from "./devUpdatesSettings.logic";
 const bundle = (commit: string | null, updateId = "0b5e2f9c-update") => ({
   updateId,
   commit,
-  createdAt: "2026-11-15T00:00:00.000Z",
 });
 const state = (overrides: Partial<DevUpdatesState>): DevUpdatesState => ({
   enabled: false,

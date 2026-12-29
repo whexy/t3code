@@ -111,16 +111,19 @@ export function createBrowserVoiceInputPlatform(input: {
       );
       throwIfVoiceTranscriptionAborted(options.signal);
       const locale = effectiveSpeechLanguage(cloudSpeechLanguages, recordingOptions.speechLanguage);
-      if (!streamsCloudSpeech(input.cloudProvider, keys))
-        return { locale, transcribe: transcribeRecording };
+      const batch = { locale, transcribe: transcribeRecording };
+      if (!canStream() || !streamsCloudSpeech(input.cloudProvider, keys)) return batch;
+      // As below: the server closes a silent stream while the microphone prompt is still open.
+      await recording;
+      if (!canStream()) return batch;
       // A failed stream reports its error; it never falls back to batch or another provider.
       const url = await runEnvironmentSpeech(
         getCloudWhisperSpeechStreamUrl(input.prepared),
         options,
       );
+      if (!canStream()) return batch;
       return {
-        locale,
-        transcribe: transcribeRecording,
+        ...batch,
         streaming: openSpeechStream({
           url,
           canSend: input.hasAudioConsent,

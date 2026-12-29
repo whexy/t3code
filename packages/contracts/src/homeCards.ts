@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 
 import { EnvironmentAuthorizationError } from "./auth.ts";
+import { settingsUrl } from "./speech.ts";
 
 // The fork's limit and usage cards in the bottom bar. The server reads an AI Quota service,
 // because it does not answer cross-origin browser requests.
@@ -12,23 +13,10 @@ export const HOME_CARDS_WS_METHODS = {
 } as const;
 
 /** An http(s) base URL without credentials, query or fragment; empty means unset. */
-export const HomeCardsUrl = Schema.String.check(
-  Schema.isMaxLength(2048),
-  Schema.makeFilter((value) => {
-    if (value === "") return true;
-    try {
-      const url = new URL(value);
-      if (
-        /^https?:$/.test(url.protocol) &&
-        !url.username &&
-        !url.password &&
-        !/[\s?#]/.test(value)
-      ) {
-        return true;
-      }
-    } catch {}
-    return "Enter a full http(s) URL without credentials, such as https://example.com.";
-  }),
+export const HomeCardsUrl = settingsUrl(
+  /^https?:$/,
+  /[\s?#]/,
+  "Enter a full http(s) URL without credentials, such as https://example.com.",
 );
 
 export const HomeCardsSettings = Schema.Struct({
@@ -46,6 +34,7 @@ export const HomeLimitPool = Schema.Struct({
   /** The provider id the quota service uses, such as `claude`, `codex` or `xai`. */
   id: Schema.String,
   label: Schema.String,
+  /** Unused and always null, but clients already in use cannot decode a pool without it. */
   windowMinutes: Schema.NullOr(Schema.Number),
   accountCount: Schema.Number,
   capacity: Schema.Number,
@@ -75,12 +64,13 @@ export type HomeLimits = typeof HomeLimits.Type;
 export const HomeUsage = Schema.Struct({
   /** `YYYY-MM-DD` in the requested time zone, oldest first. */
   days: Schema.Array(Schema.String),
-  /** Model families, most tokens first; the arrays line up with `days`. */
+  /** Model families, most tokens first; `tokens` lines up with `days`. */
   families: Schema.Array(
     Schema.Struct({
-      id: Schema.String,
       label: Schema.String,
       tokens: Schema.Array(Schema.Number),
+      /** Unused and always empty, but clients already in use cannot decode a family without them. */
+      id: Schema.String,
       cost: Schema.Array(Schema.Number),
     }),
   ),

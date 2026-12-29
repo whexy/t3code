@@ -338,6 +338,7 @@ export function usePullRequestList(
                 environmentId: target.environmentId,
                 projectId: target.input.projectId,
                 projectIds: target.input.projectIds,
+                upstream: target.input.filters?.upstream,
                 head: pages.head,
               },
             ],

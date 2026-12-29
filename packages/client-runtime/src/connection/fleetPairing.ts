@@ -7,7 +7,6 @@ import {
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { readPairingAppLink, resolveRemotePairingTarget } from "@t3tools/shared/remote";
-import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Random from "effect/Random";
@@ -19,8 +18,10 @@ import { mSource, msg, part, plural, type M } from "gt-i18n";
 
 import { fetchRemoteSessionState } from "../authorization/remote.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
+import { toServerClock } from "../clock.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import { environmentEndpointUrl } from "../environment/endpoint.ts";
+import { resolveDirectPairingUrl } from "../environmentAccess.ts";
 import {
   detailFromError,
   type MarkedText,
@@ -227,12 +228,6 @@ const issueWithScopes = <R>(session: HostSession<R>, scopes: AuthGrantScopes) =>
     : explicit;
 };
 
-function pairingUrl(httpBaseUrl: string, credential: string): string {
-  const url = new URL("/pair", httpBaseUrl);
-  url.hash = new URLSearchParams([["token", credential]]).toString();
-  return url.toString();
-}
-
 /**
  * Mints a one-time pairing link naming `pairingBaseUrl`, delegating what the session holds of the
  * standard set (an older session may lack scopes added since).
@@ -248,43 +243,38 @@ const mintWithSession = Effect.fnUntraced(function* <R>(
     AuthStandardClientScopes.filter((scope) => held.has(scope)),
   );
   return {
-    pairingUrl: pairingUrl(pairingBaseUrl, issued.credential),
+    pairingUrl: resolveDirectPairingUrl(pairingBaseUrl, issued.credential),
     expiresAtEpochMs: issued.expiresAt.epochMilliseconds,
   };
 });
 
-/**
- * Mints a one-time pairing link on one host with a bearer token. `pairingBaseUrl` is the address
- * the link should name when it differs from the one the request goes to.
- */
+/** Mints a one-time pairing link on one host with a bearer token. */
 export const mintHostPairingUrl = Effect.fn("clientRuntime.fleetPairing.mintHostPairingUrl")(
-  function* (input: {
-    readonly httpBaseUrl: string;
-    readonly bearerToken: string;
-    readonly pairingBaseUrl?: string;
-  }) {
-    return yield* mintWithSession(
-      bearerHostSession(input),
-      input.pairingBaseUrl ?? input.httpBaseUrl,
-    );
+  function* (input: { readonly httpBaseUrl: string; readonly bearerToken: string }) {
+    return yield* mintWithSession(bearerHostSession(input), input.httpBaseUrl);
   },
 );
 
-/** The same, with this client's own session on a connected host, whichever kind it is. */
+/**
+ * The same, with this client's own session on a connected host, whichever kind it is. The expiry
+ * is on this device's clock, not the host's.
+ */
 export const mintPreparedHostPairingUrl = Effect.fn(
   "clientRuntime.fleetPairing.mintPreparedHostPairingUrl",
 )(function* (prepared: PreparedConnection, pairingBaseUrl: string) {
-  return yield* mintWithSession(yield* preparedHostSession(prepared), pairingBaseUrl);
+  const minted = yield* mintWithSession(yield* preparedHostSession(prepared), pairingBaseUrl);
+  return {
+    ...minted,
+    expiresAtEpochMs: minted.expiresAtEpochMs - toServerClock(prepared.environmentId, 0),
+  };
 });
 
-/**
- * Whether this client holds an authenticated session with the host, waiting up to `wait` for one
- * still connecting. A prepared connection is not enough: it exists while an attempt with an expired
- * token is still failing.
- */
-const isConnected = Effect.fn("clientRuntime.fleetPairing.isConnected")(function* (
+/** What `select` picks of the host's supervisor, giving a host still connecting time to come up. */
+const awaitSupervised = Effect.fn("clientRuntime.fleetPairing.awaitSupervised")(function* <A>(
   environmentId: EnvironmentId,
-  wait: Duration.Input,
+  select: (
+    supervisor: EnvironmentSupervisor.EnvironmentSupervisor["Service"],
+  ) => SubscriptionRef.SubscriptionRef<Option.Option<A>>,
 ) {
   const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
   return yield* registry
@@ -292,38 +282,12 @@ const isConnected = Effect.fn("clientRuntime.fleetPairing.isConnected")(function
       environmentId,
       EnvironmentSupervisor.EnvironmentSupervisor.pipe(
         Effect.flatMap((supervisor) =>
-          SubscriptionRef.changes(supervisor.session).pipe(
+          SubscriptionRef.changes(select(supervisor)).pipe(
             Stream.filter(Option.isSome),
             Stream.runHead,
-            Effect.timeoutOption(wait),
-            Effect.map((session) => Option.isSome(Option.flatten(session))),
+            Effect.timeoutOption(MINT_CONNECT_WAIT),
+            Effect.map((held) => Option.flatten(Option.flatten(held))),
           ),
-        ),
-      ),
-    )
-    .pipe(Effect.catchTags({ EnvironmentNotRegisteredError: () => Effect.succeed(false) }));
-});
-
-/** With `wait`, a host still connecting (say, just after launch) gets that long to come up. */
-const livePrepared = Effect.fn("clientRuntime.fleetPairing.livePrepared")(function* (
-  environmentId: EnvironmentId,
-  wait?: Duration.Input,
-) {
-  const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
-  return yield* registry
-    .run(
-      environmentId,
-      EnvironmentSupervisor.EnvironmentSupervisor.pipe(
-        Effect.flatMap((supervisor) =>
-          wait === undefined
-            ? SubscriptionRef.get(supervisor.prepared)
-            : SubscriptionRef.changes(supervisor.prepared).pipe(
-                Stream.filter(Option.isSome),
-                Stream.runHead,
-                Effect.map(Option.flatten),
-                Effect.timeoutOption(wait),
-                Effect.map(Option.flatten),
-              ),
         ),
       ),
     )
@@ -382,9 +346,11 @@ export const mintFleetPairing = Effect.fn("clientRuntime.fleetPairing.mint")(fun
     > {
       const environmentId = entry.target.environmentId;
       const label = entry.target.label;
-      const prepared = Option.getOrUndefined(
-        yield* livePrepared(environmentId, entry.enabled ? MINT_CONNECT_WAIT : undefined),
-      );
+      const prepared = entry.enabled
+        ? Option.getOrUndefined(
+            yield* awaitSupervised(environmentId, (supervisor) => supervisor.prepared),
+          )
+        : undefined;
       if (prepared === undefined) {
         return {
           _tag: "Unavailable",
@@ -429,12 +395,7 @@ export const mintFleetPairing = Effect.fn("clientRuntime.fleetPairing.mint")(fun
 });
 
 export type FleetRedeemResult =
-  | { readonly _tag: "Paired"; readonly label: string; readonly environmentId: EnvironmentId }
-  | {
-      readonly _tag: "AlreadyPaired";
-      readonly label: string;
-      readonly environmentId: EnvironmentId;
-    }
+  | { readonly _tag: "Paired" | "AlreadyPaired"; readonly label: string }
   | ({ readonly _tag: "Failed"; readonly label: string } & FleetDetail);
 
 export interface FleetRedeemSummary {
@@ -523,16 +484,13 @@ export function summarizeFleetRedeem(
                 },
               )}`,
             );
-  // A single host's title already says everything but a failure's reason.
-  const single = only !== undefined;
-  const shownNote = single ? null : alreadyNote;
   return {
     outcome,
     title,
     paired,
     failures,
-    alreadyNote: shownNote,
-    details: [...failures, ...(shownNote === null ? [] : [shownNote])],
+    alreadyNote,
+    details: [...failures, ...(alreadyNote === null ? [] : [alreadyNote])],
   };
 }
 
@@ -583,8 +541,12 @@ export const redeemFleetPairing = Effect.fn("clientRuntime.fleetPairing.redeem")
       );
       if (saved) {
         const environmentId = descriptor.value.environmentId;
-        if (yield* isConnected(environmentId, MINT_CONNECT_WAIT)) {
-          return { _tag: "AlreadyPaired", label, environmentId };
+        // A prepared connection is not enough: it exists while an attempt with an expired token is
+        // still failing.
+        if (
+          Option.isSome(yield* awaitSupervised(environmentId, (supervisor) => supervisor.session))
+        ) {
+          return { _tag: "AlreadyPaired", label };
         }
       }
       return yield* onboarding
@@ -593,11 +555,7 @@ export const redeemFleetPairing = Effect.fn("clientRuntime.fleetPairing.redeem")
           ...(saved ? { expectedEnvironmentId: descriptor.value.environmentId } : {}),
         })
         .pipe(
-          Effect.map((environmentId): FleetRedeemResult => ({
-            _tag: "Paired",
-            label,
-            environmentId,
-          })),
+          Effect.as<FleetRedeemResult>({ _tag: "Paired", label }),
           Effect.catch((error) =>
             Effect.succeed<FleetRedeemResult>({
               _tag: "Failed",

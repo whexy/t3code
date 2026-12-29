@@ -22,11 +22,7 @@ import { ProviderInstanceIcon } from "../components/chat/ProviderInstanceIcon";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { useClientSettings } from "../hooks/useSettings";
 import { limitProvider } from "./homeCardPresentation";
-import {
-  homeCardsEnvironmentIdAtom,
-  useHomeCardsQuery,
-  useHomeCardsSettings,
-} from "./homeCardsState";
+import { homeCardsEnvironmentIdAtom, useHomeCardsQuery } from "./homeCardsState";
 
 export interface BottomBarReadings {
   readonly layout: BottomBarLayout;
@@ -40,9 +36,9 @@ export interface BottomBarReadings {
 
 export function useBottomBarReadings(speed: TurnSpeed | null): BottomBarReadings {
   const environmentId = useAtomValue(homeCardsEnvironmentIdAtom);
-  const hasQuota = Boolean(useHomeCardsSettings(environmentId)?.quotaUrl);
+  const hasQuota = environmentId !== null;
   const stored = useClientSettings((settings) => settings.bottomBarLayout);
-  const { data } = useHomeCardsQuery(hasQuota ? environmentId : null);
+  const { data } = useHomeCardsQuery(environmentId);
   const now = Date.parse(`${useNowMinute()}:00Z`);
   const limits = homeSectionView(data?.limits);
   const pools = limits.state === "ready" ? limits.data.pools : [];

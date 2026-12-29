@@ -1,5 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import { hasRelayRoute } from "@t3tools/client-runtime/connection";
+import {
+  FleetPairing,
+  type FleetPairingScan,
+  hasRelayRoute,
+} from "@t3tools/client-runtime/connection";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 import { msg } from "gt-i18n";
@@ -25,6 +29,7 @@ import { useTheme } from "../../ui/theme.ts";
 import { dismissKeyboard, showAlert } from "../../ui/uikit.ts";
 import { FieldRow } from "./controls.tsx";
 import { CloudEnvironmentRows } from "./EnvironmentRows.tsx";
+import { FleetPairingScanStatus, useFleetPairingScan } from "./FleetPairingScan.tsx";
 import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing.ts";
 import { openAccount } from "./T3ConnectProfilePage.tsx";
 
@@ -73,6 +78,10 @@ export function AddEnvironmentScreen() {
     setCode(next.code);
     setFieldsKey((key) => key + 1);
   };
+  const fleetScan = useFleetPairingScan((link) => {
+    // The field may already hold the next code, entered while this one was pairing.
+    if (host.trim() === link) fill({ host: "", code });
+  });
   // A second link over the open form replaces its params; refill from it.
   if (linkedPairingUrl !== prefilledFrom) {
     setPrefilledFrom(linkedPairingUrl);
@@ -108,6 +117,10 @@ export function AddEnvironmentScreen() {
 
   const onScan = (data: string) => {
     if (scannerPaused) return;
+    // A fleet code parks the camera too, so the code still in view is not redeemed again.
+    const fleetCode = fleetScan.take(data, submit);
+    if (fleetCode === "busy") return;
+    if (fleetCode) return setScannerPaused(true);
     try {
       fill(parsePairingUrl(extractPairingUrlFromQrPayload(data)));
       setScannerPaused(true);
@@ -123,23 +136,32 @@ export function AddEnvironmentScreen() {
     }
   };
 
-  const submit = () => {
-    if (connectDisabled) return;
+  const pairOne = async (): Promise<FleetPairingScan.FleetScanOutcome> => {
+    const result = await runAtomCommand(
+      appAtomRegistry,
+      connectPairingUrl,
+      buildPairingUrl(FleetPairing.unwrapSingleHostLink(host), code),
+    );
+    return result._tag === "Success"
+      ? { ok: true, error: null }
+      : { ok: false, error: firstError(result.cause) };
+  };
+
+  const submit = (pairFleet?: () => Promise<FleetPairingScan.FleetScanOutcome>) => {
+    if (pairFleet === undefined && (connectDisabled || fleetScan.take(host, submit))) return;
     dismissKeyboard();
     setConnecting(true);
     setError(null);
-    void runAtomCommand(appAtomRegistry, connectPairingUrl, buildPairingUrl(host, code)).then(
-      (result) => {
-        if (!mountedRef.current) return;
-        setConnecting(false);
-        if (result._tag !== "Success") {
-          setError(firstError(result.cause));
-          return;
-        }
-        if (!navigation.isFocused()) return;
-        navigation.goBack();
-      },
-    );
+    void (pairFleet ?? pairOne)().then((outcome) => {
+      if (!mountedRef.current) return;
+      setConnecting(false);
+      if (!outcome.ok) {
+        setError(outcome.error);
+        return;
+      }
+      if (!navigation.isFocused()) return;
+      navigation.goBack();
+    });
   };
 
   const cameraActive = cameraGranted && !scannerPaused;
@@ -183,7 +205,7 @@ export function AddEnvironmentScreen() {
               systemImage: "checkmark",
             },
           ],
-          onSelect: submit,
+          onSelect: () => submit(),
         }}
       />
       <ScrollPage
@@ -254,6 +276,10 @@ export function AddEnvironmentScreen() {
               </Text>
             </View>
           </Pressable>
+        )}
+
+        {fleetScan.status === null ? null : (
+          <FleetPairingScanStatus key="scan-status" status={fleetScan.status} />
         )}
 
         <View key="enter" layout={{ gap: 8 }}>

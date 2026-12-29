@@ -4,6 +4,7 @@ import { readPairingAppLink } from "@t3tools/shared/remote";
 import * as Effect from "effect/Effect";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
+import { recordServerClock } from "../clock.ts";
 import * as ManagedRelay from "../relay/managedRelay.ts";
 import * as RpcHttp from "../rpc/http.ts";
 import {
@@ -72,17 +73,9 @@ describe("pairing bundle link", () => {
   });
 });
 
-const paired = (label: string) => ({
-  _tag: "Paired" as const,
-  label,
-  environmentId: EnvironmentId.make(label),
-});
+const paired = (label: string) => ({ _tag: "Paired" as const, label });
 const failed = (label: string, detail: string) => ({ _tag: "Failed" as const, label, detail });
-const already = (label: string) => ({
-  _tag: "AlreadyPaired" as const,
-  label,
-  environmentId: EnvironmentId.make(label),
-});
+const already = (label: string) => ({ _tag: "AlreadyPaired" as const, label });
 
 describe("fleet host labels", () => {
   it("adds the address only to labels that several hosts share", () => {
@@ -140,7 +133,7 @@ describe("fleet redeem summary", () => {
 });
 
 describe("minting on a connected host", () => {
-  it.effect("signs both requests with a self-renewing DPoP session", () =>
+  it.effect("signs both requests with a DPoP session and gives the expiry on this clock", () =>
     Effect.gen(function* () {
       const target = new BearerConnectionTarget({
         environmentId: EnvironmentId.make("mudd"),
@@ -167,6 +160,12 @@ describe("minting on a connected host", () => {
             : { id: "link-1", credential: "fresh-code", expiresAt: "2026-11-22T12:00:00.000Z" },
         );
       };
+      // The host's clock is ten minutes behind this one.
+      recordServerClock(target.environmentId, {
+        serverTimeMs: 0,
+        requestedAtMs: 600_000,
+        receivedAtMs: 600_000,
+      });
       const minted = yield* mintPreparedHostPairingUrl(
         {
           environmentId: target.environmentId,
@@ -227,7 +226,7 @@ describe("minting on a connected host", () => {
           `proof POST ${direct.httpBaseUrl}/api/auth/pairing-token`,
         ],
       ]);
-      expect(minted.expiresAtEpochMs).toBe(Date.parse("2026-11-22T12:00:00.000Z"));
+      expect(minted.expiresAtEpochMs).toBe(Date.parse("2026-11-22T12:10:00.000Z"));
     }),
   );
 });

@@ -161,7 +161,9 @@ function extractReleaseNoteItems(note: string | null | undefined): ExtractedRele
 }
 
 // The update feed dates only the offered version; prerelease versions carry their UTC build day.
-const PRERELEASE_BUILD_DAY = /-(?:nightly|preview)\.(\d{4})(\d{2})(\d{2})\.\d+$/;
+// A fork build is dated by the commit time it appends to upstream's nightly.
+const PRERELEASE_BUILD_DAY =
+  /-(?:nightly|preview)\.(?:\d{8}\.\d+\.)?(\d{4})(\d{2})(\d{2})(?:\.\d+|\d{6})$/;
 
 function resolveReleasedAt(version: string, offeredVersion: string, releaseDate?: string) {
   if (version === offeredVersion && releaseDate) return releaseDate;

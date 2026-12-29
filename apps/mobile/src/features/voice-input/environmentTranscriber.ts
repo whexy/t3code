@@ -11,6 +11,8 @@ import type { SpeechUpload } from "@t3tools/shared/speech";
 
 export function createEnvironmentTranscriber(input: {
   readonly canSend: () => boolean;
+  /** The recorder must know whether audio streams before it starts, so capture waits for `prepare`. */
+  readonly mayStream?: boolean;
   readonly prepare: (
     signal: AbortSignal,
   ) => Promise<{ readonly locale: string; readonly streaming?: VoiceStreamingSession }>;
@@ -30,12 +32,26 @@ export function createEnvironmentTranscriber(input: {
   return {
     async prepare({ signal }) {
       check(signal);
-      const { locale, streaming } = await input.prepare(signal);
-      check(signal);
+      let locale = "auto";
+      const ready = input.prepare(signal).then((resolved) => {
+        check(signal);
+        locale = resolved.locale;
+        return resolved.streaming;
+      });
+      void ready.catch(() => {});
+      const streaming = input.mayStream ? await ready : undefined;
       return {
-        locale,
-        ...(streaming ? { streaming } : {}),
+        get locale() {
+          return locale;
+        },
+        streaming,
+        async start(_uri, { signal }) {
+          await ready;
+          check(signal);
+          return null;
+        },
         async transcribe(uri, { signal }) {
+          await ready;
           check(signal);
           const m4a = uri.endsWith(".m4a") ? input.readM4a : undefined;
           const decoded = await (m4a ?? input.decode)(uri);

@@ -33,10 +33,8 @@ function setup() {
     createStream: () => stream,
     onError,
   });
-  const prepare = (prepared: PreparedVoiceTranscription) =>
-    capture.transcriber({ prepare: async () => prepared }).prepare({
-      signal: new AbortController().signal,
-    });
+  const prepare = (prepared: PreparedVoiceTranscription, signal = new AbortController().signal) =>
+    capture.transcriber({ prepare: async () => prepared }).prepare({ signal });
   const buffer = (samples: number[], sampleRate = 16_000): NativePcmBuffer => ({
     data: new Float32Array(samples).buffer,
     sampleRate,
@@ -77,6 +75,24 @@ it("records to a file unless the transcription streams, then feeds PCM only whil
   expect(stream.stop).toHaveBeenCalledOnce();
   expect(stream.release).toHaveBeenCalledOnce();
   expect(fileRecorder.stop).not.toHaveBeenCalled();
+});
+
+it("records raw audio to a file after a streaming start was cancelled", async () => {
+  const { capture, fileRecorder, stream, prepare } = setup();
+  const cancelled = new AbortController();
+  await prepare(
+    {
+      locale: "en",
+      transcribe: async () => "",
+      streaming: { feed: vi.fn(), finish: vi.fn() },
+    },
+    cancelled.signal,
+  );
+  cancelled.abort();
+  await capture.recorder.prepareToRecordAsync();
+  expect(fileRecorder.prepareToRecordAsync).toHaveBeenCalledOnce();
+  expect(stream.start).not.toHaveBeenCalled();
+  expect(capture.recorder.uri).toBe("file:///voice.m4a");
 });
 
 it("fails on audio it cannot stream", async () => {

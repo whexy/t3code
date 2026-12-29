@@ -54,7 +54,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
-import { sharedCatalogBackendFromEnv } from "./sharedCatalog";
+import { retrySharedCatalogConflict, sharedCatalogBackendFromEnv } from "./sharedCatalog";
 
 const DATABASE_NAME = "t3code:connection-runtime";
 const DATABASE_VERSION = 5;
@@ -695,7 +695,7 @@ export const makeCatalogStore = Effect.fn("web.connectionStorage.makeCatalogStor
           const next = transform(yield* loadUnlocked(true));
           yield* backend.write(yield* encodeCatalog(next), sshTunnelClaim);
           yield* Ref.set(state, Option.some(next));
-        }),
+        }).pipe(retrySharedCatalogConflict),
       );
     },
   );

@@ -317,8 +317,9 @@ it.each([
   { provider: "whisper", streamingUrl: false, live: false },
   { provider: "openai", streamingUrl: true, live: false },
 ] as const)(
-  "streams cloud audio only for a Whisper grant, on its own socket: %j",
+  "streams cloud audio only for a Whisper grant, on its own socket, once audio flows: %j",
   async ({ provider, streamingUrl, live }) => {
+    using microphone = capture();
     const sockets: string[] = [];
     using _socket = stubGlobal(
       "WebSocket",
@@ -344,26 +345,45 @@ it.each([
         return Response.json({ ticket: "stream-ticket", expiresAt: "2030-01-01T00:00:00.000Z" });
       throw new Error(`Unexpected request: ${request.url}`);
     });
-    const abort = new AbortController();
-    using _abort = { [Symbol.dispose]: () => abort.abort() };
-    const platform = createBrowserVoiceInputPlatform({
-      prepared,
-      cloudProvider: provider,
-      hasAudioConsent: () => true,
-      // The local models' streaming preference does not apply to cloud streaming.
-      getStreamingEnabled: () => false,
-      getTranscriptionOptions: () => ({
-        ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-        speechLanguage: "fr",
-      }),
-      getMicrophoneId: () => "",
-      onLevel() {},
-      onText() {},
-      onError() {},
-    });
-    const transcription = await platform.transcriber.prepare({ signal: abort.signal });
-    await vi.waitFor(() => expect(transcription.locale).toBe("fr"));
-    expect(Boolean(transcription.streaming)).toBe(live);
+    const dictate = async (prompt: Promise<MediaStream>) => {
+      microphone.getUserMedia.mockReturnValueOnce(prompt);
+      const abort = new AbortController();
+      const platform = createBrowserVoiceInputPlatform({
+        prepared,
+        cloudProvider: provider,
+        hasAudioConsent: () => true,
+        // The local models' streaming preference does not apply to cloud streaming.
+        getStreamingEnabled: () => false,
+        getTranscriptionOptions: () => ({
+          ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+          speechLanguage: "fr",
+        }),
+        getMicrophoneId: () => "",
+        onLevel() {},
+        onText() {},
+        onError() {},
+      });
+      const transcription = await platform.transcriber.prepare({ signal: abort.signal });
+      const recording = platform.recorder
+        .prepareToRecordAsync(abort.signal)
+        .then(() => platform.recorder.record());
+      return {
+        transcription,
+        recording,
+        [Symbol.dispose]: () => {
+          abort.abort();
+          platform.cancelRecording();
+        },
+      };
+    };
+    // An unanswered microphone prompt can outlast the server's 15 second idle timeout. This
+    // dictation starts first, so a socket it opened would show before the answered one's.
+    using unanswered = await dictate(Promise.withResolvers<MediaStream>().promise);
+    void unanswered.recording.catch(() => {});
+    using answered = await dictate(Promise.resolve(microphone.media));
+    await answered.recording;
+    await vi.waitFor(() => expect(answered.transcription.locale).toBe("fr"));
+    expect(Boolean(answered.transcription.streaming)).toBe(live);
     expect(sockets).toEqual(
       live
         ? ["wss://transcription.example.test/ws/voice/cloud/whisper?wsTicket=stream-ticket"]

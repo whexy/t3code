@@ -78,6 +78,6 @@ export {
 
 export {
   unlockedWhisperEndpointPatch,
+  whisperEndpointForm,
   whisperEndpointLocks,
-  type WhisperEndpointLocks,
 } from "./whisperEndpoint.ts";

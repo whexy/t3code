@@ -1180,7 +1180,11 @@ function OpenCommandPaletteDialog(props: {
   const newThreadInGroups = (
     extraPinnedItems: ReadonlyArray<CommandPaletteActionItem>,
   ): CommandPaletteGroup[] => [
-    { value: NEW_THREAD_IN_GROUP, label: gt`Projects`, items: projectThreadItems },
+    {
+      value: NEW_THREAD_IN_GROUP,
+      label: projectThreadItems.length > 0 ? gt`Projects` : "",
+      items: projectThreadItems,
+    },
     {
       value: NEW_THREAD_IN_PINNED_GROUP,
       label: "",

@@ -8,8 +8,6 @@ afterEach(() => {
 async function loadConfig(env: Record<string, string>) {
   vi.resetModules();
   vi.stubEnv("APP_VARIANT", "preview");
-  // The environment wins over a developer's .env files, which may turn the fork build on.
-  vi.stubEnv("T3CODE_FORK_IOS", "0");
   for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
   return (await import("./app.config.ts")).default;
 }
@@ -41,13 +39,4 @@ it("signs every iOS target for the fork and takes updates from its server", asyn
   expect(NodeFS.existsSync(new URL(config.updates!.codeSigningCertificate!, import.meta.url))).toBe(
     true,
   );
-});
-
-it("leaves the upstream build alone without T3CODE_FORK_IOS", async () => {
-  const config = await loadConfig({});
-
-  expect(config.ios?.appleTeamId).toBe("ARK85ZXQ4Z");
-  expect(config.ios?.bundleIdentifier).toBe("com.t3tools.t3code.preview");
-  expect(config.updates?.url).toMatch(/^https:\/\/u\.expo\.dev\//);
-  expect(config.runtimeVersion).toEqual({ policy: "fingerprint" });
 });

@@ -23,6 +23,7 @@ import { SuperThreadPanelHeading } from "./SuperThreadPanelHeading";
 import { SuperThreadStatus } from "./SuperThreadStatus";
 
 interface Relation {
+  readonly key: string;
   readonly title: string;
   readonly label: string | undefined;
 }
@@ -126,7 +127,7 @@ const SuperThreadMapNode = memo(function SuperThreadMapNode(props: {
           {props.relates.length > 0 ? (
             <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
               {props.relates.map((relation) => (
-                <li key={relation.title}>
+                <li key={relation.key}>
                   {relation.label
                     ? gt`Related to ${{ title: relation.title }}: ${{ label: relation.label }}`
                     : gt`Related to ${{ title: relation.title }}`}
@@ -185,8 +186,9 @@ export function SuperThreadMap(props: {
     if (edge.kind !== "relates") continue;
     const from = titleById.get(edge.from) ?? edge.from;
     const to = titleById.get(edge.to) ?? edge.to;
-    relates.set(edge.from, [...(relates.get(edge.from) ?? []), { title: to, label: edge.label }]);
-    relates.set(edge.to, [...(relates.get(edge.to) ?? []), { title: from, label: edge.label }]);
+    const relation = { key: `${edge.from}\u0000${edge.to}`, label: edge.label };
+    relates.set(edge.from, [...(relates.get(edge.from) ?? []), { ...relation, title: to }]);
+    relates.set(edge.to, [...(relates.get(edge.to) ?? []), { ...relation, title: from }]);
   }
   const labelled = layout.lanes.some((lane) => lane.group !== null);
   return (

@@ -1,4 +1,4 @@
-import { rexMacCliPath } from "@t3tools/contracts/rex";
+import { rexMacCliPath, RexSelectOutcome } from "@t3tools/contracts/rex";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -15,14 +15,6 @@ import { classifySelect, selectInApp, type SelectAttempt } from "./select.ts";
 const REX_BUNDLE_ID = "com.superlogical.rex";
 
 const SelectInput = Schema.Struct({ sessionId: Schema.String, clickedAt: Schema.Number });
-const SelectOutcome = Schema.Literals([
-  "selected",
-  "failed",
-  "remoteControlOff",
-  "timedOut",
-  "notListed",
-  "expired",
-]);
 
 const make = Effect.gen(function* () {
   const ipc = yield* DesktopIpc.DesktopIpc;
@@ -94,7 +86,7 @@ const make = Effect.gen(function* () {
     DesktopIpc.makeIpcMethod({
       channel: Channels.REX_SELECT_CHANNEL,
       payload: SelectInput,
-      result: SelectOutcome,
+      result: RexSelectOutcome,
       handler: (input) => (isMac ? select(input) : Effect.succeed("failed" as const)),
     }),
   );

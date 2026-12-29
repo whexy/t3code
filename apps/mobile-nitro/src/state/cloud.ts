@@ -27,6 +27,7 @@ import * as Atom from "effect/reactivity/Atom";
 import type { ViewController } from "nitro-ui-renderer";
 
 import {
+  installSelfHostedPushRegistration,
   setPushRegistrationSession,
   unregisterPushDevice,
 } from "../features/notifications/pushRegistration.ts";
@@ -177,6 +178,7 @@ function restoreClerkSession(): Promise<void> {
 /** Configures Clerk and restores a stored session. Call once at app start; later calls share it. */
 export function startCloudAccount(): Promise<void> {
   ensureRetryOnActive();
+  installSelfHostedPushRegistration();
   started ??= restoreClerkSession()
     .then(() => {
       activate();

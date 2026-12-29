@@ -248,9 +248,12 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
       : null;
   const canStartScratch = scratchOption?.ready === true;
   const pendingScratchRef = useRef<AbortController | null>(null);
+  const pendingSuperThreadRef = useRef<AbortController | null>(null);
   const cancelPendingScratch = useCallback(() => {
     pendingScratchRef.current?.abort();
     pendingScratchRef.current = null;
+    pendingSuperThreadRef.current?.abort();
+    pendingSuperThreadRef.current = null;
   }, []);
   useFocusEffect(useCallback(() => cancelPendingScratch, [cancelPendingScratch]));
 
@@ -316,6 +319,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
 
   async function startScratch(): Promise<void> {
     if (!canStartScratch || !scratchOption || pendingScratchRef.current) return;
+    cancelPendingScratch();
     const environmentId = scratchOption.environmentId;
     const request = new AbortController();
     pendingScratchRef.current = request;
@@ -454,7 +458,11 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
               </View>
             )
           ) : null}
-          <NewSuperThreadRow option={incomingShare ? null : scratchOption} />
+          <NewSuperThreadRow
+            option={incomingShare ? null : scratchOption}
+            pendingRef={pendingSuperThreadRef}
+            onStart={cancelPendingScratch}
+          />
           {listScopes.length === 0 ? (
             <View
               collapsable={false}

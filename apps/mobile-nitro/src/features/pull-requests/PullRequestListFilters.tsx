@@ -40,6 +40,11 @@ const CHECKS = {
   passing: msg({ context: "CI checks filter" })`Passing`,
   failing: msg({ context: "CI checks filter" })`Failing`,
 };
+const UPSTREAM = {
+  all: msg("All repositories"),
+  hide: msg("Hide upstream"),
+  only: msg("Upstream only"),
+};
 const SORTS = {
   updated: msg("Recently updated"),
   created: msg("Newest created"),
@@ -80,6 +85,8 @@ export function usePullRequestListFilters(props: {
   readonly authors: readonly string[];
   readonly labels: readonly string[];
   readonly projects: readonly { id: string; title: string; environmentId: string }[];
+  /** Some project's origin is a fork, so the list holds its upstream's rows too. */
+  readonly upstreamAvailable: boolean;
   /** Opens a picker that searches the host, for a label or author no loaded row carries. */
   readonly onSearch: (kind: "labels" | "authors") => void;
 }) {
@@ -181,6 +188,15 @@ export function usePullRequestListFilters(props: {
           },
         });
         break;
+      case "upstream":
+        props.onChange({
+          ...value,
+          filters: {
+            ...value.filters,
+            upstream: next === "all" ? undefined : (next as "only" | "hide"),
+          },
+        });
+        break;
     }
   };
   const count =
@@ -191,6 +207,7 @@ export function usePullRequestListFilters(props: {
     Number(Boolean(value.filters.draft)) +
     Number(Boolean(value.filters.review)) +
     Number(Boolean(value.filters.checks)) +
+    Number(Boolean(value.filters.upstream)) +
     Number(Boolean(value.projectId));
   // UIKit menus here have no submenus, so each of apps/mobile's submenus is a titled section.
   const more: NavigationFilter[] = [
@@ -212,6 +229,14 @@ export function usePullRequestListFilters(props: {
       resolveOptions(CHECKS, m),
       value.filters.checks ?? "all",
     ),
+    ...(props.upstreamAvailable
+      ? choices(
+          m(msg({ context: "filter menu" })`Upstream`),
+          "upstream",
+          resolveOptions(UPSTREAM, m),
+          value.filters.upstream ?? "all",
+        )
+      : []),
     ...choices(
       m(msg({ context: "filter menu" })`Project`),
       "project",

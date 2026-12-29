@@ -40,7 +40,7 @@ const CHECKS = {
   failing: msg({ context: "CI checks filter" })`Failing`,
 };
 const CHECKS_TITLES = { passing: msg("Passing checks"), failing: msg("Failing checks") };
-const UPSTREAM = {
+export const UPSTREAM = {
   all: msg("All repositories"),
   hide: msg("Hide upstream"),
   only: msg("Upstream only"),

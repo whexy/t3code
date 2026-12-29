@@ -174,7 +174,11 @@ import { useDiscardAbandonedSideChat } from "./useDiscardAbandonedSideChat";
 import { ThreadSideChatsPane } from "./ThreadSideChatsPane";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
-import type { ThreadInspectorMode, ThreadInspectorTarget } from "./thread-inspector-navigation";
+import {
+  type ThreadInspectorMode,
+  type ThreadInspectorTarget,
+  useOpenThreadInspector,
+} from "./thread-inspector-navigation";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import {
   forgetWorkspaceThread,
@@ -782,6 +786,7 @@ function ThreadRouteContent(
   const startSideChat = useStartSideChat();
   const missingWorkspace = useMissingWorkspace(selectedThread);
   const openLinkedThread = useOpenLinkedThread();
+  const openThreadInspector = useOpenThreadInspector();
   const composer = useThreadComposerState({
     startSideChat,
     workspaceMissing: missingWorkspace !== null,
@@ -921,6 +926,15 @@ function ThreadRouteContent(
   // supplies an inspector, which is also the default whenever it does.
   const [chosenInspectorMode, setChosenInspectorMode] = useState<ThreadInspectorMode | null>(null);
   const previewTarget = props.inspectorPresentation ? undefined : params.inspector;
+  // The preview unmounts under a sheet or a screen pushed over this route, which still shows it.
+  useDiscardAbandonedSideChat(
+    previewTarget?.type === "thread"
+      ? scopeThreadRef(
+          EnvironmentId.make(previewTarget.environmentId),
+          ThreadId.make(previewTarget.threadId),
+        )
+      : null,
+  );
   const inspectorMode = (() => {
     if (previewTarget) return "preview";
     const mode =
@@ -1112,11 +1126,17 @@ function ThreadRouteContent(
     selectedThread !== null ? (
       <InspectorSheetContext.Consumer>
         {(closeInspectorSheet) => {
-          // A sheet closes before the side chat opens over it; a column keeps the list beside it.
-          const openSideChat = (sideChat: ScopedThreadRef) =>
-            closeInspectorSheet
-              ? closeInspectorSheet(() => openLinkedThread(sideChat))
-              : openLinkedThread(sideChat);
+          // A sheet closes before the side chat opens over it; a column shows it in the list's place.
+          const openSideChat = (sideChat: ScopedThreadRef) => {
+            if (closeInspectorSheet) closeInspectorSheet(() => openLinkedThread(sideChat));
+            else if (
+              !openThreadInspector(
+                { environmentId: selectedThread.environmentId, threadId: selectedThread.id },
+                { type: "thread", ...sideChat, fromSideChats: true },
+              )
+            )
+              openLinkedThread(sideChat);
+          };
           return (
             <ThreadSideChatsPane
               environmentId={selectedThread.environmentId}
@@ -1138,8 +1158,8 @@ function ThreadRouteContent(
         onBack={
           previewTarget.fromAgents
             ? handleOpenAgentsInspector
-            : chosenInspectorMode === "sideChats"
-              ? () => navigation.setParams({ inspector: undefined })
+            : previewTarget.fromSideChats
+              ? handleOpenSideChatsInspector
               : undefined
         }
         renderThread={(screen) => <ThreadRouteScreen {...screen} />}
@@ -1157,7 +1177,9 @@ function ThreadRouteContent(
             inspector:
               previewTarget.fromAgents && inspector.fromAgents === undefined
                 ? { ...inspector, fromAgents: true }
-                : inspector,
+                : previewTarget.fromSideChats
+                  ? { ...inspector, fromSideChats: true }
+                  : inspector,
           });
         }}
       />

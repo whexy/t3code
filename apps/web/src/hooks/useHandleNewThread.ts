@@ -19,6 +19,7 @@ import {
 } from "../composerDraftStore";
 import { hasPendingKeys } from "../components/chat/pendingKeys";
 import { countPreparingComposerImages } from "../components/chat/preparingComposerImages";
+import { setSuperThreadDraft } from "../components/superThread/superThreadDrafts";
 import { newDraftId, newThreadId } from "../lib/utils";
 import { orderItemsByPreferredIds } from "../components/Sidebar.logic";
 import {
@@ -144,6 +145,8 @@ export function createNewThreadHandler(router: AnyRouter) {
       composerDraftHasUserContent(getComposerDraft(id));
     // Never over text the user wrote: a draft can gain some while this awaits.
     const seedPrompt = (draftId: DraftId) => {
+      // An abandoned super draft reopens as an ordinary one; openSuperThreadDraft marks it again.
+      setSuperThreadDraft(draftId, false);
       if (options?.prompt === undefined) return;
       if (hasContent(draftId)) return;
       setPrompt(draftId, options.prompt);

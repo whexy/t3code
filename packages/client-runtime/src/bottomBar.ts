@@ -48,7 +48,6 @@ export function moveBottomBarItem(
   lane: BottomBarLane,
   before: string | null,
 ): BottomBarLayout {
-  if (item === before) return layout;
   const without = (items: readonly string[]) => items.filter((candidate) => candidate !== item);
   const next = {
     left: without(layout.left),

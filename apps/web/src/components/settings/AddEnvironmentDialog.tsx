@@ -226,10 +226,13 @@ export function AddEnvironmentDialog({
       await connectSavedBackendSshTarget(target);
       return;
     }
+    const bundleSession = savedBackendSessionRef.current;
     const bundleDialog = {
       setBusy: setIsAddingSavedBackend,
       onError: onErrorChange,
-      onPaired: () => handleOpenChange(false),
+      onPaired: () => {
+        if (bundleSession === savedBackendSessionRef.current) handleOpenChange(false);
+      },
       addingRoute: routeTarget !== null,
     };
     if (await redeemPastedPairingBundle(savedBackendHost, bundleDialog)) return;

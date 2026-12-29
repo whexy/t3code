@@ -56,7 +56,11 @@ function DevUpdatesRows() {
       failure = errorMessage(error);
     }
     setPhase("idle");
-    if (available || state.running) return;
+    if (available) return;
+    if (state.running) {
+      if (failure !== null) Dialog.alert(gt`Couldn't get dev updates`, failure);
+      return;
+    }
     // With no dev bundle on the device, every launch would wait on the server before falling back
     // to the build's bundle, so the switch only stays on once one is downloaded.
     selectDevChannel(false);

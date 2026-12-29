@@ -38,6 +38,9 @@ function daysBetween(from: Date, to: Date): number {
   return Math.round((midnight(to) - midnight(from)) / DAY_MS);
 }
 
+const shortDate = (date: Date, locale: string) =>
+  date.toLocaleDateString(locale, { month: "short", day: "numeric" });
+
 /** Splits an instant into its time and its day, which is null today. */
 export function useMomentParts() {
   const locale = useLocale();
@@ -51,7 +54,7 @@ export function useMomentParts() {
           ? null
           : Math.abs(days) < 7
             ? weekdayShortLabel(date.getDay(), locale)
-            : date.toLocaleDateString(locale, { month: "short", day: "numeric" }),
+            : shortDate(date, locale),
       time: formatShortTimestamp(date.toISOString(), timestampFormat),
     };
   };
@@ -69,8 +72,8 @@ export function useRunsOutText() {
   };
 }
 
-/** The axis label for an instant: its weekday, which the ten days of a limit chart need. */
+/** The axis label for an instant: its date, since a limit chart's ten days repeat weekdays. */
 export function useDayLabel() {
   const locale = useLocale();
-  return (at: number) => weekdayShortLabel(new Date(at).getDay(), locale);
+  return (at: number) => shortDate(new Date(at), locale);
 }

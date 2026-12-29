@@ -63,6 +63,7 @@ export type VoiceInputSessionDependencies = Omit<
   | "getRecordingHandler"
   | "canStart"
   | "postProcess"
+  | "streamRecovery"
 > & {
   readonly canStart: (rawAudio: boolean) => boolean;
   /** Returns null when cleanup is off for this transcript. */
@@ -74,6 +75,8 @@ export type VoiceInputSessionDependencies = Omit<
       readonly environmentId: EnvironmentId;
     },
   ) => Promise<string> | null;
+  /** A live stream ended early and its partial transcript went to the draft, unsent. */
+  readonly onPreviewRecovered?: () => void;
   /** Reads the live recorder, or null when it is not capturing. */
   readonly sampleRecording: () => VoiceRecordingSample | null;
   /** Levels change every metering tick, so they bypass React state. */
@@ -147,6 +150,10 @@ export class VoiceInputSession {
     this.controller = new VoiceInputController({
       ...dependencies,
       retryFailedRecording: true,
+      streamRecovery: {
+        readPreview: () => this.readPreview(),
+        onRecovered: () => dependencies.onPreviewRecovered?.(),
+      },
       canStart: () => dependencies.canStart(this.snapshot.rawAudio),
       getRecordingHandler: () => this.target?.recordingHandler ?? null,
       onStateChange: (state) => this.handleStateChange(state),
@@ -256,6 +263,20 @@ export class VoiceInputSession {
 
   showPreview(preview: SpeechStreamText): void {
     if (showsPreview(this.snapshot.state.phase)) this.publish({ ...this.snapshot, preview });
+  }
+
+  private readPreview(): string | null {
+    const { preview } = this.snapshot;
+    return preview && ((preview.committed + preview.tentative).trim() || null);
+  }
+
+  /** The destination's connection is gone. False when it had returned no text to keep. */
+  keepTextAfterDisconnect(): boolean {
+    if (this.controller.currentState.phase === "post-processing") return true;
+    if (this.readPreview() === null) return false;
+    // A stream that is already finishing fails by itself, and the controller then keeps its text.
+    void this.controller.interruptRecording();
+    return true;
   }
 
   cancel(ownerKey: string | null): void {

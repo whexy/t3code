@@ -116,6 +116,8 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         group: _group,
         // Only a person makes a super thread, so a fork or subagent of one is an ordinary thread.
         superThread: _superThread,
+        // An agent's tip is about its own thread's work.
+        tip: _tip,
         ...inherited
       } = input.sourceProjection.thread;
       const contextThreadId = input.sideChat ? null : sideChatContextThreadId(sourceLineage);

@@ -7,7 +7,6 @@ import type { ManifestResponse } from "./protocol.ts";
 export const StoredBundle = Schema.Struct({
   updateId: Schema.String,
   commit: Schema.NullOr(Schema.String),
-  createdAt: Schema.String,
   runtimeVersion: Schema.String,
 });
 export type StoredBundle = typeof StoredBundle.Type;
@@ -75,7 +74,6 @@ export function applyManifestResponse(input: {
       const bundle: StoredBundle = {
         updateId: manifest.id,
         commit: manifest.metadata?.gitCommit ?? null,
-        createdAt: manifest.createdAt,
         runtimeVersion: manifest.runtimeVersion,
       };
       if (state.ready?.updateId === manifest.id) return { _tag: "Keep", state };
@@ -110,7 +108,6 @@ export function bundlesToKeep(
 const toDevBundle = (bundle: StoredBundle): DevBundle => ({
   updateId: bundle.updateId,
   commit: bundle.commit,
-  createdAt: bundle.createdAt,
 });
 
 export function toBridgeState(input: {

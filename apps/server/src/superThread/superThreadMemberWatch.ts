@@ -4,7 +4,9 @@ import type {
   OrchestrationV2DomainEvent,
 } from "@t3tools/contracts/orchestrationV2";
 import type { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { ProviderRequestKind } from "@t3tools/contracts/providerPolicy";
 import type {
+  SuperThreadFollowedRun,
   SuperThreadMemberOutcome,
   SuperThreadMemberRun,
 } from "@t3tools/contracts/superThread";
@@ -19,6 +21,11 @@ import * as Stream from "effect/Stream";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
+import { MAX_WAIT_TIMEOUT_MS } from "../mcp/threadAccess.ts";
+import {
+  ThreadWaitAnyTool,
+  type ThreadWaitAnyResult,
+} from "../mcp/toolkits/threadWaitAny/tools.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
@@ -27,18 +34,14 @@ import { forkParked } from "../serverActivation.ts";
 import { isCoordinator, memberSuperThread } from "./superThreadGroup.ts";
 import { alarmDueAt, alarmRingCommandId, memberWakeCommandId } from "./superThreadWake.ts";
 
-/** How long one wait on a member's run in a linked environment lasts before it waits again. */
-const FOLLOW_WAIT_MS = 10 * 60 * 1_000;
-
 /** Requests a person answers; tool calls and auth refreshes are T3's own. */
-const WAITS_FOR_PERSON = new Set([
-  "user_input",
-  "command",
-  "file-read",
-  "file-change",
-  "mcp-elicitation",
-  "permission",
-]);
+const WAITS_FOR_PERSON = new Set<string>(["user_input", ...ProviderRequestKind.literals]);
+
+const asksPerson = ({ ready }: ThreadWaitAnyResult) =>
+  ready.some(({ status, request }) => status === "waiting" && WAITS_FOR_PERSON.has(request ?? ""));
+
+/** How long a wait gives a linked member to repeat a request that is still pending. */
+const STILL_ASKS_MS = 5_000;
 
 /** How long the alarm waits to look again after a ring, which the command lock may have turned down. */
 const ALARM_RECHECK = Duration.minutes(1);
@@ -107,9 +110,7 @@ const make = Effect.gen(function* () {
     const member = yield* projections.getThread(memberId);
     const superThreadId = memberSuperThread(member);
     if (superThreadId === undefined) return;
-    const superThread = yield* projections
-      .getThread(superThreadId)
-      .pipe(Effect.orElseSucceed(() => null));
+    const superThread = yield* projections.findThread(superThreadId);
     if (superThread === null || superThread.deletedAt !== null || !isCoordinator(superThread)) {
       return;
     }
@@ -119,14 +120,6 @@ const make = Effect.gen(function* () {
       outcome,
       member.title,
       requestId,
-    ).pipe(
-      Effect.catchCause((cause) =>
-        Effect.logWarning("waking a super thread for its member failed", {
-          superThreadId,
-          memberId,
-          cause,
-        }),
-      ),
     );
   });
 
@@ -147,17 +140,58 @@ const make = Effect.gen(function* () {
     issuedAt: 0,
   });
 
+  /**
+   * Reports each time the followed member starts waiting for the person, and when it goes on: the
+   * wait in `followRun` returns only once the run ends. An environment without the tool refuses, and
+   * the run is then followed to its end alone. Never returns.
+   */
+  const followRequests = Effect.fn("SuperThreadMemberWatch.followRequests")(
+    function* (
+      superThread: Pick<OrchestrationV2AppThread, "id" | "providerInstanceId">,
+      run: SuperThreadFollowedRun,
+    ) {
+      const look = (timeoutMs: number, cursor?: string) =>
+        forwarding
+          .call(followScope(superThread, run), ThreadWaitAnyTool, run.environmentId, {
+            threads: [{ threadId: run.threadId }],
+            timeoutMs,
+            ...(cursor === undefined ? {} : { cursor }),
+          })
+          .pipe(Effect.retry({ schedule: followRetry, while: (error) => !isFinal(error) }));
+      const report = (outcome: "waiting" | "resumed", key: string) =>
+        wake(superThread.id, run, outcome, undefined, key).pipe(Effect.ignoreCause({ log: true }));
+      let cursor: string | undefined;
+      let waiting = run.waiting === true;
+      while (true) {
+        const seen: ThreadWaitAnyResult = yield* look(MAX_WAIT_TIMEOUT_MS, cursor);
+        cursor = seen.cursor;
+        if (asksPerson(seen)) {
+          waiting = true;
+          // The cursor names the request, so one still open after a restart wakes nothing twice.
+          yield* report("waiting", cursor);
+        } else if (waiting && !asksPerson(yield* look(STILL_ASKS_MS))) {
+          waiting = false;
+          yield* report("resumed", `${DateTime.toEpochMillis(yield* DateTime.now)}`);
+        }
+      }
+    },
+    Effect.catchCause((cause) =>
+      Effect.logWarning("a linked member's requests cannot be followed", { cause }),
+    ),
+    Effect.andThen(Effect.never),
+  );
+
   /** Waits for the run there to end, then reports it; an unreachable machine is retried. */
   const followRun = Effect.fn("SuperThreadMemberWatch.followRun")(
     function* (
       superThread: Pick<OrchestrationV2AppThread, "id" | "providerInstanceId">,
-      run: SuperThreadMemberRun,
+      run: SuperThreadFollowedRun,
     ) {
       const outcome = yield* forwarding
         .waitForThread(followScope(superThread, run), run.environmentId, {
           threadId: run.threadId,
           runId: run.runId,
-          timeoutMs: FOLLOW_WAIT_MS,
+          timeoutMs: MAX_WAIT_TIMEOUT_MS,
           untilDelegatedWorkSettled: true,
         })
         .pipe(
@@ -169,6 +203,7 @@ const make = Effect.gen(function* () {
           Effect.retry({ schedule: followRetry, while: (error) => !isFinal(error) }),
           // Gone there, or no link to reach it by: the follow ends without a wake.
           Effect.orElseSucceed((): SuperThreadMemberOutcome => "stopped"),
+          Effect.raceFirst(followRequests(superThread, run)),
         );
       yield* wake(superThread.id, run, outcome);
     },
@@ -177,7 +212,7 @@ const make = Effect.gen(function* () {
 
   const follow = (
     superThread: Pick<OrchestrationV2AppThread, "id" | "providerInstanceId">,
-    run: SuperThreadMemberRun,
+    run: SuperThreadFollowedRun,
   ) => {
     const key = `${superThread.id} ${run.environmentId} ${run.threadId} ${run.runId}`;
     if (following.has(key)) return Effect.void;
@@ -204,12 +239,13 @@ const make = Effect.gen(function* () {
     const dueAt = alarmDueAt(alarm, runs);
     // A busy thread's next turn ends no sooner than now, so its count cannot end within one interval.
     if (dueAt === "busy") return Duration.minutes(alarm.everyMinutes);
-    const wait = DateTime.toEpochMillis(dueAt) - DateTime.toEpochMillis(yield* DateTime.now);
+    const now = yield* DateTime.now;
+    const wait = DateTime.toEpochMillis(dueAt) - DateTime.toEpochMillis(now);
     if (wait > 0) return Duration.millis(wait);
     // The command decides under the thread's lock; this read only times it.
     yield* engine.dispatch({
       type: "super_thread.alarm.ring",
-      commandId: alarmRingCommandId(superThreadId, dueAt),
+      commandId: alarmRingCommandId(superThreadId, now),
       threadId: superThreadId,
       setAt,
     });
@@ -249,13 +285,8 @@ const make = Effect.gen(function* () {
   });
 
   const superThreadOf = (event: OrchestrationV2DomainEvent) => {
-    if (!event.type.startsWith("thread.") || !("payload" in event)) return undefined;
-    const thread = event.payload as Partial<OrchestrationV2AppThread>;
-    return thread.id === event.threadId &&
-      thread.lineage !== undefined &&
-      isCoordinator({ superThread: thread.superThread, lineage: thread.lineage })
-      ? (thread as OrchestrationV2AppThread)
-      : undefined;
+    if (!event.type.startsWith("thread.") || !("lineage" in event.payload)) return undefined;
+    return isCoordinator(event.payload) ? event.payload : undefined;
   };
 
   // Runs for every domain event; most return before any read.
@@ -286,6 +317,16 @@ const make = Effect.gen(function* () {
         event.runId !== undefined
       ) {
         yield* wakeSuperThread(event.threadId, event.runId, "waiting", event.payload.id);
+        return;
+      }
+      // Secret and link cards wait for the person without a runtime request.
+      if (
+        event.type === "turn-item.updated" &&
+        (event.payload.type === "secret_request" || event.payload.type === "link_request") &&
+        event.payload.status === "waiting" &&
+        event.payload.runId !== null
+      ) {
+        yield* wakeSuperThread(event.threadId, event.payload.runId, "waiting", event.payload.id);
       }
     },
     (effect, event) =>

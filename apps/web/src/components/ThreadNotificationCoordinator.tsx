@@ -5,6 +5,10 @@ import {
   type PendingSubagentRequest,
   presentThreadShell,
 } from "@t3tools/client-runtime/state/models";
+import {
+  createSuperThreadHolds,
+  type SuperThreadNotifier,
+} from "@t3tools/client-runtime/state/super-thread-holds";
 import { resolveThreadAlertKinds } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { AnyRouter } from "@tanstack/react-router";
@@ -12,13 +16,10 @@ import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entitie
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import type { ClientSettings } from "@t3tools/contracts/settings";
-import { superThreadGroupId } from "@t3tools/contracts/superThread";
 import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
   isSuperThreadCoordinator,
   isSuperThreadMember,
-  memberSuperThread,
-  superThreadMembersHoldCompletion,
 } from "@t3tools/shared/superThreadAwareness";
 import * as Option from "effect/Option";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -71,6 +72,8 @@ interface NotificationState extends ThreadNotificationObservation {
   readonly subagentRequest: PendingSubagentRequest | null;
   readonly thread: EnvironmentThreadShell;
   readonly status: ThreadListStatus;
+  /** Working members keep this super thread's completion back. */
+  readonly membersHold: boolean;
 }
 
 type ToastId = ReturnType<typeof toastManager.add>;
@@ -88,10 +91,9 @@ const RESTING_STATUSES: ReadonlySet<OrchestrationV2ThreadShell["status"]> = new 
 const isAtRest = (thread: OrchestrationV2ThreadShell) =>
   RESTING_STATUSES.has(thread.status) && (thread.pendingBackgroundTasks ?? []).length === 0;
 
-interface WatchedEnvironment {
+interface WatchedEnvironment extends SuperThreadNotifier {
   unsubscribe: () => void;
-  /** The live shells by group id, built on first lookup after each update. */
-  shellsByGroup: () => ReadonlyMap<string, ReadonlyArray<OrchestrationV2ThreadShell>>;
+  reobserve: () => void;
   previous: Map<ThreadId, NotificationState>;
   reconnecting: boolean;
   readonly gate: ReturnType<typeof createThreadNotificationGate<ThreadId>>;
@@ -117,6 +119,7 @@ export function startThreadNotifications(
   const badged = new Set<string>();
   const macDesktop = window.desktopBridge?.getClientPlatform() === "darwin";
   const watched = new Map<EnvironmentId, WatchedEnvironment>();
+  const superThreadHolds = createSuperThreadHolds(watched);
   let notificationSequence = 0;
   let scopedProjectKeys: ReadonlySet<string> | null = null;
   const inProjectScope = (environmentId: EnvironmentId, thread: EnvironmentThreadShell) =>
@@ -383,21 +386,6 @@ export function startThreadNotifications(
     }
   };
 
-  // The group spans every watched environment; one not watched yet counts as idle.
-  const superThreadMembersHold = (thread: OrchestrationV2ThreadShell) => {
-    const groupId = isSuperThreadCoordinator(thread) ? superThreadGroupId(thread.id) : undefined;
-    return (
-      groupId !== undefined &&
-      superThreadMembersHoldCompletion(
-        [...watched.values()].flatMap((entry) =>
-          (entry.shellsByGroup().get(groupId) ?? []).filter(
-            (shell) => memberSuperThread(shell) === thread.id,
-          ),
-        ),
-      )
-    );
-  };
-
   const observeThreads = (
     environmentId: EnvironmentId,
     entry: WatchedEnvironment,
@@ -428,12 +416,12 @@ export function startThreadNotifications(
       // A side chat first seen at rest has nothing to announce, so it is tracked from its next run.
       if (sideChat && prior === undefined && isAtRest(rawThread)) continue;
       const subagentRequest = subagentRequests.get(rawThread.id) ?? null;
-      // A super thread's hold reads its members, so it is checked again on every update.
+      const membersHold = superThreadHolds.holds(rawThread);
       if (
         !entry.reconnecting &&
         prior?.raw === rawThread &&
         prior.subagentRequest === subagentRequest &&
-        !isSuperThreadCoordinator(rawThread)
+        prior.membersHold === membersHold
       ) {
         next.set(rawThread.id, prior);
         continue;
@@ -459,8 +447,7 @@ export function startThreadNotifications(
           ? `${status}:${requestId}`
           : `${thread.latestRun?.runId ?? ""}:${status}`;
       const completed = status === "ready" && thread.latestRun?.status === "completed";
-      const settled =
-        completed && !monitorHoldsWakeCompletion(rawThread) && !superThreadMembersHold(rawThread);
+      const settled = completed && !monitorHoldsWakeCompletion(rawThread) && !membersHold;
       const parsedCompletedAt = Date.parse(thread.latestRun?.completedAt ?? "");
       const completedAt = Number.isFinite(parsedCompletedAt) ? parsedCompletedAt : null;
       const state = {
@@ -468,6 +455,7 @@ export function startThreadNotifications(
         subagentRequest,
         thread,
         status,
+        membersHold,
         attention,
         requestId,
         settled,
@@ -497,24 +485,11 @@ export function startThreadNotifications(
   };
 
   const watchEnvironment = (environmentId: EnvironmentId): WatchedEnvironment => {
-    let threads: ReadonlyArray<OrchestrationV2ThreadShell> | null = null;
-    let byGroup: Map<string, Array<OrchestrationV2ThreadShell>> | null = null;
     const entry: WatchedEnvironment = {
-      shellsByGroup: () => {
-        if (byGroup === null) {
-          byGroup = new Map();
-          for (const thread of threads ?? []) {
-            if (thread.group == null) continue;
-            const members = byGroup.get(thread.group.id);
-            if (members === undefined) byGroup.set(thread.group.id, [thread]);
-            else members.push(thread);
-          }
-        }
-        return byGroup;
-      },
       previous: new Map(),
       reconnecting: false,
       unsubscribe: () => {},
+      reobserve: () => {},
       gate: createThreadNotificationGate<ThreadId>((threadId, kind) => {
         const state = entry.previous.get(threadId);
         if (!state) return;
@@ -527,6 +502,7 @@ export function startThreadNotifications(
         });
       }),
     };
+    let threads: ReadonlyArray<OrchestrationV2ThreadShell> | null = null;
     const unsubscribeShell = registry.subscribe(
       environmentShell.stateValueAtom(environmentId),
       (shell) => {
@@ -539,13 +515,13 @@ export function startThreadNotifications(
           // visibility are subscribed separately, so changes there still get observed.
           if (threads === nextThreads) return;
           threads = nextThreads;
-          byGroup = null;
+          superThreadHolds.update(environmentId, threads);
           observeThreads(environmentId, entry, threads);
           return;
         }
         // Clear the comparison on disconnect so a reconnect observes even the same rows.
         threads = null;
-        byGroup = null;
+        superThreadHolds.disconnect(environmentId);
         entry.reconnecting = true;
         entry.gate.pause();
       },
@@ -554,6 +530,7 @@ export function startThreadNotifications(
     const reobserve = () => {
       if (threads !== null) observeThreads(environmentId, entry, threads);
     };
+    entry.reobserve = reobserve;
     const unsubscribeRequests = registry.subscribe(
       environmentThreadShells.pendingSubagentRequestsAtom(environmentId),
       reobserve,
@@ -566,6 +543,7 @@ export function startThreadNotifications(
       unsubscribeShell();
       unsubscribeRequests();
       unsubscribeDelegated();
+      superThreadHolds.remove(environmentId);
       entry.gate.clear();
     };
     return entry;

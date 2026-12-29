@@ -7,7 +7,6 @@ import {
 
 interface LoadedUpdate {
   readonly updateId?: string;
-  readonly createdAt?: Date;
   readonly manifest?: unknown;
 }
 
@@ -56,11 +55,10 @@ export function shortCommit(bundle: DevBundle): string {
 }
 
 function toDevBundle(update: LoadedUpdate | null): DevBundle | null {
-  if (!update?.updateId || !update.createdAt) return null;
+  if (!update?.updateId) return null;
   return {
     updateId: update.updateId,
     commit: gitCommitOf(update.manifest),
-    createdAt: update.createdAt.toISOString(),
   };
 }
 

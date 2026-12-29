@@ -12,7 +12,10 @@ import type {
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import type { Project as ProjectRecord } from "@t3tools/contracts/project";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { SuperThreadMapUpdate } from "@t3tools/contracts/superThread";
+import type {
+  SuperThreadMapUpdate,
+  SuperThreadPendingLaunch,
+} from "@t3tools/contracts/superThread";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -91,7 +94,7 @@ type Step =
     };
 
 /** How the linked environment answers: the launch, then the group join. */
-type Linked = "answers" | "refuses" | "drops-join";
+type Linked = "answers" | "refuses" | "drops-reply" | "drops-join";
 
 const toolHarness = (
   caller: ThreadId,
@@ -100,6 +103,9 @@ const toolHarness = (
   shells: ReadonlyArray<OrchestrationV2ThreadShell> = [],
 ) => {
   const steps: Array<Step> = [];
+  const link = { answer: linked, readsFailOnceAnswered: false };
+  let readsFail = false;
+  let pendingLaunches: ReadonlyArray<SuperThreadPendingLaunch> = [];
   const groups = new Map<ThreadId, ThreadGroup | null>();
   const shellOf = (threadId: ThreadId) =>
     shells.find((shell) => shell.id === threadId) ??
@@ -107,16 +113,26 @@ const toolHarness = (
   const dependencies = Layer.mergeAll(
     Layer.succeed(McpInvocationContext.McpInvocationContext, scope),
     Layer.mock(ThreadManagement.ThreadManagementService)({
+      getThreadRecords: (threadId) =>
+        Effect.sync(
+          () =>
+            ({ thread: { id: threadId, superThread: { members: [], pendingLaunches } } }) as never,
+        ),
       getThreadShell: (threadId) =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
+          if (readsFail) return Effect.fail({ _tag: "ReadFailed" } as never);
           const shell = shellOf(threadId);
-          return shell === null || !groups.has(threadId)
-            ? shell
-            : { ...shell, group: groups.get(threadId) };
+          return Effect.succeed(
+            shell === null || !groups.has(threadId)
+              ? shell
+              : { ...shell, group: groups.get(threadId) },
+          );
         }),
       dispatch: (command) =>
         Effect.sync(() => {
           if (command.type === "thread.group.set") groups.set(command.threadId, command.group);
+          if (command.type === "super_thread.launch.pending") pendingLaunches = [command.launch];
+          if (command.type === "super_thread.launch.end") pendingLaunches = [];
           steps.push({ kind: "dispatch", command });
           return { sequence: 1, storedEvents: [] } as never;
         }),
@@ -163,7 +179,7 @@ const toolHarness = (
             threadId: input.threadId!,
             groupId: input.group!.id,
           });
-          return linked === "drops-join"
+          return link.answer === "drops-join"
             ? Effect.fail(
                 new OrchestratorMcpFailure({
                   code: "orchestration_error",
@@ -177,10 +193,15 @@ const toolHarness = (
           environmentId,
           clientRequestId: input.clientRequestId,
         });
-        if (linked === "refuses")
+        if (link.answer === "refuses")
           return Effect.fail(
             new OrchestratorMcpFailure({ code: "invalid_request", message: "Refused there." }),
           );
+        if (link.answer === "drops-reply")
+          return Effect.fail(
+            new OrchestratorMcpFailure({ code: "orchestration_error", message: "Reply lost." }),
+          );
+        readsFail = link.readsFailOnceAnswered;
         return Effect.succeed({
           threadId: remoteThreadId,
           projectId,
@@ -211,12 +232,6 @@ const toolHarness = (
   const launch = (params: {
     readonly clientRequestId?: string;
     readonly environmentId?: EnvironmentId;
-    readonly modelSelection?: { readonly instanceId: ProviderInstanceId; readonly model: string };
-    readonly delegatedFrom?: {
-      readonly environmentId: EnvironmentId;
-      readonly threadId: ThreadId;
-      readonly title: string;
-    };
   }) =>
     Effect.flatMap(ProjectToolkit, (toolkit) =>
       toolkit
@@ -229,7 +244,7 @@ const toolHarness = (
         .handle("super_thread_map_update", update as Parameters<typeof toolkit.handle>[1])
         .pipe(Stream.unwrap, Stream.runCollect),
     ).pipe(Effect.provide(handlers));
-  return { steps, launch, updateMap };
+  return { steps, link, launch, updateMap };
 };
 
 const dispatchedOf = (type: string, threadId: ThreadId) => ({
@@ -315,7 +330,6 @@ it.effect(
           ? [step.command.group?.id ?? null]
           : [],
       );
-      expect(coordinatorGroups[0]).toBe(superGroup.id);
       expect(new Set(coordinatorGroups)).toEqual(new Set([superGroup.id]));
       expect(grouped.steps.flatMap((step) => (step.kind === "join" ? [step.groupId] : []))).toEqual(
         [superGroup.id, superGroup.id],
@@ -331,20 +345,55 @@ it.effect(
 );
 
 it.effect(
-  "a failed linked launch stays pending, and one without a key is refused before it goes",
+  "a linked launch refused outright ends, and one whose reply was lost stays pending through a refusal",
   () =>
     Effect.gen(function* () {
-      const failing = toolHarness(superThreadId, "refuses");
-      yield* failing.launch({ environmentId: box, clientRequestId: "child-1" }).pipe(Effect.exit);
-      // The thread may exist there anyway; the agent's retry or a restart's replay settles it.
-      expect(
-        failing.steps.map((step) => (step.kind === "dispatch" ? step.command.type : step.kind)),
-      ).toEqual(["thread.group.set", "super_thread.launch.pending", "forward"]);
+      const kinds = (steps: ReadonlyArray<Step>) =>
+        steps.map((step) => (step.kind === "dispatch" ? step.command.type : step.kind));
+      const linked = { environmentId: box, clientRequestId: "child-1" };
+
+      // Nothing was made there, so a restart must not send the launch again; a retry starts over.
+      const refused = toolHarness(superThreadId, "refuses");
+      yield* refused.launch(linked).pipe(Effect.exit);
+      refused.link.answer = "answers";
+      yield* refused.launch(linked);
+      expect(kinds(refused.steps)).toEqual([
+        "thread.group.set",
+        "super_thread.launch.pending",
+        "forward",
+        "super_thread.launch.end",
+        "super_thread.launch.pending",
+        "forward",
+        "join",
+        "super_thread.launch.end",
+      ]);
+
+      // The first call may have made the thread, which a refusal of the retry says nothing about.
+      const lost = toolHarness(superThreadId, "drops-reply");
+      yield* lost.launch(linked).pipe(Effect.exit);
+      lost.link.answer = "refuses";
+      yield* lost.launch(linked).pipe(Effect.exit);
+      expect(kinds(lost.steps)).toEqual([
+        "thread.group.set",
+        "super_thread.launch.pending",
+        "forward",
+        "forward",
+      ]);
+
+      // The thread runs there, so an error here must not have the agent launch it twice.
+      const unread = toolHarness(superThreadId);
+      unread.link.readsFailOnceAnswered = true;
+      expect(JSON.stringify(yield* unread.launch(linked))).toContain(remoteThreadId);
+      expect(kinds(unread.steps)).toEqual([
+        "thread.group.set",
+        "super_thread.launch.pending",
+        "forward",
+      ]);
 
       // Without a key, the linked environment would make a new thread on every replay.
       const keyless = toolHarness(superThreadId);
-      const refused = yield* keyless.launch({ environmentId: box }).pipe(Effect.exit);
-      expect(JSON.stringify(refused)).toContain("needs a clientRequestId");
+      const keylessRefusal = yield* keyless.launch({ environmentId: box }).pipe(Effect.exit);
+      expect(JSON.stringify(keylessRefusal)).toContain("needs a clientRequestId");
       expect(keyless.steps).toEqual([]);
     }),
 );

@@ -27,31 +27,43 @@ const member = (
 
 describe("superThreadMembersHoldCompletion", () => {
   it.each([
-    ["no members", [], false, false],
-    ["a member still running", [member("completed"), member("running")], false, true],
-    ["a member with queued work", [member("queued")], false, true],
-    ["every member finished or failed", [member("completed"), member("failed")], false, false],
+    ["no members", [], [], false],
+    ["a member still running", [member("completed"), member("running")], [], true],
+    ["a member with queued work", [member("queued")], [], true],
+    ["every member finished or failed", [member("completed"), member("failed")], [], false],
     [
       "a finished turn awaiting its background command",
       [member("completed", null, [{ taskId: "sleep", kind: "command", awaited: true }])],
-      false,
+      [],
       true,
     ],
     [
       "a finished turn leaving only a dev server running",
       [member("completed", null, [{ taskId: "dev", kind: "command" }])],
-      false,
+      [],
       false,
     ],
-    ["a run followed in a linked environment", [member("completed")], true, true],
+    ["a run followed in a linked environment", [member("completed")], [{}], true],
+    ["a linked run waiting on the user", [member("running")], [{}, { waiting: true }], false],
     [
       "a member waiting on the user",
       [member("running"), member("running", "command")],
-      true,
+      [{}],
       false,
     ],
-    ["a member only refreshing its sign-in", [member("running", "auth_refresh")], false, true],
-  ] as const)("%s", (_name, members, followingElsewhere, held) => {
-    expect(superThreadMembersHoldCompletion(members, followingElsewhere)).toBe(held);
+    [
+      "a finished member whose background task waits on the user",
+      [
+        member("running"),
+        member("completed", null, [
+          { taskId: "sign-in", kind: "command", awaited: true, needsUserAction: true },
+        ]),
+      ],
+      [],
+      false,
+    ],
+    ["a member only refreshing its sign-in", [member("running", "auth_refresh")], [], true],
+  ] as const)("%s", (_name, members, following, held) => {
+    expect(superThreadMembersHoldCompletion(members, following)).toBe(held);
   });
 });

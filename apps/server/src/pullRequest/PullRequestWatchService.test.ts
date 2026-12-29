@@ -218,7 +218,6 @@ describe("PullRequestWatchService", () => {
   it.effect("links an unlinked watch even while the host has a transient read failure", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        // Checks that finished before the watch never wake it, so only pending ones go unmentioned.
         const cases = [
           [{}, false, false],
           [{ readChecksState: "pending" }, false, true],

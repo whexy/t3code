@@ -11,6 +11,7 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
 import { forkParked } from "../serverActivation.ts";
+import { isActiveRun } from "./CommandPolicy.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
@@ -35,9 +36,7 @@ export function cloudflareTimeoutRetryAttempt(
     thread.settledOverride === "settled" ||
     records.runtimeRequests.some((request) => request.status === "pending") ||
     // Work the user started or queued since takes precedence over a retry.
-    runs.some((run) =>
-      ["preparing", "queued", "starting", "running", "waiting"].includes(run.status),
-    )
+    runs.some((run) => isActiveRun(run) || run.status === "queued")
   )
     return null;
   const failed = latestExecutedRun(runs);
@@ -45,9 +44,7 @@ export function cloudflareTimeoutRetryAttempt(
   const failure = latestRootProviderFailure(failed, records.turnItems);
   if (failure?.message.startsWith(CLOUDFLARE_ORIGIN_TIMEOUT) !== true) return null;
   const executed = runs
-    .filter(
-      (run) => run.status !== "queued" && (run.status !== "cancelled" || run.startedAt !== null),
-    )
+    .filter((run) => run.status !== "cancelled" || run.startedAt !== null)
     .toSorted((a, b) => (runRanAfter(a, b) ? -1 : runRanAfter(b, a) ? 1 : 0));
   let attempt = 1;
   for (const run of executed) {
@@ -111,7 +108,7 @@ const make = Effect.gen(function* () {
 
   const timers = yield* FiberMap.make<ThreadId>();
   yield* forkParked(
-    Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
+    Stream.runForEach(orchestrator.streamReactorEvents("lifecycle"), (event) =>
       event.type === "run.updated" && event.payload.status === "failed"
         ? FiberMap.run(timers, event.threadId, retryWhenDue(event.threadId, event.payload.id))
         : Effect.void,

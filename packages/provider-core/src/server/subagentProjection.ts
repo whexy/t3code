@@ -74,6 +74,8 @@ export function makeSubagentChildThread(input: {
     ...inherited,
     // Only a person makes a super thread, so a subagent of one is an ordinary thread.
     superThread: undefined,
+    // An agent's tip is about its own thread's work.
+    tip: undefined,
     createdBy: input.createdBy,
     creationSource: input.creationSource,
     id: input.childThreadId,

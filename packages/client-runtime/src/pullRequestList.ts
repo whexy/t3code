@@ -12,6 +12,7 @@ import * as Schema from "effect/Schema";
 
 import { pullRequestFilterProjects } from "./pullRequestProjectFilter.ts";
 import { combinePullRequestFilters, parsePullRequestQuery } from "./pullRequestQuery.ts";
+import { readRepositoryViews } from "./pullRequestRepositoryViews.ts";
 import { SavedViewIdentity } from "./savedViews.ts";
 import { sourceControlClients } from "./sourceControlClients.ts";
 
@@ -185,7 +186,11 @@ export interface PullRequestListAnsweredHead {
   readonly environmentId: string;
   readonly projectId?: string | undefined;
   readonly projectIds?: readonly string[] | undefined;
-  readonly head: Pick<PullRequestListResult, "errors" | "providers" | "viewers">;
+  readonly upstream?: PullRequestListFilters["upstream"];
+  readonly head: Pick<
+    PullRequestListResult,
+    "errors" | "providers" | "readsForkOrigins" | "viewers"
+  >;
 }
 
 /**
@@ -199,7 +204,11 @@ export function pullRequestListCoveredRepositories(
     readonly id: string;
     readonly environmentId: string;
     readonly isScratch?: true;
-    readonly repositoryIdentity?: { readonly canonicalKey?: string | null } | null;
+    readonly repositoryIdentity?: {
+      readonly canonicalKey?: string | null;
+      readonly locator?: { readonly remoteUrl: string };
+      readonly origin?: { readonly canonicalKey: string; readonly remoteUrl?: string };
+    } | null;
   }[],
   connectedEnvironmentIds: ReadonlySet<string>,
 ): ReadonlyMap<string, ReadonlySet<string>> {
@@ -223,11 +232,12 @@ export function pullRequestListCoveredRepositories(
         host,
       };
     };
+    const views = readRepositoryViews(projects, source);
     const failedProjectIds = new Set<string>(source.head.errors.map((error) => error.projectId));
     // The server reads each repository once through the first project that holds it, so an error
     // carries only that project's id; suppress coverage for every checkout of that repository.
     const failedRepositoryKeys = new Set<string>();
-    for (const project of projects) {
+    for (const project of views) {
       if (project.environmentId !== source.environmentId || !failedProjectIds.has(project.id))
         continue;
       const resolved = resolveProject(project);
@@ -239,7 +249,7 @@ export function pullRequestListCoveredRepositories(
         viewer.trim().toLowerCase(),
       ]),
     );
-    for (const project of projects) {
+    for (const project of views) {
       if (project.isScratch || project.environmentId !== source.environmentId) continue;
       if (source.projectId !== undefined && project.id !== source.projectId) continue;
       if (source.projectIds !== undefined && !source.projectIds.includes(project.id)) continue;
@@ -393,6 +403,7 @@ export function pullRequestViewMatches(
       controls.filters.draft,
       controls.filters.review,
       controls.filters.checks,
+      controls.filters.upstream,
       controls.filters.author,
       controls.filters.labels
         ?.map((group) => [...group].sort())

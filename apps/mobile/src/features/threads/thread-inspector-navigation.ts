@@ -21,6 +21,8 @@ export type ThreadInspectorTarget = {
   readonly threadId: string;
   /** Opened from the Agents inspector pane, so the preview header offers a Back button to Agents. */
   readonly fromAgents?: boolean;
+  /** Opened from the Side chats inspector pane, which Back returns to. */
+  readonly fromSideChats?: boolean;
   readonly linked?: {
     readonly viaEnvironmentId: string;
     readonly label: string;

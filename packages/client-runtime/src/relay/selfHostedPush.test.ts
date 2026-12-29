@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { parseSelfHostedPushConfig } from "./selfHostedPush.logic";
+import { parseSelfHostedPushConfig } from "./selfHostedPush.ts";
 
 describe("parseSelfHostedPushConfig", () => {
   it.each([

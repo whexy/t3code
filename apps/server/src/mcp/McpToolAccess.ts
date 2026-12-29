@@ -64,10 +64,15 @@ let declare: <P, A, E, R>(
  * What a call bound for a linked environment checks here before it goes: the
  * caller, not the thread or project it names, which live there and are
  * checked there. `undefined` for tools that act as the calling thread itself.
+ * Its scope closes with the forwarded call's exit, for a check that undoes what it wrote here.
  */
 type RemoteCheck<P> = (
   params: P,
-) => Effect.Effect<unknown, OrchestratorMcpFailure, Effect.Services<typeof writingCaller>>;
+) => Effect.Effect<
+  unknown,
+  OrchestratorMcpFailure,
+  Effect.Services<typeof writingCaller> | Scope.Scope
+>;
 let remoteCheckOf: <Handler>(declaration: Declaration<Handler>) => RemoteCheck<never> | undefined;
 
 /** What a call answered in a linked environment does here before it returns. */
@@ -311,14 +316,13 @@ export interface StartedModes {
  * than the caller's. `linked` says what a linked caller gets: threads stamped
  * with its `linkOrigin`, or a refusal where the tool cannot carry one.
  */
-export const startsThreads = <P, A, E, R, E2 = never, R2 = never>(
+export const startsThreads = <P, A, E, R>(
   modes: (params: P) => {
     readonly runtimeMode?: RuntimeMode | undefined;
     readonly interactionMode?: ProviderInteractionMode | undefined;
   },
   handle: (params: P, modes: StartedModes) => Effect.Effect<A, E, R>,
   linked: "stamped" | { readonly refused: string },
-  forwarded?: Forwarded<P, A, E2, R2>,
   beforeForwarding?: RemoteCheck<P>,
 ) => {
   const started = Effect.fn("McpToolAccess.started")(function* (caller: Caller, params: P) {
@@ -332,7 +336,7 @@ export const startsThreads = <P, A, E, R, E2 = never, R2 = never>(
       linkOrigin: callerLinkOrigin(caller),
     } satisfies StartedModes;
   });
-  const declaration = declare(
+  return declare(
     (params: P) =>
       Effect.gen(function* () {
         const caller = yield* writingCaller;
@@ -344,7 +348,6 @@ export const startsThreads = <P, A, E, R, E2 = never, R2 = never>(
         Effect.tap(() => beforeForwarding?.(params) ?? Effect.void),
       ),
   );
-  return forwarded === undefined ? declaration : afterForwarding(declaration, forwarded);
 };
 
 /** One tool with two access rules, picked per call, such as create versus update. */
@@ -377,20 +380,12 @@ export const either = <P, A, E, R, A2, E2, R2>(
 export const afterForwarding = <P, A, E, R, E2, R2>(
   declaration: Declaration<(params: P) => Effect.Effect<A, E, R>>,
   forwarded: Forwarded<P, A, E2, R2>,
-) => {
-  // A hook the declaration already has (a super thread recording its member) still runs first.
-  const earlier = forwardedOf(declaration) as Forwarded<P, A, E2, R2> | undefined;
-  return declare(
+) =>
+  declare(
     checkedHandler(declaration) as (params: P) => Effect.Effect<A, E | E2, R | R2>,
     remoteCheckOf(declaration) as RemoteCheck<P> | undefined,
-    earlier === undefined
-      ? forwarded
-      : (params: P, environmentId: EnvironmentId, result: A) =>
-          Effect.flatMap(earlier(params, environmentId, result), (recorded) =>
-            forwarded(params, environmentId, recorded),
-          ),
+    forwarded,
   );
-};
 
 const fullAccessRequired =
   "Changing projects or environment settings needs a live full-access/default calling thread or a full-access client.";
@@ -534,12 +529,17 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
         const target = PeerForwarding.remoteTarget(scope, environmentId);
         if (target === undefined) return yield* here(params);
         if (scope.linkedEnvironments === false) return yield* PeerForwarding.linkedEnvironmentsOff;
-        yield* (remote as RemoteCheck<typeof params>)({ ...params, environmentId });
-        if (Option.isNone(forwarding)) return yield* linksUnavailable;
-        const result = yield* forwarding.value.call(scope, tool, target, {
+        const result = yield* (remote as RemoteCheck<typeof params>)({
           ...params,
           environmentId,
-        });
+        }).pipe(
+          Effect.andThen(() =>
+            Option.isNone(forwarding)
+              ? Effect.fail(linksUnavailable)
+              : forwarding.value.call(scope, tool, target, { ...params, environmentId }),
+          ),
+          Effect.scoped,
+        );
         return forwarded === undefined ? result : yield* forwarded(params, target, result);
       });
   }

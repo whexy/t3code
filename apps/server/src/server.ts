@@ -120,7 +120,6 @@ import * as TerminalManager from "./terminal/Manager.ts";
 import * as McpHttpServer from "./mcp/McpHttpServer.ts";
 import * as PeerForwarding from "./peer/PeerForwarding.ts";
 import * as SuperThreadLaunches from "./superThread/superThreadLaunches.ts";
-import * as SuperThreadMigration from "./superThread/superThreadMigration.ts";
 import * as HomeCards from "./homeCards/HomeCards.ts";
 import * as RexSessions from "./rex/RexSessions.ts";
 import * as RemoteDelegation from "./peer/RemoteDelegation.ts";
@@ -1112,7 +1111,6 @@ const layerMakeRoutes = Layer.mergeAll(
   ProviderAutoUpdate.layer,
   SuperThreadLaunches.layerReplay,
   SuperThreadMemberWatch.layerStarted,
-  SuperThreadMigration.layer,
 ).pipe(
   Layer.provide(
     PullRequestReviewGuideService.layer.pipe(Layer.provide(PullRequestReviewGuides.layer)),

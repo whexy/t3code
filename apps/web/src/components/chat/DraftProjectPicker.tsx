@@ -1,5 +1,5 @@
 import type { DraftId } from "~/composerDraftStore";
-import { composerDraftHasUserContent, useComposerDraftStore } from "~/composerDraftStore";
+import { useComposerDraftStore } from "~/composerDraftStore";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
@@ -18,10 +18,11 @@ import { useProjectPin } from "~/hooks/useProjectGroupUpdate";
 import { useScratchProject } from "~/hooks/useScratchProject";
 import { useClientSettings } from "~/hooks/useSettings";
 import { textDirection } from "~/textDirection";
-import { hasExplicitComposerModelSelection } from "~/lib/chatThreadActions";
+import { moveDraftToProject } from "~/lib/moveDraftToProject";
+import { readNewThreadProject } from "~/lib/newThreadProject";
 import {
-  deriveLogicalProjectKeyFromSettings,
   pickableProjectGroups,
+  resolveProjectDisplayTitle,
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
 import {
@@ -29,11 +30,7 @@ import {
   projectGroupsSpanEnvironments,
 } from "~/sidebarProjectGrouping";
 import { useProjects } from "~/state/entities";
-import {
-  useEnvironments,
-  usePrimaryEnvironmentId,
-  useEnvironmentProviders,
-} from "~/state/environments";
+import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { ProjectEnvironmentBadge } from "../ProjectEnvironmentBadge";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { isProjectPinShortcut, ProjectPinButton } from "../ProjectPinButton";
@@ -53,12 +50,9 @@ import { ComposerContextLabel } from "../ComposerContextLabel";
 import { ComposerControl } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
 import { DraftProjectName } from "./DraftProjectName";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { resolveProjectDefaultProviderModelSelection } from "../../providerInstances";
-import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import {
+  openSuperThreadDraft,
   setSuperThreadDraft,
-  startSuperThreadDraft,
   useIsSuperThreadDraft,
 } from "../superThread/superThreadDrafts";
 
@@ -86,16 +80,9 @@ export function DraftProjectPicker({
   const gt = useGT();
   const projects = useProjects();
   const { environments } = useEnvironments();
-  const providersByEnvironment = useEnvironmentProviders();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
-  const setLogicalProjectDraftThreadId = useComposerDraftStore(
-    (store) => store.setLogicalProjectDraftThreadId,
-  );
-  const getComposerDraft = useComposerDraftStore((store) => store.getComposerDraft);
-  const applyStickyState = useComposerDraftStore((store) => store.applyStickyState);
-  const setModelSelection = useComposerDraftStore((store) => store.setModelSelection);
-  const openAddProject = () => openCommandPalette({ open: "add-project" });
+  const openAddProject = () => openCommandPalette({ open: "add-project", draftId });
   const { scratchEnvironmentId, scratchWorkspaceRootFor, openScratchProject } = useScratchProject();
   const openProjectDraft = useNewThreadHandler();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
@@ -150,6 +137,9 @@ export function DraftProjectPicker({
             project.environmentId === activeProjectRef.environmentId &&
             project.id === activeProjectRef.projectId,
         ) ?? null);
+  const resolvedProjectTitle = activeProject
+    ? resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings)
+    : activeProjectTitle;
   const scratchTargetEnvironmentId = scratchEnvironmentId(activeProjectRef?.environmentId ?? null);
   const scratchWorkspaceRoot = scratchWorkspaceRootFor(scratchTargetEnvironmentId);
   const isScratchDraft =
@@ -157,20 +147,22 @@ export function DraftProjectPicker({
     isScratchProject(activeProject, scratchWorkspaceRootFor(activeProject.environmentId));
 
   // Pinning from a row keeps rows in place while the picker is open.
-  const pickerItems: readonly PickerItem[] = useOrderWhileOpen(
-    [
-      ...menuEntries.map(({ group }) => ({ value: group.projectKey, label: group.displayName })),
-      ...(scratchWorkspaceRoot === null
-        ? []
-        : [
-            { value: NO_PROJECT_VALUE, label: gt`No project` },
-            { value: SUPER_THREAD_VALUE, label: gt`Super thread` },
-          ]),
-      { value: ADD_PROJECT_VALUE, label: gt`Add project` },
-    ],
+  const projectItems = useOrderWhileOpen(
+    menuEntries.map(({ group }) => ({ value: group.projectKey, label: group.displayName })),
     (item) => item.value,
     pickerOpen,
   );
+  // The footer rows stay last even when a project arrives while the picker is open.
+  const pickerItems: readonly PickerItem[] = [
+    ...projectItems,
+    ...(scratchWorkspaceRoot === null
+      ? []
+      : [
+          { value: NO_PROJECT_VALUE, label: gt`No project` },
+          { value: SUPER_THREAD_VALUE, label: gt`Super thread` },
+        ]),
+    { value: ADD_PROJECT_VALUE, label: gt`Add project` },
+  ];
   const pickerSearch = pickerQuery.trim();
   const filteredPickerItems =
     pickerSearch.length === 0
@@ -199,90 +191,66 @@ export function DraftProjectPicker({
       ? `${session.environmentId}:${session.projectId}:${session.logicalProjectKey}`
       : null;
   };
-  // Retargeting an empty draft would overwrite the project's draft and strand browser tabs.
-  const selectProject = (project: (typeof projects)[number], logicalProjectKey: string) => {
+  const selectProject = async (project: (typeof projects)[number]) => {
     if (!draftId) {
       return;
     }
     pendingScratchRef.current = null;
-    const currentDraft = getComposerDraft(draftId);
-    if (!composerDraftHasUserContent(currentDraft)) {
-      void openProjectDraft(scopeProjectRef(project.environmentId, project.id));
+    if (moveDraftToProject(draftId, project)) {
       return;
     }
-    setSuperThreadDraft(draftId, false);
-    setLogicalProjectDraftThreadId(
-      logicalProjectKey,
-      scopeProjectRef(project.environmentId, project.id),
-      draftId,
-    );
-    if (!hasExplicitComposerModelSelection(currentDraft)) {
-      applyStickyState(draftId);
-      const environmentConfig = environments.find(
-        (environment) => environment.environmentId === project.environmentId,
-      )?.serverConfig;
-      const environmentSettings = environmentConfig?.settings;
-      const defaultSelection = environmentSettings
-        ? resolveProjectSettings(environmentSettings, project.id, project).settings
-            .defaultModelSelection
-        : project.defaultModelSelection;
-      const fallbackResolution = resolveNewThreadModelSelection({
-        defaultSelection:
-          defaultSelection ??
-          (useComposerDraftStore.getState().stickyActiveProvider !== null || !environmentSettings
-            ? null
-            : resolveProjectDefaultProviderModelSelection(
-                providersByEnvironment.get(project.environmentId) ?? [],
-                environmentSettings,
-                project.id,
-              )),
-        fallbackSelection: environmentSettings?.fallbackModelSelection ?? null,
-        providers: providersByEnvironment.get(project.environmentId) ?? [],
-        ...(environmentSettings ? { settings: environmentSettings } : {}),
-        projectId: project.id,
-        now: Date.now(),
-      });
-      const defaultModelSelection = fallbackResolution.fallback
-        ? fallbackResolution.selection
-        : defaultSelection;
-      if (defaultModelSelection) {
-        setModelSelection(draftId, defaultModelSelection, {
-          replaceOptions: true,
-        });
-      }
-    }
+    const projectRef = scopeProjectRef(project.environmentId, project.id);
+    const group = useComposerDraftStore.getState().getDraftSession(draftId)?.group;
+    await openProjectDraft(projectRef, group ? { group } : undefined);
   };
-  const startScratch = async (): Promise<boolean> => {
-    if (scratchTargetEnvironmentId === null || isScratchDraft) {
-      return false;
+  const openScratchTarget = async (failureTitle?: string) => {
+    if (scratchTargetEnvironmentId === null) {
+      return null;
     }
     const request = Symbol("scratch");
     pendingScratchRef.current = request;
     const requestedTarget = draftTargetKey();
-    const project = await openScratchProject(scratchTargetEnvironmentId);
+    const project = await openScratchProject(scratchTargetEnvironmentId, failureTitle);
     if (!project || pendingScratchRef.current !== request || draftTargetKey() !== requestedTarget) {
-      return false;
+      return null;
     }
     pendingScratchRef.current = null;
-    selectProject(project, deriveLogicalProjectKeyFromSettings(project, projectGroupingSettings));
-    return true;
+    return project;
+  };
+  const startScratch = async () => {
+    if (isScratchDraft) {
+      return;
+    }
+    const project = await openScratchTarget();
+    if (project) {
+      await selectProject(project);
+    }
   };
 
-  const startSuperThread = () => {
+  const startSuperThread = async () => {
     if (draftId && isScratchDraft) {
       setSuperThreadDraft(draftId, true);
       return;
     }
-    if (scratchTargetEnvironmentId !== null) {
-      void startSuperThreadDraft(scratchTargetEnvironmentId, openProjectDraft);
+    const project = await openScratchTarget(gt`Could not start a super thread`);
+    if (!project) {
+      return;
     }
+    if (draftId && moveDraftToProject(draftId, project)) {
+      setSuperThreadDraft(draftId, true);
+      return;
+    }
+    await openSuperThreadDraft(
+      scopeProjectRef(project.environmentId, project.id),
+      openProjectDraft,
+    );
   };
 
   const triggerName = isSuperDraft
     ? gt`Super thread`
     : isScratchDraft
       ? gt`No project`
-      : (activeProjectTitle ?? gt`Choose a project`);
+      : (resolvedProjectTitle ?? gt`Choose a project`);
   const triggerIcon = isSuperDraft ? (
     <NetworkIcon className="size-3 shrink-0" aria-hidden="true" />
   ) : activeProjectGroup && !isScratchDraft ? (
@@ -300,7 +268,7 @@ export function DraftProjectPicker({
         data-composer-context-control
       >
         <FolderPlusIcon className="size-3 shrink-0" aria-hidden="true" />
-        <ComposerContextLabel>{activeProjectTitle ?? gt`Add a project`}</ComposerContextLabel>
+        <ComposerContextLabel>{resolvedProjectTitle ?? gt`Add a project`}</ComposerContextLabel>
       </ComposerControl>
     );
   }
@@ -329,7 +297,7 @@ export function DraftProjectPicker({
           return;
         }
         if (item.value === SUPER_THREAD_VALUE) {
-          startSuperThread();
+          void startSuperThread();
           return;
         }
         if (item.value === NO_PROJECT_VALUE) {
@@ -344,7 +312,7 @@ export function DraftProjectPicker({
         if (!entry || item.value === activeProjectKey) {
           return;
         }
-        selectProject(entry.targetProject, entry.group.projectKey);
+        void selectProject(readNewThreadProject(entry.targetProject));
       }}
     >
       <Tooltip>

@@ -121,7 +121,10 @@ function waitingChild(
   });
 }
 
-const PublishPayload = Schema.Struct({ state: Schema.NullOr(RelayAgentActivityState) });
+const PublishPayload = Schema.Struct({
+  state: Schema.NullOr(RelayAgentActivityState),
+  occurrenceId: Schema.optionalKey(Schema.String),
+});
 const decodePublishPayload = Schema.decodeUnknownSync(Schema.fromJsonString(PublishPayload));
 
 describe("startup agent activity", () => {
@@ -237,6 +240,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
     readonly url: string;
     readonly authorization: string | null;
     readonly state: RelayAgentActivityState | null;
+    readonly occurrenceId: string | undefined;
   }> = [];
   const fetch: typeof globalThis.fetch = Object.assign(
     (
@@ -254,6 +258,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
         url: String(input),
         authorization: new Headers(init?.headers).get("authorization"),
         state: payload.state,
+        occurrenceId: payload.occurrenceId,
       });
       try {
         return Promise.resolve(
@@ -339,6 +344,10 @@ describe("AgentAwarenessRelay", () => {
         yield* relay.publishThread(THREAD_ID);
         assert.equal(publications.length, 2);
         assert.equal(publications[1]?.state?.updatedAt, "2026-09-04T12:01:00.000Z");
+        assert.deepEqual(
+          publications.map((publication) => publication.occurrenceId),
+          ["request-a", "request-b"],
+        );
       }),
   );
 
@@ -830,7 +839,12 @@ describe("AgentAwarenessRelay", () => {
         );
         const setShell = (next: OrchestrationV2ThreadShell) =>
           Ref.update(shells, (current) => new Map(current).set(next.id, next));
+        const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
+        const pulls = yield* Queue.unbounded<void>();
         const { relay, publications } = yield* makeTestRelay({
+          domainEvents: Stream.fromEffectRepeat(
+            Queue.offer(pulls, undefined).pipe(Effect.andThen(Queue.take(events))),
+          ),
           readShell: (threadId) =>
             Ref.get(shells).pipe(Effect.map((current) => current.get(threadId) ?? null)),
           getThreadRecords: () => Effect.succeed({ thread: { superThread: {} } } as never),
@@ -872,6 +886,46 @@ describe("AgentAwarenessRelay", () => {
           ["super", "running"],
           ["super", "completed"],
         ]);
+
+        // Without a wake to give it a new run, the completion counts from its release, or the
+        // phone takes it for old news and stays silent.
+        yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(NOW)));
+        yield* relay.start();
+        yield* Queue.take(pulls);
+        const release = Effect.fnUntraced(function* (letGo: Effect.Effect<void>) {
+          yield* setShell(memberShell("running"));
+          yield* setShell(superShell("running"));
+          yield* relay.publishThread(THREAD_ID);
+          yield* setShell(superShell("completed"));
+          yield* relay.publishThread(THREAD_ID);
+          yield* TestClock.adjust("3 minutes");
+          const releasedAt = DateTime.formatIso(yield* DateTime.now);
+          yield* letGo;
+          yield* settle;
+          const state = publications.at(-1)?.state;
+          assert.equal(state?.phase, "completed");
+          assert.equal(state?.updatedAt, releasedAt);
+        });
+        yield* release(
+          setShell(memberShell("interrupted")).pipe(
+            Effect.andThen(relay.publishThread(SECOND_THREAD_ID)),
+          ),
+        );
+        const moved = { ...memberShell("running"), group: null };
+        yield* release(
+          Effect.gen(function* () {
+            yield* setShell(moved);
+            yield* Queue.offer(events, {
+              id: EventId.make("event:moved-out"),
+              type: "thread.tags-updated",
+              threadId: SECOND_THREAD_ID,
+              occurredAt: yield* DateTime.now,
+              payload: moved,
+            } as never);
+            yield* Queue.take(pulls);
+            yield* relay.drain;
+          }),
+        );
       }),
   );
 

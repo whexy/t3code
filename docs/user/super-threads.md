@@ -29,10 +29,13 @@ coordinator's machine first. Add instructions if you like, then choose **Start**
 If a member already knows the plan, open its menu when it's idle and choose
 **Promote to super thread**. It keeps its conversation and workspace. In either case,
 the coordinator reads the other threads, builds a task map and reports back to you.
+If a thread can't move, for example because its machine is offline, you see an error and it
+stays in the old group. Add it to the super thread's group later.
 
 To take over again, choose **Demote to regular thread** on the idle coordinator.
 The group and conversations stay together. The task map and alarms go away, and
-members notify you directly again. You can now appoint another coordinator.
+members notify you directly again. You can now appoint another coordinator. If demoting fails
+partway, choose it again to bring the remaining threads along.
 
 ## Its group
 
@@ -53,9 +56,8 @@ ends.
 
 When a thread in the group finishes, fails, or needs your answer, the super thread's agent picks it
 up on its own. Several that change while the agent is busy reach it together. For a thread on a
-linked machine, the agent hears when a run it started or inherited ends. Check the
-sidebar for requests from those threads. A settled super thread is not woken when one of its threads
-finishes later.
+linked machine, the agent hears about the runs it started or inherited. A settled super thread is
+not woken when one of its threads finishes later.
 
 A thread can finish its turn while it still waits on something it started, such as a background
 build or CI run. If that work hangs, nothing would ever reach the super thread's agent, so the agent

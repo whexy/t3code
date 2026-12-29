@@ -26,9 +26,15 @@ type AlarmRingCommand = Extract<
   SuperThreadInternalCommand,
   { readonly type: "super_thread.alarm.ring" }
 >;
+type WakingOutcome = Exclude<SuperThreadMemberOutcome, "resumed" | "stopped">;
+type SuperThreadUpdatedEvent = ReturnType<typeof superThreadUpdatedEvent>;
 type WakeEvent =
-  | ReturnType<typeof superThreadUpdatedEvent>
+  | SuperThreadUpdatedEvent
   | Omit<Extract<OrchestrationV2DomainEvent, { readonly type: "message.updated" }>, "id">;
+type WakeDispatch = Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>;
+type WakePlan<Event> =
+  | { readonly refused: string }
+  | { readonly events: ReadonlyArray<Event>; readonly dispatch: WakeDispatch | undefined };
 
 const WAKE_COMMAND_PREFIX = "super-thread-wake";
 const WAKE_MESSAGE_PREFIX = `message:${WAKE_COMMAND_PREFIX}:`;
@@ -36,7 +42,10 @@ const WAKE_HEADER = "Threads you launched changed state:";
 const WAKE_FOOTER =
   "Read each with t3_thread_read, passing its environmentId, before you act on it. End your turn when nothing is left for you to do; the next change wakes you again.";
 
-/** Names one outcome of one member run, so a replayed report wakes the super thread once. */
+/**
+ * Names one outcome of one member run, so a replayed report wakes the super thread once. A wait is
+ * named by its request alone: every followed run of a linked thread reports the thread's request.
+ */
 export const memberWakeCommandId = (
   superThreadId: ThreadId,
   run: SuperThreadMemberRun,
@@ -49,7 +58,7 @@ export const memberWakeCommandId = (
       superThreadId,
       run.environmentId,
       run.threadId,
-      run.runId,
+      ...(outcome === "waiting" ? [] : [run.runId]),
       outcome,
       ...(requestId === undefined ? [] : [requestId]),
     ].join(":"),
@@ -57,14 +66,17 @@ export const memberWakeCommandId = (
 
 export const isMemberWakeMessage = (messageId: string) => messageId.startsWith(WAKE_MESSAGE_PREFIX);
 
-const OUTCOME_TEXT: Record<Exclude<SuperThreadMemberOutcome, "stopped">, string> = {
+const OUTCOME_TEXT: Record<WakingOutcome, string> = {
   completed: "completed its run",
   failed: "failed",
   waiting: "is waiting for the user to answer an approval or a question",
 };
 
-const wakeLine = (command: WakeCommand, outcome: Exclude<SuperThreadMemberOutcome, "stopped">) => {
-  const title = command.title?.trim();
+// A later outcome rebuilds a queued wake from its "- " lines, so each entry must stay on one line.
+const oneLine = (text: string) => text.trim().replace(/\s+/g, " ");
+
+const wakeLine = (command: WakeCommand, outcome: WakingOutcome) => {
+  const title = oneLine(command.title ?? "");
   const name = title ? `"${title}" ` : "";
   return `- ${name}(threadId ${command.run.threadId}, environmentId ${command.run.environmentId}) ${OUTCOME_TEXT[outcome]}.`;
 };
@@ -74,7 +86,7 @@ const ALARM_FOOTER = `Check that the work you are watching still moves, with t3_
 const isAlarmLine = (line: string) => line.startsWith(ALARM_LINE_PREFIX);
 
 const alarmLine = (alarm: SuperThreadAlarm) =>
-  `${ALARM_LINE_PREFIX} nothing woke you for ${alarm.everyMinutes} minutes. You set it to watch: ${alarm.reason}`;
+  `${ALARM_LINE_PREFIX} nothing woke you for ${alarm.everyMinutes} minutes. You set it to watch: ${oneLine(alarm.reason)}`;
 
 const wakeText = (lines: ReadonlyArray<string>) =>
   (lines.every(isAlarmLine) ? [...lines, ALARM_FOOTER] : [WAKE_HEADER, ...lines, WAKE_FOOTER]).join(
@@ -90,7 +102,7 @@ const ALARM_NOTIFICATION: OrchestrationV2Notification = {
 const wakeNotification = (
   lines: ReadonlyArray<string>,
   command: WakeCommand,
-  outcome: Exclude<SuperThreadMemberOutcome, "stopped">,
+  outcome: WakingOutcome,
 ): OrchestrationV2Notification => {
   const memberLines = lines.filter((line) => !isAlarmLine(line)).length;
   if (memberLines > 1) {
@@ -108,6 +120,24 @@ const wakeNotification = (
   };
 };
 
+/** Runs after the current turn. `isMemberWakeMessage` finds a queued wake by its message id. */
+const wakeDispatch = (
+  command: WakeCommand | AlarmRingCommand,
+  line: string,
+  notification: OrchestrationV2Notification,
+): WakeDispatch => ({
+  type: "message.dispatch",
+  commandId: command.commandId,
+  threadId: command.threadId,
+  messageId: MessageId.make(`message:${command.commandId}`),
+  text: wakeText([line]),
+  notification,
+  attachments: [],
+  dispatchMode: { type: "queue_after_active" },
+  createdBy: "agent",
+  creationSource: "server",
+});
+
 /**
  * What one member outcome does to its super thread: nothing on a settled or archived one, a line
  * added to a wake still queued, or a new queued wake. Runs under the super thread's command lock,
@@ -122,29 +152,26 @@ export function planMemberWake(
   },
   command: WakeCommand,
   now: DateTime.Utc,
-):
-  | { readonly refused: string }
-  | {
-      readonly events: ReadonlyArray<WakeEvent>;
-      readonly dispatch:
-        | Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>
-        | undefined;
-    } {
+): WakePlan<WakeEvent> {
   const { thread } = input;
   const state = thread.superThread;
   if (state === undefined) return { refused: `Thread ${thread.id} is not a super thread.` };
   if (thread.deletedAt !== null) return { refused: `Thread ${thread.id} is deleted.` };
   const followed = state.following ?? [];
-  const following = followed.filter(
-    (entry) => !(isSameMember(entry, command.run) && entry.runId === command.run.runId),
-  );
-  const next =
-    following.length === followed.length
-      ? thread
-      : { ...thread, superThread: { ...state, following } };
-  const events: Array<WakeEvent> = next === thread ? [] : [superThreadUpdatedEvent(next, now)];
   const outcome = command.outcome;
+  const isRun = (entry: SuperThreadMemberRun) =>
+    isSameMember(entry, command.run) && entry.runId === command.run.runId;
+  // A run that waits, or goes on after waiting, has not ended: it stays followed.
+  const following = followed.flatMap((entry) => {
+    if (!isRun(entry)) return [entry];
+    if (outcome === "waiting") return [{ ...entry, waiting: true as const }];
+    const { waiting: _waiting, ...run } = entry;
+    return outcome === "resumed" ? [run] : [];
+  });
+  const next = followed.some(isRun) ? { ...thread, superThread: { ...state, following } } : thread;
+  const events: Array<WakeEvent> = next === thread ? [] : [superThreadUpdatedEvent(next, now)];
   if (
+    outcome === "resumed" ||
     outcome === "stopped" ||
     thread.archivedAt !== null ||
     thread.settledOverride === "settled" ||
@@ -181,18 +208,7 @@ export function planMemberWake(
   }
   return {
     events,
-    dispatch: {
-      type: "message.dispatch",
-      commandId: command.commandId,
-      threadId: thread.id,
-      messageId: MessageId.make(`message:${command.commandId}`),
-      text: wakeText([line]),
-      notification: wakeNotification([line], command, outcome),
-      attachments: [],
-      dispatchMode: { type: "queue_after_active" },
-      createdBy: "agent",
-      creationSource: "server",
-    },
+    dispatch: wakeDispatch(command, line, wakeNotification([line], command, outcome)),
   };
 }
 
@@ -219,10 +235,13 @@ export function alarmDueAt(
   return DateTime.add(lastEnd, { minutes: alarm.everyMinutes });
 }
 
-/** Names one ring, so a replay after a restart wakes the super thread once. */
-export const alarmRingCommandId = (superThreadId: ThreadId, dueAt: DateTime.Utc) =>
+/**
+ * Names one try to ring. A try that failed or rang nothing uses its id up, so the next one needs
+ * its own; `planAlarmRing` keeps a second try from ringing twice.
+ */
+export const alarmRingCommandId = (superThreadId: ThreadId, triedAt: DateTime.Utc) =>
   CommandId.make(
-    [WAKE_COMMAND_PREFIX, superThreadId, "alarm", DateTime.toEpochMillis(dueAt)].join(":"),
+    [WAKE_COMMAND_PREFIX, superThreadId, "alarm", DateTime.toEpochMillis(triedAt)].join(":"),
   );
 
 /**
@@ -237,14 +256,7 @@ export function planAlarmRing(
   },
   command: AlarmRingCommand,
   now: DateTime.Utc,
-):
-  | { readonly refused: string }
-  | {
-      readonly events: ReadonlyArray<ReturnType<typeof superThreadUpdatedEvent>>;
-      readonly dispatch:
-        | Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>
-        | undefined;
-    } {
+): WakePlan<SuperThreadUpdatedEvent> {
   const { thread } = input;
   const state = thread.superThread;
   if (state === undefined) return { refused: `Thread ${thread.id} is not a super thread.` };
@@ -264,20 +276,5 @@ export function planAlarmRing(
     // A command must commit an event; the thread record stands in when nothing else changed.
     return { events: [superThreadUpdatedEvent(thread, now)], dispatch: undefined };
   }
-  const line = alarmLine(alarm);
-  return {
-    events: [],
-    dispatch: {
-      type: "message.dispatch",
-      commandId: command.commandId,
-      threadId: thread.id,
-      messageId: MessageId.make(`message:${command.commandId}`),
-      text: wakeText([line]),
-      notification: ALARM_NOTIFICATION,
-      attachments: [],
-      dispatchMode: { type: "queue_after_active" },
-      createdBy: "agent",
-      creationSource: "server",
-    },
-  };
+  return { events: [], dispatch: wakeDispatch(command, alarmLine(alarm), ALARM_NOTIFICATION) };
 }

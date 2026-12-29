@@ -249,6 +249,7 @@ function ConfiguredSettingsNotificationsRouteScreen(props: { readonly auth: Noti
       : agentAwarenessPlatform.subtitle;
   const insets = useSafeAreaInsets();
   const { isLoaded, isSignedIn, readClerkToken } = props.auth;
+  const pushService = readClerkToken ? "T3 Connect" : "t3-push";
   const { savedConnectionsById } = useSavedRemoteConnections();
   const notificationStatus = useAtomValue(notificationStatusAtom);
   const setNotificationStatus = useAtomSet(notificationStatusAtom);
@@ -314,7 +315,7 @@ function ConfiguredSettingsNotificationsRouteScreen(props: { readonly auth: Noti
       if (!agentAwarenessNotificationsReady()) {
         Dialog.alert(
           gt`Couldn't finish enabling notifications`,
-          gt`Notification access was granted, but this device could not be registered with ${{ product: "T3 Connect" }}. Notifications will start once registration succeeds.`,
+          gt`Notification access was granted, but this device could not be registered with ${{ product: pushService }}. Notifications will start once registration succeeds.`,
         );
       }
       return;
@@ -352,7 +353,7 @@ function ConfiguredSettingsNotificationsRouteScreen(props: { readonly auth: Noti
       if (Exit.isFailure(registered) && !Cause.hasInterruptsOnly(registered.cause)) {
         Dialog.alert(
           gt`Couldn't update notifications`,
-          gt`Your choice is saved, but this device could not reach ${{ product: "T3 Connect" }}. It will apply the next time you open the app.`,
+          gt`Your choice is saved, but this device could not reach ${{ product: pushService }}. It will apply the next time you open the app.`,
         );
       }
     }
@@ -481,7 +482,7 @@ function ConfiguredSettingsNotificationsRouteScreen(props: { readonly auth: Noti
     } else {
       Dialog.alert(
         gt`Couldn't finish enabling activity updates`,
-        gt`This device could not be registered with ${{ product: "T3 Connect" }}, so activity updates won't appear yet. They'll start once registration succeeds.`,
+        gt`This device could not be registered with ${{ product: pushService }}, so activity updates won't appear yet. They'll start once registration succeeds.`,
       );
     }
   };

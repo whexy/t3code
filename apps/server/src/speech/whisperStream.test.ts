@@ -143,6 +143,7 @@ it.live("relays captured audio as PCM16 and corrects the final transcript like b
     );
     const stream = yield* startStream(url, "good-key", {
       speechLanguage: "en",
+      speechHints: ["Foobarly"],
       speechCustomWords: [{ term: "Wenxuan", aliases: ["when shuan"] }],
     });
     yield* stream.feed(pcm(0.5, -0.5));
@@ -156,7 +157,7 @@ it.live("relays captured audio as PCM16 and corrects the final transcript like b
           input_audio_sample_rate: 16_000,
           include_partials: true,
           language: "en",
-          prompt: "Wenxuan",
+          prompt: "Foobarly, Wenxuan",
         },
       },
       {
@@ -198,7 +199,8 @@ it.live(
       ).toMatchObject({ reason: "unavailable" });
       expect(upstream.upgrades.length).toBe(before);
       yield* startStream(url, "");
-      const stream = yield* startStream(url, "good-key");
+      // A fragment is legal in a saved URL, but `ws` refuses to open one.
+      const stream = yield* startStream(`${url}#live`, "good-key");
       expect(upstream.upgrades.slice(-2)).toEqual([undefined, "Bearer good-key"]);
       yield* stream.feed(pcm(0.25));
       expect(yield* Effect.flip(stream.finish)).toMatchObject({ reason: "rate-limit" });
@@ -216,9 +218,9 @@ it("previews partials in place of earlier text and falls back to deltas without 
     delta: text,
   });
   const steps: ReadonlyArray<
-    [Parameters<typeof applyUpstreamPreview>[1], { committed: string; tentative: string } | null]
+    [Parameters<typeof applyUpstreamPreview>[1], { committed: string; tentative: string }]
   > = [
-    [{ type: "transcription_session.created" }, null],
+    [{ type: "transcription_session.created" }, { committed: "", tentative: "" }],
     [partial("hello when"), { committed: "", tentative: "hello when" }],
     [partial("hello when shuan"), { committed: "", tentative: "hello Wenxuan" }],
     // A revision may shorten the text; it still replaces the previous preview.
@@ -229,11 +231,10 @@ it("previews partials in place of earlier text and falls back to deltas without 
   ];
   let preview = EMPTY_WHISPER_PREVIEW;
   for (const [event, expected] of steps) {
-    const before = preview.revision;
     preview = applyUpstreamPreview(preview, event);
     expect(whisperPreviewText(preview, words)).toEqual(expected);
-    expect(preview.revision).toBeGreaterThanOrEqual(before);
   }
+  expect(preview.revision).toBe(6);
 
   let deltasOnly = EMPTY_WHISPER_PREVIEW;
   for (const text of ["好，那我们", "现在开始", " and then"])

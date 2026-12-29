@@ -468,6 +468,8 @@ export const PullRequestListResult = Schema.Struct({
   errors: Schema.Array(PullRequestListProjectError),
   truncated: Schema.Boolean,
   nextCursors: PullRequestListCursors,
+  /** A fork project's origin is read beside its upstream. Absent on servers that read only the upstream. */
+  readsForkOrigins: Schema.optional(Schema.Boolean),
 });
 export type PullRequestListResult = typeof PullRequestListResult.Type;
 

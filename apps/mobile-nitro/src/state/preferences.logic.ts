@@ -12,7 +12,12 @@ import {
 import { SavedViewIdentity } from "@t3tools/client-runtime/saved-views";
 import { readSearchQueryHistory } from "@t3tools/client-runtime/search-query-history";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { IssueInvolvement, IssueListSort, IssueListState } from "@t3tools/contracts/issue";
+import {
+  IssueInvolvement,
+  IssueListInput,
+  IssueListSort,
+  IssueListState,
+} from "@t3tools/contracts/issue";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
 import { SidebarProjectGroupingMode, ToolCallVisibility } from "@t3tools/contracts/settings";
@@ -218,6 +223,7 @@ export const IssueSavedView = Schema.Struct({
   ),
   projectId: Schema.optional(ProjectId),
   projectEnvironmentId: Schema.optional(EnvironmentId),
+  upstream: IssueListInput.fields.upstream,
 });
 export type IssueSavedView = typeof IssueSavedView.Type;
 

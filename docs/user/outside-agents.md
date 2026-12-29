@@ -13,7 +13,7 @@ Open the command palette (`Cmd/Ctrl+K`) and run **Use T3 Code in another app (MC
 
 ### Give the server a public address
 
-If you already expose the server on the internet through a reverse proxy or tunnel, start it with `T3CODE_PUBLIC_URL` set to that `https` address. The wizard and **Copy MCP URL** then use that address followed by `/mcp` without T3 Connect, and agents approve on the environment's own page with a code.
+If you already expose the server on the internet through a reverse proxy or tunnel, start it with `T3CODE_PUBLIC_URL` set to that `https` address. The wizard, **Copy MCP URL**, and `t3 mcp url` then use that address followed by `/mcp` without T3 Connect, and agents approve on the environment's own page with a code.
 
 ### CLI clients and ChatGPT
 

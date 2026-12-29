@@ -428,8 +428,7 @@ describe("DirectEndpoints Tailscale Serve", () => {
 
   effectIt.effect("lists a configured tailnet URL without probing it", () =>
     Effect.gen(function* () {
-      const probed: Array<string> = [];
-      const resolveConfigured = (tailscaleServeEnabled: boolean, probeStatus: number) =>
+      const resolveConfigured = (tailscaleServeEnabled: boolean) =>
         Effect.flatMap(DirectEndpoints.DirectEndpoints, (service) => service.resolve()).pipe(
           Effect.provide(
             DirectEndpoints.layer.pipe(
@@ -446,10 +445,7 @@ describe("DirectEndpoints Tailscale Serve", () => {
                   ),
                   Layer.succeed(
                     HttpClient.HttpClient,
-                    HttpClient.make((request) => {
-                      probed.push(request.url);
-                      return Effect.succeed(serveProbeResponse(request, probeStatus));
-                    }),
+                    HttpClient.make(() => Effect.die("the URL must not be probed")),
                   ),
                   NodeFileSystem.layer,
                 ),
@@ -462,11 +458,8 @@ describe("DirectEndpoints Tailscale Serve", () => {
       ];
 
       for (const tailscaleServeEnabled of [false, true]) {
-        for (const probeStatus of [200, 502]) {
-          expect(yield* resolveConfigured(tailscaleServeEnabled, probeStatus)).toEqual(configured);
-        }
+        expect(yield* resolveConfigured(tailscaleServeEnabled)).toEqual(configured);
       }
-      expect(probed).toEqual([]);
     }),
   );
 });

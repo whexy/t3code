@@ -243,11 +243,11 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
         <WhisperVoiceEditor
           environment={environment}
           ready={AsyncResult.isSuccess(keys) && keys.value?.whisper === true}
-          hasKey={
-            AsyncResult.isSuccess(keys) && (keys.value?.whisperKey ?? keys.value?.whisper) === true
-          }
+          hasKey={AsyncResult.isSuccess(keys) && keys.value?.whisperKey === true}
           enable={editing.enable}
           canManage={canManage}
+          sources={sources}
+          commitChoice={enable}
           onSaved={() => {
             reload();
             onClose();

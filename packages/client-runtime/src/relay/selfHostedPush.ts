@@ -1,16 +1,37 @@
-import { ManagedRelay } from "@t3tools/client-runtime/relay";
 import {
   RelayAgentActivitySnapshotResponse,
   RelayOkResponse,
   type RelayDeviceRegistrationRequest,
   type RelayLiveActivityRegistrationRequest,
 } from "@t3tools/contracts/relay";
+import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
+
+import * as ManagedRelay from "./managedRelay.ts";
+
+export interface SelfHostedPushConfig {
+  readonly url: string;
+  readonly token: string;
+}
+
+/** What an app binary built with its own push service carries. */
+export type NativePushConfig = {
+  readonly url?: string | null | undefined;
+  readonly token?: string | null | undefined;
+};
+
+export function parseSelfHostedPushConfig(
+  native: NativePushConfig | null,
+): SelfHostedPushConfig | null {
+  const url = native?.url ? normalizeSecureRelayUrl(native.url) : null;
+  const token = native?.token?.trim();
+  return url && token ? { url, token } : null;
+}
 
 // Matches the managed relay client's own request timeout.
 const REQUEST_TIMEOUT_MS = 10_000;

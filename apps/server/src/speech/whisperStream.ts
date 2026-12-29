@@ -10,7 +10,11 @@ import {
 } from "@t3tools/contracts/speech";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
-import { cloudSpeechLanguages, effectiveSpeechLanguage } from "@t3tools/shared/speech";
+import {
+  cloudSpeechLanguages,
+  effectiveSpeechLanguage,
+  encodeSpeechPcm16,
+} from "@t3tools/shared/speech";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -28,6 +32,7 @@ import { applySpeechAliases } from "./customWords.ts";
 import { removeSpeechFillerWords } from "./fillerWords.ts";
 import { decodeSpeechPcm, SpeechInvalidAudioError } from "./SpeechService.ts";
 import { runSpeechSocket } from "./stream.ts";
+import { whisperPrompt } from "./whisperSpeech.ts";
 
 const isApiKey = Schema.is(CloudSpeechApiKey);
 const UpstreamEvent = Schema.Struct({
@@ -38,7 +43,6 @@ const UpstreamEvent = Schema.Struct({
   error: Schema.optionalKey(
     Schema.Struct({
       code: Schema.optionalKey(Schema.String),
-      message: Schema.optionalKey(Schema.String),
     }),
   ),
 });
@@ -89,12 +93,11 @@ export function applyUpstreamPreview(
 export function whisperPreviewText(
   preview: WhisperPreview,
   words: SpeechCustomWords,
-): SpeechStreamText | null {
+): SpeechStreamText {
   const settled = preview.deltas.join("");
   const partial = preview.partial ?? settled;
   const committed = partial.startsWith(settled) ? settled : "";
   const tentative = partial.slice(committed.length);
-  if (!committed && !tentative) return null;
   return {
     committed: applySpeechAliases(committed, words),
     tentative: applySpeechAliases(tentative, words),
@@ -115,16 +118,6 @@ function openFailure(error: Socket.SocketError) {
         ? "rate-limit"
         : "unavailable",
   );
-}
-
-function pcm16Base64(bytes: Uint8Array) {
-  const samples = decodeSpeechPcm(bytes);
-  const pcm = Buffer.alloc(samples.length * 2);
-  for (let index = 0; index < samples.length; index++) {
-    const sample = Math.max(-1, Math.min(1, samples[index]!));
-    pcm.writeInt16LE(Math.round(sample * (sample < 0 ? 32768 : 32767)), index * 2);
-  }
-  return pcm.toString("base64");
 }
 
 /**
@@ -149,9 +142,10 @@ export const makeWhisperSpeechStream = Effect.fn("WhisperSpeechStream.start")(fu
     : undefined;
   if (key !== undefined && !isApiKey(key)) return yield* failure("unreadable-key");
   const language = effectiveSpeechLanguage(cloudSpeechLanguages, options.speechLanguage);
-  const terms = options.speechCustomWords.map(({ term }) => term);
+  const prompt = whisperPrompt(options);
 
-  const upstream = yield* Socket.makeWebSocket(endpoint.streamingUrl, {
+  // `ws` throws on a fragment, a defect that would leave the client without an error event.
+  const upstream = yield* Socket.makeWebSocket(endpoint.streamingUrl.replace(/#.*/, ""), {
     openTimeout: "10 seconds",
     headers: key === undefined ? {} : { authorization: `Bearer ${key}` },
   }).pipe(Effect.provide(upstreamWebSocketConstructor));
@@ -203,7 +197,7 @@ export const makeWhisperSpeechStream = Effect.fn("WhisperSpeechStream.start")(fu
       input_audio_sample_rate: 16_000,
       include_partials: true,
       ...(language !== "auto" ? { language } : {}),
-      ...(terms.length > 0 ? { prompt: terms.join(", ") } : {}),
+      ...(prompt ? { prompt } : {}),
     },
   });
   yield* Deferred.await(created).pipe(
@@ -222,7 +216,7 @@ export const makeWhisperSpeechStream = Effect.fn("WhisperSpeechStream.start")(fu
     feed: Effect.fn("WhisperSpeechStream.feed")(function* (bytes: Uint8Array) {
       yield* upstreamFailure;
       const audio = yield* Effect.try({
-        try: () => pcm16Base64(bytes),
+        try: () => Buffer.from(encodeSpeechPcm16(decodeSpeechPcm(bytes))).toString("base64"),
         catch: () =>
           new SpeechInvalidAudioError({
             byteLength: bytes.byteLength,
@@ -236,12 +230,7 @@ export const makeWhisperSpeechStream = Effect.fn("WhisperSpeechStream.start")(fu
       shownRevision = preview.revision;
       return {
         revision: preview.revision,
-        text: changed
-          ? (whisperPreviewText(preview, options.speechCustomWords) ?? {
-              committed: "",
-              tentative: "",
-            })
-          : null,
+        text: changed ? whisperPreviewText(preview, options.speechCustomWords) : null,
       };
     }),
     finish: Effect.gen(function* () {

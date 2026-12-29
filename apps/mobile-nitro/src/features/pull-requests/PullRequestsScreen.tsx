@@ -295,6 +295,9 @@ export function PullRequestsScreen() {
     authors: shownFacets.authors,
     labels: shownFacets.labels,
     projects,
+    upstreamAvailable:
+      controls.filters.upstream !== undefined ||
+      listing?.entries.some((entry) => entry.upstream === true) === true,
     onSearch: (kind) =>
       navigation.push("PullRequestFilterSearch", {
         kind,

@@ -1,10 +1,11 @@
+import { useAtom } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import {
-  canReloadDevUpdates,
   devUpdatesAtom,
+  devUpdatesEnabledBeforeChangeAtom,
   reloadDevUpdates,
   resolveDevUpdatesBackend,
   setDevUpdatesEnabled,
@@ -21,7 +22,7 @@ export function DevUpdatesSettingsRow() {
   const gt = useGT();
   const messages = useMessages();
   const query = useEnvironmentQuery(resolveDevUpdatesBackend() ? devUpdatesAtom : null);
-  const [enabledBeforeChange, setEnabledBeforeChange] = useState<boolean | null>(null);
+  const [enabledBeforeChange, setEnabledBeforeChange] = useAtom(devUpdatesEnabledBeforeChangeAtom);
   const [saving, setSaving] = useState(false);
 
   const current = query.data;
@@ -52,7 +53,7 @@ export function DevUpdatesSettingsRow() {
       description={view.description}
       control={
         <div className="flex items-center gap-2">
-          {view.offerReload && canReloadDevUpdates() ? (
+          {view.offerReload ? (
             <Button
               size="sm"
               variant="outline"

@@ -763,7 +763,7 @@ export function NewTaskDraftScreen(props: {
     if (!message) {
       return null;
     }
-    await recordSuperThreadCreation(draftKey, message.threadId);
+    await recordSuperThreadCreation(draftKey, message);
     // Persist locally before clearing or leaving the draft; server setup runs on the thread.
     flow.setSubmitting(true);
     const queued = await settlePromise(() => enqueueThreadOutboxMessage(message));

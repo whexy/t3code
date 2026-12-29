@@ -31,7 +31,7 @@ const ended = {
 
 const measure = (items: readonly OrchestrationV2TurnItem[], driver = "codex") => {
   const time = makeTurnModelTime();
-  for (const entry of items) time.observe("instance", entry);
+  for (const entry of items) time.observe(driver, "instance", entry);
   const first = time.complete(driver, "instance", ended);
   // A repeated end must equal the stored one, or the server would store it again.
   expect(time.complete(driver, "instance", ended)).toEqual(first);

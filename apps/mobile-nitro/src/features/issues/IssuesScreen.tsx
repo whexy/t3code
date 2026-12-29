@@ -99,6 +99,12 @@ const SORTS: ReadonlyArray<{ value: IssueListSort; label: string | Msg }> = [
   { value: "updated", label: msg("Recently updated") },
   { value: "created", label: msg({ context: "sort order" })`Newest` },
 ];
+type IssueListUpstream = NonNullable<IssueListInput["upstream"]>;
+const UPSTREAM: ReadonlyArray<{ value: IssueListUpstream | "all"; label: string | Msg }> = [
+  { value: "all", label: msg("All repositories") },
+  { value: "hide", label: msg("Hide upstream") },
+  { value: "only", label: msg("Upstream only") },
+];
 
 const rowKey = (entry: EnvironmentIssueEntry) =>
   [entry.environmentId, entry.projectId, entry.host.toLowerCase(), entry.scope, entry.key].join(
@@ -296,6 +302,7 @@ export function IssuesScreen() {
   const [involvement, setInvolvement] = useState<IssueInvolvement>("all");
   const [project, setProject] = useState<IssueProjectFilter | null>(null);
   const [sort, setSort] = useState<IssueListSort>("updated");
+  const [upstream, setUpstream] = useState<IssueListUpstream | undefined>(undefined);
   const [query, setQuery] = useState("");
   const [pulled, setPulled] = useState(false);
 
@@ -310,6 +317,7 @@ export function IssuesScreen() {
     ...(labels.length > 0 ? { labels } : {}),
     ...(assignee === null ? {} : { assignee: assignee.login }),
     ...(sort === "updated" ? {} : { sort }),
+    ...(upstream === undefined ? {} : { upstream }),
   };
   const capable = environments.filter((environment) => environment.issues);
   const targets = capable
@@ -495,7 +503,21 @@ export function IssuesScreen() {
       resetPages();
     },
   );
-  // apps/mobile's issue filter row: saved views, state, involvement, project, labels, assignee, sort.
+  // Some project's origin is a fork, so the list holds its upstream's rows too.
+  const upstreamAvailable =
+    upstream !== undefined || model.entries.some((entry) => entry.upstream === true);
+  const upstreams = resolveOptions(UPSTREAM, m);
+  const upstreamGroup = filterGroup(
+    m(msg({ context: "filter menu" })`Upstream`),
+    upstreams,
+    upstream ?? "all",
+    (value) => {
+      setUpstream(value === "all" ? undefined : value);
+      resetPages();
+    },
+  );
+  // apps/mobile's issue filter row: saved views, state, involvement, project, labels, assignee,
+  // upstream, sort.
   const filtersNode = (
     <ChipRow>
       <SavedViewsChip<IssueSavedViewScope>
@@ -510,6 +532,7 @@ export function IssuesScreen() {
           assignee,
           projectId: project?.projectId,
           projectEnvironmentId: project?.environmentId,
+          ...(upstream === undefined ? {} : { upstream }),
         }}
         suggestedName={involvement === "assigned" ? m(msg("Issues Assigned to Me")) : ""}
         onApply={(view) => {
@@ -521,6 +544,7 @@ export function IssuesScreen() {
               : null,
           );
           setSort(view.sort);
+          setUpstream(view.upstream);
           setFilters({ labels: view.labels, assignee: view.assignee });
           // The native search field keeps its text; the list follows the view's query.
           setQuery(view.query.trim());
@@ -571,6 +595,19 @@ export function IssuesScreen() {
             navigation.push("IssueFilterSearch", { kind: "assignee", scopes: filterScopes }),
         }}
       />
+      {upstreamAvailable ? (
+        <FilterMenuChip
+          label={
+            upstream === undefined
+              ? m(msg({ context: "filter menu" })`Upstream`)
+              : label(upstreams, upstream)
+          }
+          active={upstream !== undefined}
+          accessibilityTitle={m(msg({ context: "filter menu" })`Upstream`)}
+          items={upstreamGroup.items}
+          onSelect={upstreamGroup.select}
+        />
+      ) : null}
       <FilterMenuChip
         label={label(sorts, sort)}
         active={sort !== "updated"}
