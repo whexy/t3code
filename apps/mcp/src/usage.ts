@@ -2,6 +2,7 @@
 import { EnvironmentId, NonNegativeInt } from "@t3tools/contracts/baseSchemas";
 import {
   USAGE_CONTRACT_VERSION,
+  type UsageBucket,
   UsageDay,
   UsagePricing,
   UsageProviderKind,
@@ -10,14 +11,15 @@ import {
   UsageTokenTotals,
 } from "@t3tools/contracts/usage";
 import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@t3tools/shared/usageMerge";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Tool from "effect/ai/Tool";
 
-import { BridgeError, type Environments } from "./environment.ts";
+import { BridgeError, type Environments, type T3Environment } from "./environment.ts";
+import { optional } from "./toolInput.ts";
 
-const optional = <S extends Schema.Top>(schema: S) => Schema.optional(Schema.NullOr(schema));
 const text = (description: string) =>
   Schema.String.check(Schema.isMinLength(1)).annotate({ description });
 const Dimension = Schema.Literals(["provider", "model", "day", "hour"]);
@@ -137,7 +139,7 @@ const Success = Schema.Struct({
 
 export const GetUsageTool = Tool.make("get_usage", {
   description:
-    "Read the same historical usage as T3 Code's Usage page, including work outside T3. Returns structured token/cost totals and optional provider/model/time breakdowns, merged across servers without counting shared sources twice. No project, thread, configured agent or account attribution is available. Input = uncachedInputTokens + cachedInputTokens (cache reads) + cacheCreationTokens (cache writes); totalTokens = input + outputTokens. reasoningTokens is already inside outputTokens; never add it again. costUsd is API-equivalent USD, not subscription spending: provider-reported cost or server custom/LiteLLM pricing. unpricedRecords contribute tokens but no cost; zero cost can mean unknown. cacheSavingsUsd estimates cache-read savings where rates exist. records are canonical deduplicated usage records, not necessarily turns. sessions counts distinct contributing native sessions per source; null for model filters or model/time groups because bucket session counts cannot be summed. Zero token fields do not prove a provider reported that metric; incomplete/unrecognized records are not estimated. Inspect sources (missing/partial/failed, skippedFiles, messages), pricing and errors for coverage; malformedRecords is currently not a complete missing-record count. Daily windows support up to 3660 calendar days; hourly windows up to 24 hours, including DST transitions. Unknown contracts are excluded and reported. Unreachable servers do not prevent other servers returning data. This tool only reads usage; it does not change settings, refresh rate tables explicitly, or run agents.",
+    "Read the same historical usage as T3 Code's Usage page, including work outside T3. Returns structured token/cost totals and optional provider/model/time breakdowns, merged across servers without counting shared sources twice. No project, thread, configured agent or account attribution is available. Input = uncachedInputTokens + cachedInputTokens (cache reads) + cacheCreationTokens (cache writes); totalTokens = input + outputTokens. reasoningTokens is already inside outputTokens; never add it again. costUsd is API-equivalent USD, not subscription spending: provider-reported cost or server custom/LiteLLM pricing. unpricedRecords contribute tokens but no cost; zero cost can mean unknown. cacheSavingsUsd estimates cache-read savings where rates exist. records are canonical deduplicated usage records, not necessarily turns. sessions counts distinct contributing native sessions per source; null for model filters or model/time groups because bucket session counts cannot be summed. Zero token fields do not prove a provider reported that metric; incomplete/unrecognized records are not estimated. Inspect sources (missing/partial/failed, skippedFiles, messages), pricing and errors for coverage; a source with refreshing: true was still loading, so its usage may be missing or outdated: call again; malformedRecords is currently not a complete missing-record count. Daily windows support up to 3660 calendar days; hourly windows up to 24 hours, including DST transitions. Unknown contracts are excluded and reported. Unreachable servers do not prevent other servers returning data. This tool only reads usage; it does not change settings, refresh rate tables explicitly, or run agents.",
   parameters: Parameters,
   success: Success,
   failure: BridgeError,
@@ -150,6 +152,14 @@ export const GetUsageTool = Tool.make("get_usage", {
 
 type Input = typeof Parameters.Type;
 const DAY_MS = 86_400_000;
+/** Lets the repeated read reuse the files the first one has just scanned. */
+const REUSE_SCAN_MS = 60_000;
+/**
+ * How long one get_usage call may wait for refreshing sources, over all its
+ * servers. ChatGPT drops a tool call after about 60 s, which would lose the
+ * answers already read; servers keep refreshing after the wait ends.
+ */
+const REFRESH_WAIT_MS = 30_000;
 const isBridgeError = Schema.is(BridgeError);
 
 /** Reject invalid dates/zones instead of the underlying scanner's permissive UTC fallback. */
@@ -281,12 +291,11 @@ export function usageReport(environments: readonly EnvironmentUsage[], input: In
         day?: string;
         hour?: string;
       };
-      entries: EnvironmentUsage[];
+      buckets: Map<EnvironmentId, UsageBucket[]>;
     }
   >();
   if (dimensions.length > 0) {
     for (const environment of filtered) {
-      const cells = new Map<string, (typeof environment.summary.buckets)[number][]>();
       for (const bucket of environment.summary.buckets) {
         const labels = {
           ...(dimensions.includes("provider") ? { provider: bucket.provider } : {}),
@@ -297,15 +306,11 @@ export function usageReport(environments: readonly EnvironmentUsage[], input: In
             : {}),
         };
         const key = JSON.stringify(labels);
-        if (!groups.has(key)) groups.set(key, { labels, entries: [] });
-        const buckets = cells.get(key) ?? [];
+        const group = groups.get(key) ?? { labels, buckets: new Map() };
+        groups.set(key, group);
+        const buckets = group.buckets.get(environment.environmentId) ?? [];
         buckets.push(bucket);
-        cells.set(key, buckets);
-      }
-      for (const [key, buckets] of cells) {
-        groups
-          .get(key)!
-          .entries.push({ ...environment, summary: { ...environment.summary, buckets } });
+        group.buckets.set(environment.environmentId, buckets);
       }
     }
   }
@@ -317,9 +322,6 @@ export function usageReport(environments: readonly EnvironmentUsage[], input: In
     .sort(([a], [b]) => a.localeCompare(b))
     .flatMap(([, group]) => {
       const entries = filtered.map((environment) => {
-        const entry = group.entries.find(
-          (entry) => entry.environmentId === environment.environmentId,
-        );
         const sources = environment.summary.sources.filter(
           (source) =>
             group.labels.provider === undefined ||
@@ -327,7 +329,11 @@ export function usageReport(environments: readonly EnvironmentUsage[], input: In
         );
         return {
           ...environment,
-          summary: { ...environment.summary, sources, buckets: entry?.summary.buckets ?? [] },
+          summary: {
+            ...environment.summary,
+            sources,
+            buckets: group.buckets.get(environment.environmentId) ?? [],
+          },
         };
       });
       const value = merge(entries);
@@ -354,6 +360,24 @@ export function usageReport(environments: readonly EnvironmentUsage[], input: In
   };
 }
 
+/** The server answers from its cache while it refreshes a slow source; only a repeat waits for it. */
+const settledUsage = Effect.fn("settledUsage")(function* (
+  environment: T3Environment,
+  window: UsageSummaryInput,
+  waitUntilMs: number,
+) {
+  const summary = yield* environment.usageSummary(window);
+  if (!summary.sources.some((source) => source.refreshing === true)) return summary;
+  const waitMs = waitUntilMs - (yield* Clock.currentTimeMillis);
+  if (waitMs <= 0) return summary;
+  return yield* environment
+    .usageSummary({ ...window, awaitRefresh: true, maxStaleMs: REUSE_SCAN_MS })
+    .pipe(
+      Effect.timeout(waitMs),
+      Effect.orElseSucceed(() => summary),
+    );
+});
+
 export const getUsage = Effect.fn("getUsage")(function* (
   environments: typeof Environments.Service,
   input: Input,
@@ -367,10 +391,11 @@ export const getUsage = Effect.fn("getUsage")(function* (
     input.server_id == null
       ? yield* environments.enabled
       : [yield* environments.get(input.server_id)];
+  const waitUntilMs = (yield* Clock.currentTimeMillis) + REFRESH_WAIT_MS;
   const listings = yield* Effect.forEach(
     targets,
     (environment) =>
-      Effect.result(environment.usageSummary(window)).pipe(
+      Effect.result(settledUsage(environment, window, waitUntilMs)).pipe(
         Effect.map((summary) => ({ environment, summary })),
       ),
     { concurrency: 4 },

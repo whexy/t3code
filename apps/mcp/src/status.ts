@@ -9,9 +9,13 @@ import {
   deriveLatestThreadRun,
   deriveThreadRuntime,
 } from "@t3tools/client-runtime/state/thread-execution";
-import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
+import {
+  derivePendingThreadRequests,
+  fullAccessOverrideExplanation,
+} from "@t3tools/client-runtime/state/thread-requests";
 import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 
 const MAX_MESSAGE_CHARS = 4_000;
 /** One read_session_message page: the rest of a typical long reply in one or two calls. */
@@ -19,27 +23,30 @@ const READ_CHUNK_CHARS = 12_000;
 const MAX_ACTIVITY_CHARS = 240;
 const MAX_CHANGED_FILES = 20;
 
-export type SessionState =
-  | "queued"
-  | "starting"
-  | "running"
-  | "waiting"
-  | "completed"
-  | "interrupted"
-  | "failed"
-  | "idle";
+export const SessionState = Schema.Literals([
+  "queued",
+  "starting",
+  "running",
+  "waiting",
+  "completed",
+  "interrupted",
+  "failed",
+  "idle",
+]);
+export type SessionState = typeof SessionState.Type;
 
-export interface SessionUpdate {
-  readonly at: string;
-  readonly type: "user_message" | "assistant_message" | "system_message" | "activity";
-  readonly text: string;
-  readonly streaming?: true;
-  readonly truncated?: true;
+export const SessionUpdate = Schema.Struct({
+  at: Schema.String,
+  type: Schema.Literals(["user_message", "assistant_message", "system_message", "activity"]),
+  text: Schema.String,
+  streaming: Schema.optional(Schema.Literal(true)),
+  truncated: Schema.optional(Schema.Literal(true)),
   /** A cut message: read the rest with read_session_message from `next_offset`. */
-  readonly item_id?: string;
-  readonly length?: number;
-  readonly next_offset?: number;
-}
+  item_id: Schema.optional(Schema.String),
+  length: Schema.optional(Schema.Int),
+  next_offset: Schema.optional(Schema.Int),
+});
+export type SessionUpdate = typeof SessionUpdate.Type;
 
 const iso = DateTime.formatIso;
 
@@ -52,18 +59,23 @@ const TERMINAL_ITEM_STATUSES = new Set(["completed", "failed", "cancelled", "int
 
 /** A finished tool call, labelled the way the old activity feed named it. */
 function toolText(item: OrchestrationV2TurnItem): string | null {
-  const failed = item.status === "failed" ? " failed" : "";
+  const outcome =
+    item.toolNonExecutionKind === "declined"
+      ? " declined"
+      : item.status === "completed"
+        ? ""
+        : ` ${item.status}`;
   switch (item.type) {
     case "command_execution":
-      return `Command run${failed}: ${oneLine(item.input)}`;
+      return `Command run${outcome}: ${oneLine(item.input)}`;
     case "file_change":
-      return `File change${failed}: ${item.fileName}`;
+      return `File change${outcome}: ${item.fileName}`;
     case "dynamic_tool":
-      return `${item.toolName ?? "Tool call"}${failed}${item.title ? `: ${oneLine(item.title)}` : ""}`;
+      return `${item.toolName ?? "Tool call"}${outcome}${item.title ? `: ${oneLine(item.title)}` : ""}`;
     case "web_search":
-      return `Web search${failed}${item.patterns?.length ? `: ${item.patterns.join(", ")}` : ""}`;
+      return `Web search${outcome}${item.patterns?.length ? `: ${item.patterns.join(", ")}` : ""}`;
     case "file_search":
-      return `File search${failed}${item.pattern ? `: ${item.pattern}` : ""}`;
+      return `File search${outcome}${item.pattern ? `: ${item.pattern}` : ""}`;
     case "subagent":
       return `Subagent ${item.status}: ${oneLine(item.title ?? item.prompt)}`;
     default:
@@ -220,6 +232,10 @@ function waitingFor(projection: OrchestrationV2ThreadProjection) {
       ...(approval.appName === undefined ? {} : { app_name: approval.appName }),
       ...(approval.options === undefined ? {} : { options: approval.options }),
       ...(approval.detail === undefined ? {} : { detail: approval.detail }),
+      ...(approval.reason === undefined ? {} : { reason: approval.reason }),
+      ...(approval.fullAccessOverride === undefined
+        ? {}
+        : { full_access_note: fullAccessOverrideExplanation(approval.fullAccessOverride) }),
     })),
     questions: pending.userInputs.flatMap((input) =>
       input.questions.map((question) => ({
@@ -233,7 +249,6 @@ function waitingFor(projection: OrchestrationV2ThreadProjection) {
           value: option.value ?? option.label,
         })),
         question: question.question,
-        options: question.options.map((option) => option.label),
       })),
     ),
   };

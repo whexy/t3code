@@ -4,8 +4,8 @@ import {
   ProjectId,
   RuntimeRequestId,
   ThreadId,
-  TrimmedNonEmptyString,
 } from "@t3tools/contracts/baseSchemas";
+import { pendingGuestMessageCount } from "@t3tools/contracts/guestShare";
 import type {
   OrchestrationV2Command,
   OrchestrationV2ThreadLaunchWorkspaceStrategy,
@@ -27,9 +27,12 @@ import {
   resolveAddProjectPath,
 } from "@t3tools/client-runtime/operations/projects";
 import { inferProjectTitleFromPath } from "@t3tools/client-runtime/state/projects";
+import {
+  deriveLatestThreadRun,
+  deriveThreadRuntime,
+} from "@t3tools/client-runtime/state/thread-execution";
 import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
 import { modelSelectionCommandType } from "@t3tools/shared/model";
-import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -40,19 +43,17 @@ import * as Schema from "effect/Schema";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
 
-import {
-  applyReasoningEffort,
-  resolveModelSelection,
-  selectedReasoningEffort,
-  summarizeAgents,
-} from "./agents.ts";
+import { resolveModelSelection, selectedReasoningEffort, summarizeAgents } from "./agents.ts";
 import { CallbackTarget, SessionCallbacks, type StatusReport } from "./callbacks.ts";
 import { BridgeError, Environments, type T3Environment } from "./environment.ts";
 import { InspectProjectTool, inspectProject } from "./inspect.ts";
-import { resolveLaunch, sessionTitle } from "./launch.ts";
+import { LaunchedSession, resolveLaunch, sessionTitle, withEffort } from "./launch.ts";
+import { queuedRuns } from "./queuedRuns.ts";
+import { stopSession } from "./stopSession.ts";
 import { turnEnded } from "./threadWatch.ts";
 import { findSessions, sessionMarks } from "./sessions.ts";
 import { CreateSuperThreadTool, createSuperThread } from "./superThreads.ts";
+import { optional as optionalInput, text as TextInput } from "./toolInput.ts";
 import { GetUsageTool, getUsage } from "./usage.ts";
 import {
   historyMessages,
@@ -60,8 +61,8 @@ import {
   readMessage,
   summarizeSession,
   threadState,
-  type SessionState,
-  type SessionUpdate,
+  SessionState,
+  SessionUpdate,
 } from "./status.ts";
 
 const DEFAULT_UPDATE_LIMIT = 10;
@@ -75,26 +76,8 @@ const WAIT_MS = 45_000;
 /** Tokens last 30 days; a week's notice lets the chat remind the user to re-pair. */
 const TOKEN_WARNING_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Trimmed, non-empty text whose description survives into the tool's JSON schema. */
-const TextInput = (description: string) =>
-  Schema.String.annotate({ description }).pipe(Schema.decodeTo(TrimmedNonEmptyString));
-
 const ServerIdInput = TextInput("server_id from list_projects.");
 const SessionIdInput = TextInput("session_id from create_session or list_sessions.");
-
-/** OpenAI-style clients send null for an optional argument they leave out. */
-const optionalInput = <S extends Schema.Top>(schema: S) => Schema.optional(Schema.NullOr(schema));
-
-const SessionState = Schema.Literals([
-  "queued",
-  "starting",
-  "running",
-  "waiting",
-  "completed",
-  "interrupted",
-  "failed",
-  "idle",
-]);
 
 /** How the session is filed in T3 Code's sidebar; update_session changes these. */
 const SessionMarks = {
@@ -193,18 +176,9 @@ const ListSessionsResult = Schema.Struct({
 });
 
 const CreateSessionResult = Schema.Struct({
-  server_id: Schema.String,
-  session_id: Schema.String,
-  project_id: Schema.String,
-  title: Schema.String,
-  agent: Schema.String,
-  model: Schema.String,
-  reasoning_effort: Schema.NullOr(Schema.String),
-  runtime_mode: Schema.String,
-  state: Schema.Literal("queued"),
+  ...LaunchedSession.fields,
   branch: Schema.NullOr(Schema.String),
   worktree_path: Schema.NullOr(Schema.String),
-  next_step: Schema.String,
 });
 
 const SendSessionMessageResult = Schema.Struct({
@@ -247,17 +221,6 @@ const ControlSessionResult = Schema.Struct({
   cursor: Schema.String,
 });
 
-const SessionUpdateSchema = Schema.Struct({
-  at: Schema.String,
-  type: Schema.Literals(["user_message", "assistant_message", "system_message", "activity"]),
-  text: Schema.String,
-  streaming: Schema.optional(Schema.Literal(true)),
-  truncated: Schema.optional(Schema.Literal(true)),
-  item_id: Schema.optional(Schema.String),
-  length: Schema.optional(Schema.Int),
-  next_offset: Schema.optional(Schema.Int),
-});
-
 const SessionStatusResult = Schema.Struct({
   queued_messages: QueuedMessages,
   server_id: Schema.String,
@@ -279,6 +242,10 @@ const SessionStatusResult = Schema.Struct({
           request_id: Schema.String,
           kind: Schema.String,
           detail: Schema.optional(Schema.String),
+          /** Why the agent asks. */
+          reason: Schema.optional(Schema.String),
+          /** Why a session with full access still asks. */
+          full_access_note: Schema.optional(Schema.String),
           app_name: Schema.optional(Schema.String),
           options: Schema.optional(Schema.Array(ProviderApprovalOption)),
         }),
@@ -289,7 +256,6 @@ const SessionStatusResult = Schema.Struct({
           question_id: Schema.String,
           header: Schema.String,
           question: Schema.String,
-          options: Schema.Array(Schema.String),
           choices: Schema.Array(
             Schema.Struct({
               label: Schema.String,
@@ -314,7 +280,7 @@ const SessionStatusResult = Schema.Struct({
       ),
     }),
   ),
-  updates: Schema.Array(SessionUpdateSchema),
+  updates: Schema.Array(SessionUpdate),
   omitted_updates: Schema.Int,
   cursor: Schema.String,
   timed_out: Schema.optional(Schema.Boolean),
@@ -373,7 +339,7 @@ const ListSessionsTool = Tool.make("list_sessions", {
 
 const CreateProjectTool = Tool.make("create_project", {
   description:
-    "Create/register a project on a selected T3 server. Use a local folder (created if missing), a Git clone URL, or a repository looked up through the server's configured source control provider. Paths belong to the selected server, not the MCP client. Clone destinations must be missing or empty. Repository lookup uses that server's credentials. Clones are awaited; success returns server_id and project_id ready for create_session. Duplicate active project paths are rejected. A failure's state says what exists: not_created means nothing was registered, so fix the input and retry; registered means the project exists but its clone failed, was cancelled, or is unconfirmed; unknown means the server did not answer, so call list_projects before retrying.",
+    "Create/register a project on a selected T3 server. Use a local folder (created if missing), a Git clone URL, or a repository looked up through the server's configured source control provider. Paths belong to the selected server, not the MCP client. Clone destinations must be missing or empty. Repository lookup uses that server's credentials. Clones are awaited; success returns server_id and project_id ready for create_session. Duplicate active project paths are rejected. A failure's state says what exists: not_created means nothing was registered, so fix the input and retry; registered means the project exists, but its clone failed, was cancelled, or is unconfirmed, or the server did not return the project afterwards; unknown means the server did not answer, so call list_projects before retrying.",
   parameters: Schema.Struct({
     server_id: ServerIdInput,
     source: Schema.Union([
@@ -514,7 +480,7 @@ const SendSessionMessageTool = Tool.make("send_session_message", {
 
 const ControlSessionTool = Tool.make("control_session", {
   description:
-    "Control a session's work and queue as T3 Code's UI does. Queue actions name messages by message_id from queued_messages, which lists them in send order with their text. action edit_queued replaces the text of the one message in message_ids with text. action move_queued moves the one message in message_ids before before_message_id, or to the end of the queue when before_message_id is omitted. action send_queued_now sends the one message in message_ids into the running turn as steering, like Send now, instead of waiting; it needs a running turn. These fail without changes once the message has started. action stop is T3's Stop for a starting or running session, including one waiting for approval or input: it interrupts the active run through the same command as the UI and keeps the thread and history, so send_session_message can resume later. Provider-specific cancellation governs tool calls and subprocesses. Like the UI's Stop, it holds queued messages rather than starting them next. result stop_requested confirms command acceptance, not that the provider has stopped; already_inactive means no work was running. action resume_queue releases held queued messages so they run in order once the session is idle (result queue_resumed), or reports nothing_held. action drop_queued deletes queued messages: every queued message on the thread when message_ids is omitted, otherwise exactly those listed. message_ids must all be queued messages from queued_messages; any other id (unknown, already started, or already dropped) fails the whole call and nothing is dropped. Dropping requires the user's explicit request. The result lists dropped_message_ids, the observed state, the updated queued_messages with each one waiting (runs after the active turn) or held (waits for resume_queue), and a cursor for get_session_status.",
+    "Control a session's work and queue as T3 Code's UI does. Queue actions name messages by message_id from queued_messages, which lists them in send order with their text. action edit_queued replaces the text of the one message in message_ids with text. action move_queued moves the one message in message_ids before before_message_id, or to the end of the queue when before_message_id is omitted. action send_queued_now sends the one message in message_ids into the running turn as steering, like Send now, instead of waiting; it needs a running turn. These fail without changes once the message has started. action stop is T3's Stop: it ends the active run, including one starting or waiting for approval or input, and work that outlives a turn, such as background commands, delegated tasks, and pull request watches. It keeps the thread and history, so send_session_message can resume later. Provider-specific cancellation governs tool calls and subprocesses. Like the UI's Stop, it holds queued messages rather than starting them next. result stop_requested confirms command acceptance, not that the provider has stopped; already_inactive means no work was running. action resume_queue releases held queued messages so they run in order once the session is idle (result queue_resumed), or reports nothing_held. action drop_queued deletes queued messages: every queued message on the thread when message_ids is omitted, otherwise exactly those listed. message_ids must all be queued messages from queued_messages; any other id (unknown, already started, or already dropped) fails the whole call and nothing is dropped. Dropping requires the user's explicit request. The result lists dropped_message_ids, the observed state, the updated queued_messages with each one waiting (runs after the active turn) or held (waits for resume_queue), and a cursor for get_session_status.",
   parameters: Schema.Struct({
     server_id: ServerIdInput,
     session_id: SessionIdInput,
@@ -527,7 +493,7 @@ const ControlSessionTool = Tool.make("control_session", {
       "send_queued_now",
     ]).annotate({
       description:
-        "stop interrupts the active run and holds the queue; resume_queue releases a held queue; drop_queued deletes queued messages; edit_queued, move_queued, and send_queued_now change one queued message.",
+        "stop ends the session's work and holds the queue; resume_queue releases a held queue; drop_queued deletes queued messages; edit_queued, move_queued, and send_queued_now change one queued message.",
     }),
     message_ids: optionalInput(
       Schema.Array(TextInput("message_id from queued_messages.")).annotate({
@@ -668,7 +634,7 @@ const ReadSessionHistoryTool = Tool.make("read_session_history", {
     server_id: Schema.String,
     session_id: Schema.String,
     history_cursor: Schema.NullOr(Schema.String),
-    messages: Schema.Array(SessionUpdateSchema),
+    messages: Schema.Array(SessionUpdate),
     older_cursor: Schema.NullOr(Schema.String),
   }),
   failure: BridgeError,
@@ -738,7 +704,7 @@ const RequestResponseResult = Schema.Struct({
 
 const RespondToSessionTool = Tool.make("respond_to_session", {
   description:
-    "Submit the user's response to one pending agent request from waiting_for in get_session_status: answers for a question request, or decision for an approval. Pass exactly one of them; the wrong kind for the request is rejected. First show the user the actual request and get their explicit response; never choose or approve for them. Questions: present the questions and choices, then submit exactly what the user answered. A request may contain several questions: answers must include every question_id in it, with no extras. Each answer is a string (exact choice value, or free-form text only when allow_custom_answer is true) or an array of exact choice values for multi_select questions. choices contain labels, descriptions, and the actual values; options is the legacy label list. IDs and values are opaque: preserve whitespace. Approvals: explain the complete request detail, application, available options, and warnings, and ask explicitly for approval or denial. Use accept for one approval or decline to deny; cancel cancels the request. acceptForSession and acceptAlways broaden permission and require explicit user agreement to that scope and an offered option. When options are present use an offered decision only; otherwise T3's default choices are accept, decline, cancel, and acceptForSession. Stale requests, missing questions, invalid choices, unsupported custom answers, and unavailable decisions are rejected. This uses T3's normal authorization and response path. Returns accepted plus a cursor for get_session_status; provider errors or other pending requests can appear asynchronously.",
+    "Submit the user's response to one pending agent request from waiting_for in get_session_status: answers for a question request, or decision for an approval. Pass exactly one of them; the wrong kind for the request is rejected. First show the user the actual request and get their explicit response; never choose or approve for them. Questions: present the questions and choices, then submit exactly what the user answered. A request may contain several questions: answers must include every question_id in it, with no extras. Each answer is a string (exact choice value, or free-form text only when allow_custom_answer is true) or an array of exact choice values for multi_select questions. choices contain labels, descriptions, and the actual values. IDs and values are opaque: preserve whitespace. Approvals: explain the complete request detail, reason, full_access_note, application, available options, and warnings, and ask explicitly for approval or denial. Use accept for one approval or decline to deny; cancel cancels the request. acceptForSession and acceptAlways broaden permission and require explicit user agreement to that scope and an offered option. When options are present use an offered decision only; otherwise T3's default choices are accept, decline, cancel, and acceptForSession. Stale requests, missing questions, invalid choices, unsupported custom answers, and unavailable decisions are rejected. This uses T3's normal authorization and response path. Returns accepted plus a cursor for get_session_status; provider errors or other pending requests can appear asynchronously.",
   parameters: Schema.Struct({
     server_id: ServerIdInput,
     session_id: SessionIdInput,
@@ -786,48 +752,6 @@ export const BridgeToolkit = Toolkit.make(
   RespondToSessionTool,
 );
 
-const ACTIVE_RUN_STATUSES = new Set(["preparing", "starting", "running", "waiting"]);
-
-/**
- * The run T3 Code's Stop interrupts: the newest active one, else a settled
- * run whose background work still holds the thread.
- */
-function interruptibleRunId(projection: OrchestrationV2ThreadProjection) {
-  const active = projection.runs.findLast((run) => ACTIVE_RUN_STATUSES.has(run.status));
-  if (active !== undefined) return active.id;
-  const latestRun = projection.runs.at(-1);
-  const backgroundWork = derivePendingBackgroundWork({
-    latestRun,
-    providerThreads: projection.providerThreads,
-    turnItems: projection.turnItems,
-    activeProviderThreadId: projection.thread.activeProviderThreadId,
-    runs: projection.runs,
-  });
-  return backgroundWork.length > 0 ? latestRun?.id : undefined;
-}
-
-/**
- * Messages waiting on the thread's queue, whether held after a Stop or due
- * after the active run, in the order the server sends them: delegated
- * completions first, then queue position, as the server's queue orders them.
- */
-const queuedRuns = (projection: OrchestrationV2ThreadProjection) => {
-  const completions = new Set(
-    projection.messages
-      .filter((message) => message.delegatedCompletion !== undefined)
-      .map((message) => message.id),
-  );
-  return projection.runs
-    .filter((run) => run.status === "queued")
-    .toSorted(
-      (left, right) =>
-        Number(completions.has(right.userMessageId)) -
-          Number(completions.has(left.userMessageId)) ||
-        (left.queuePosition ?? left.ordinal) - (right.queuePosition ?? right.ordinal) ||
-        left.ordinal - right.ordinal,
-    );
-};
-
 const QUEUED_TEXT_CHARS = 500;
 
 /** What get_session_status and control_session report as queued_messages. */
@@ -844,17 +768,47 @@ const queuedMessages = (projection: OrchestrationV2ThreadProjection): typeof Que
     };
   });
 
+/** Reads a thread back after a change, so that a failed read never passes for a failed change. */
+const readBack = (environment: T3Environment, threadId: ThreadId, applied: string) =>
+  environment.thread(threadId).pipe(
+    Effect.mapError(
+      (error) =>
+        new BridgeError({
+          code: "read_back_failed",
+          state: "applied",
+          message: `${applied} Only reading the session afterwards failed: ${error.message} Do not repeat this call; use get_session_status to follow the session.`,
+        }),
+    ),
+  );
+
 const isoOrNull = (value: DateTime.Utc | null | undefined) =>
   value == null ? null : DateTime.formatIso(value);
 
 /** A projection's sidebar marks, as list_sessions reports them from the shell. */
-const marksOf = (thread: OrchestrationV2ThreadProjection["thread"]) =>
-  sessionMarks({
-    archivedAt: isoOrNull(thread.archivedAt),
-    settledOverride: thread.settledOverride,
-    pinnedAt: isoOrNull(thread.pinnedAt),
-    snoozedUntil: isoOrNull(thread.snoozedUntil),
-  });
+const marksOf = (projection: OrchestrationV2ThreadProjection, now: string) => {
+  const { thread } = projection;
+  const pending = derivePendingThreadRequests(projection);
+  return sessionMarks(
+    {
+      archivedAt: isoOrNull(thread.archivedAt),
+      settledOverride: thread.settledOverride,
+      pinnedAt: isoOrNull(thread.pinnedAt),
+      snoozedUntil: isoOrNull(thread.snoozedUntil),
+      snoozedAt: isoOrNull(thread.snoozedAt),
+      hasPendingApprovals: pending.approvals.length > 0,
+      hasPendingUserInput: pending.userInputs.length > 0,
+      pendingUserInputAt:
+        pending.userInputs
+          .map((input) => input.createdAt)
+          .toSorted()
+          .at(-1) ?? null,
+      pendingGuestMessageCount: pendingGuestMessageCount(thread.guestShare),
+      latestRun: deriveLatestThreadRun(projection),
+      runtime: deriveThreadRuntime(projection),
+    },
+    now,
+  );
+};
 
 /** How long the latest turn has run, for a client to narrate. */
 const elapsed = (startedAt: string, nowMs: number) => {
@@ -925,7 +879,7 @@ function sessionStatus(
     agent: thread.modelSelection.instanceId,
     model: thread.modelSelection.model,
     reasoning_effort: selectedReasoningEffort(thread.modelSelection),
-    ...marksOf(thread),
+    ...marksOf(projection, DateTime.formatIso(DateTime.makeUnsafe(nowMs))),
     queued_messages: queuedMessages(projection),
     branch: thread.branch,
     worktree_path: thread.worktreePath,
@@ -1087,6 +1041,7 @@ const make = Effect.gen(function* () {
             projectId: input.project_id ?? undefined,
             query: input.query ?? undefined,
             limit: input.limit ?? DEFAULT_SESSION_LIMIT,
+            now: yield* now,
           },
         ),
       };
@@ -1127,7 +1082,16 @@ const make = Effect.gen(function* () {
               }),
         });
       }
-      const shell = yield* environment.shell;
+      const shell = yield* environment.shell.pipe(
+        Effect.mapError(
+          (error) =>
+            new BridgeError({
+              code: "read_back_failed",
+              state: "registered",
+              message: `Project ${projectId} was created on server "${environment.id}" at ${resolved.path}. Only reading it afterwards failed: ${error.message} Do not create it again; pass this project_id to create_session.`,
+            }),
+        ),
+      );
       const project = shell.projects.find((candidate) => candidate.id === projectId);
       if (project === undefined) {
         return yield* new BridgeError({
@@ -1161,7 +1125,6 @@ const make = Effect.gen(function* () {
         model: input.model,
         reasoningEffort: input.reasoning_effort,
       });
-      const interactionMode = DEFAULT_PROVIDER_INTERACTION_MODE;
       const threadId = ThreadId.make(yield* uuid);
       const title = sessionTitle(input.task);
       const checkout = input.checkout;
@@ -1188,7 +1151,6 @@ const make = Effect.gen(function* () {
         }
       } else if (checkout?.mode === "existing_worktree") {
         let cursor: number | undefined;
-        let found = false;
         do {
           const refs = yield* environment.listRefs({
             cwd: project.workspaceRoot,
@@ -1204,14 +1166,13 @@ const make = Effect.gen(function* () {
               candidate.worktreePath !== null,
           );
           if (ref) {
-            found = true;
             branch = ref.name;
             worktreePath = ref.worktreePath === project.workspaceRoot ? null : ref.worktreePath;
             break;
           }
           cursor = refs.nextCursor ?? undefined;
         } while (cursor !== undefined);
-        if (!found)
+        if (branch === null)
           return yield* new BridgeError({
             message: `Branch "${checkout.branch}" has no existing worktree in this project.`,
           });
@@ -1237,7 +1198,7 @@ const make = Effect.gen(function* () {
         generateTitle: true,
         modelSelection,
         runtimeMode,
-        interactionMode,
+        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
         workspaceStrategy,
         initialMessage: { messageId, text: input.task, attachments: [] },
       });
@@ -1246,12 +1207,21 @@ const make = Effect.gen(function* () {
       // leaves preparation once the checkout and its setup are done or failed.
       const prepared =
         checkout?.mode === "worktree" && runId !== undefined
-          ? (yield* environment.waitForThread(
-              threadId,
-              (projection) =>
-                projection.thread.deletedAt !== null ||
-                projection.runs.some((run) => run.id === runId && run.status !== "preparing"),
-            )).projection
+          ? (yield* environment
+              .waitForThread(
+                threadId,
+                (projection) =>
+                  projection.thread.deletedAt !== null ||
+                  projection.runs.some((run) => run.id === runId && run.status !== "preparing"),
+              )
+              .pipe(
+                Effect.mapError(
+                  (error) =>
+                    new BridgeError({
+                      message: `${error.message} Session ${threadId} was created with the task, and its worktree may still be in preparation. Follow it with get_session_status instead of creating another session.`,
+                    }),
+                ),
+              )).projection
           : launched;
       if (prepared.thread.deletedAt !== null) {
         return yield* new BridgeError({
@@ -1326,9 +1296,11 @@ const make = Effect.gen(function* () {
       });
       // The server routes the message against its own serialized state.
       // Its run says where it went: none means it joined the active run.
-      const run = (yield* environment.thread(thread.id)).runs.find(
-        (candidate) => candidate.userMessageId === messageId,
-      );
+      const run = (yield* readBack(
+        environment,
+        thread.id,
+        `Message ${messageId} was sent to session ${thread.id}.`,
+      )).runs.find((candidate) => candidate.userMessageId === messageId);
       const delivery =
         run === undefined
           ? input.mode === "steer"
@@ -1379,29 +1351,7 @@ const make = Effect.gen(function* () {
       let result: typeof ControlSessionResult.Type.result;
       const dropped: Array<string> = [];
       if (input.action === "stop") {
-        const runId = interruptibleRunId(projection);
-        if (runId === undefined) {
-          const state = threadState(projection);
-          if (state === "running" || state === "waiting" || state === "starting") {
-            return yield* new BridgeError({
-              code: "interrupt_not_applicable",
-              state,
-              message:
-                "This session's work is not a run T3 can stop. Call get_session_status before retrying stop.",
-            });
-          }
-          result = "already_inactive";
-        } else {
-          // As in the UI's Stop, queued messages are held rather than started next.
-          yield* environment.dispatch({
-            type: "run.interrupt",
-            commandId: yield* commandId,
-            threadId,
-            runId,
-            holdQueue: true,
-          });
-          result = "stop_requested";
-        }
+        result = yield* stopSession(environment, projection, yield* commandId);
       } else if (input.action === "resume_queue") {
         if (!queuedRuns(projection).some((run) => run.queueHeld === true)) {
           result = "nothing_held";
@@ -1479,28 +1429,47 @@ const make = Effect.gen(function* () {
         }
         for (const id of wanted) {
           const run = queued.find((candidate) => candidate.userMessageId === id)!;
-          yield* environment
-            .dispatch({
+          const cancelled = yield* Effect.result(
+            environment.dispatch({
               type: "queued-run.cancel",
               commandId: yield* commandId,
               threadId,
               runId: run.id,
-            })
-            .pipe(
-              Effect.mapError(
-                (error) =>
-                  new BridgeError({
-                    code: "not_queued",
-                    message: `${error.message} Message ${id} was not dropped${dropped.length > 0 ? `; already dropped: ${dropped.join(", ")}` : ""}. Call get_session_status for current queued_messages.`,
-                  }),
-              ),
-            );
+            }),
+          );
+          if (Result.isFailure(cancelled)) {
+            const error = cancelled.failure;
+            const reread = yield* Effect.result(environment.thread(threadId));
+            const status = Result.isFailure(reread)
+              ? null
+              : reread.success.runs.find((candidate) => candidate.id === run.id)?.status;
+            // The cancel can have landed although its answer was lost.
+            if (status !== "cancelled") {
+              const left = status !== null && status !== "queued";
+              const outcome = left
+                ? `Message ${id} was not dropped; it is no longer queued.`
+                : status === "queued"
+                  ? `Message ${id} is still queued.`
+                  : error.state === "unknown"
+                    ? `Message ${id} may have been dropped.`
+                    : `Message ${id} was not dropped.`;
+              return yield* new BridgeError({
+                code: left ? "not_queued" : error.code,
+                state: left ? undefined : error.state,
+                message: `${error.message} ${outcome}${dropped.length > 0 ? ` Already dropped: ${dropped.join(", ")}.` : ""} Call get_session_status for current queued_messages.`,
+              });
+            }
+          }
           dropped.push(id);
         }
         result = "dropped";
       }
       if (result !== "already_inactive" && result !== "nothing_held") {
-        projection = yield* environment.thread(threadId);
+        projection = yield* readBack(
+          environment,
+          threadId,
+          `${input.action} was applied to session ${threadId}${dropped.length > 0 ? `, dropping ${dropped.join(", ")}` : ""}.`,
+        );
       }
       return {
         server_id: environment.id,
@@ -1721,21 +1690,7 @@ const make = Effect.gen(function* () {
                 agent: input.agent ?? undefined,
                 model: input.model ?? undefined,
               });
-        if (Result.isFailure(selection)) {
-          return yield* new BridgeError({ message: selection.failure });
-        }
-        const withEffort =
-          input.reasoning_effort == null
-            ? selection
-            : applyReasoningEffort({
-                providers: config.providers,
-                selection: selection.success,
-                reasoningEffort: input.reasoning_effort,
-              });
-        if (Result.isFailure(withEffort)) {
-          return yield* new BridgeError({ message: withEffort.failure });
-        }
-        modelSelection = withEffort.success;
+        modelSelection = yield* withEffort(config.providers, selection, input.reasoning_effort);
       }
       // Each change is its own command, in this order, so a failure leaves the earlier ones applied.
       const changes: Array<{
@@ -1745,6 +1700,13 @@ const make = Effect.gen(function* () {
           readonly threadId: ThreadId;
         }) => OrchestrationV2Command;
       }> = [];
+      // The server refuses the other marks while the thread is archived, and unarchive when it is not.
+      if (input.archived === false && thread.archivedAt !== null) {
+        changes.push({
+          field: "archived",
+          command: (common) => ({ ...common, type: "thread.unarchive" }),
+        });
+      }
       if (switching) {
         changes.push({
           field: "model",
@@ -1791,17 +1753,13 @@ const make = Effect.gen(function* () {
               : { ...common, type: "thread.unsettle", reason: "user" },
         });
       }
-      if (input.archived != null) {
-        const archived = input.archived;
+      if (input.archived === true) {
         changes.push({
           field: "archived",
-          command: (common) => ({
-            ...common,
-            type: archived ? "thread.archive" : "thread.unarchive",
-          }),
+          command: (common) => ({ ...common, type: "thread.archive" }),
         });
       }
-      if (changes.length === 0) {
+      if (changes.length === 0 && input.archived !== false) {
         return yield* new BridgeError({ message: "Pass at least one change." });
       }
       const changed: Array<string> = [];
@@ -1812,7 +1770,9 @@ const make = Effect.gen(function* () {
             Effect.mapError(
               (error) =>
                 new BridgeError({
-                  message: `${error.message} ${change.field} was not changed${changed.length > 0 ? `; already applied: ${changed.join(", ")}` : ""}.`,
+                  code: error.code,
+                  state: error.state,
+                  message: `${error.message} ${change.field} ${error.state === "unknown" ? "may not have been" : "was not"} changed${changed.length > 0 ? `; already applied: ${changed.join(", ")}` : ""}.`,
                 }),
             ),
           );
@@ -1824,7 +1784,15 @@ const make = Effect.gen(function* () {
         changed,
       });
       // The server resolves how marks interact, so report what it stored.
-      const updated = (yield* environment.thread(thread.id)).thread;
+      const stored =
+        changed.length === 0
+          ? projection
+          : yield* readBack(
+              environment,
+              thread.id,
+              `Session ${thread.id} was updated: ${changed.join(", ")}.`,
+            );
+      const updated = stored.thread;
       return {
         server_id: environment.id,
         session_id: thread.id,
@@ -1832,7 +1800,7 @@ const make = Effect.gen(function* () {
         agent: updated.modelSelection.instanceId,
         model: updated.modelSelection.model,
         reasoning_effort: selectedReasoningEffort(updated.modelSelection),
-        ...marksOf(updated),
+        ...marksOf(stored, yield* now),
         changed,
       };
     }),

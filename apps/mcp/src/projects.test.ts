@@ -27,7 +27,6 @@ import {
 } from "./testing.ts";
 import { BridgeToolkit } from "./tools.ts";
 
-const isBridgeError = Schema.is(BridgeError);
 const decodeProjectInput = Schema.decodeUnknownEffect(
   BridgeToolkit.tools.create_project.parametersSchema,
 );
@@ -37,10 +36,10 @@ function bridge(failure?: string, connectionFailure?: string) {
   const mutations: Array<ProjectMutation> = [];
   const launches: Array<OrchestrationV2ThreadLaunchInput> = [];
   const clones: Array<ProjectCloneStartInput> = [];
-  const save = (id: ProjectId, title: string, path: string) => {
-    if (failure) throw new BridgeError({ message: failure });
+  const save = Effect.fnUntraced(function* (id: ProjectId, title: string, path: string) {
+    if (failure) return yield* new BridgeError({ message: failure });
     if (projects.some((project) => project.workspaceRoot === path)) {
-      throw new BridgeError({
+      return yield* new BridgeError({
         message: "An active project already exists for this workspace root.",
       });
     }
@@ -55,7 +54,7 @@ function bridge(failure?: string, connectionFailure?: string) {
     };
     projects.push(project);
     return { ...project, deletedAt: null };
-  };
+  });
   const environment = fakeEnvironment({
     expiresAt: "2027-01-01T00:00:00.000Z",
     serverConfig: connectionFailure
@@ -69,23 +68,14 @@ function bridge(failure?: string, connectionFailure?: string) {
       archivedThreads: [],
     })),
     createProject: (mutation) =>
-      Effect.try({
-        try: () => {
-          const project = save(
-            mutation.projectId,
-            mutation.title,
-            mutation.workspaceRoot.replace("~", "/home/user"),
-          );
-          mutations.push(mutation);
-          return project;
-        },
-        catch: (error) =>
-          isBridgeError(error) ? error : new BridgeError({ message: String(error) }),
-      }),
+      save(
+        mutation.projectId,
+        mutation.title,
+        mutation.workspaceRoot.replace("~", "/home/user"),
+      ).pipe(Effect.tap(() => Effect.sync(() => mutations.push(mutation)))),
     cloneProject: (input) =>
-      Effect.try({
-        try: () => {
-          save(input.projectId, input.title, input.destinationPath);
+      save(input.projectId, input.title, input.destinationPath).pipe(
+        Effect.map(() => {
           clones.push(input);
           return {
             projectId: input.projectId,
@@ -93,10 +83,8 @@ function bridge(failure?: string, connectionFailure?: string) {
             remoteUrl: input.remoteUrl ?? "https://host/repo",
             repository: null,
           };
-        },
-        catch: (error) =>
-          isBridgeError(error) ? error : new BridgeError({ message: String(error) }),
-      }),
+        }),
+      ),
     launchThread: (input) =>
       Effect.sync(() => {
         launches.push(input);

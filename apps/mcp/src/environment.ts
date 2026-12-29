@@ -62,7 +62,7 @@ import * as RpcClient from "effect/rpc/RpcClient";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as Socket from "effect/socket/Socket";
 
-import { CLIENT_METADATA, support, tooOldMessage } from "./access.ts";
+import { CLIENT_METADATA, isUnsupported, support, unsupportedMessage } from "./access.ts";
 import { Registry, type ServerRecord } from "./registry.ts";
 
 const isBridgeError = Schema.is(BridgeError);
@@ -108,25 +108,44 @@ export const projectCreationFailure = (
       })
     : new BridgeError({ code: "project_unconfirmed", state: "unknown", message: unconfirmed });
 
-/** What the model reads when the server turns a command down. */
-const commandFailure = (serverId: string, command: OrchestrationV2Command) => {
+const commandSubject = (command: OrchestrationV2Command) => {
   switch (command.type) {
     case "message.dispatch":
-      return `T3 server "${serverId}" did not accept the message.`;
+      return "the message";
+    case "thread.stop":
     case "run.interrupt":
-      return `T3 server "${serverId}" did not accept the interruption.`;
+      return "the stop";
     case "queued-run.cancel":
-      return `T3 server "${serverId}" could not cancel a queued message.`;
+      return "the removal of a queued message";
     case "queued-run.edit":
     case "queued-run.reorder":
     case "queued-message.promote-to-steer":
-      return `T3 server "${serverId}" could not change the queued message.`;
+      return "the change to a queued message";
     case "runtime-request.respond":
-      return `T3 server "${serverId}" did not accept the response.`;
+      return "the response";
     default:
-      return `T3 server "${serverId}" did not accept the change to the session.`;
+      return "the change to the session";
   }
 };
+
+/**
+ * What the model reads when a command fails. Without the server's own refusal,
+ * as after a timeout or a dropped socket, the command may still have applied.
+ */
+export const commandFailure = (
+  serverId: string,
+  command: OrchestrationV2Command,
+  error: { readonly message: string },
+) =>
+  isActionError(error)
+    ? new BridgeError({
+        message: `T3 server "${serverId}" did not accept ${commandSubject(command)}. ${error.message}`,
+      })
+    : new BridgeError({
+        code: "command_unconfirmed",
+        state: "unknown",
+        message: `T3 server "${serverId}" did not confirm ${commandSubject(command)}, which may still have been applied. Call get_session_status before retrying.`,
+      });
 
 /**
  * One paired T3 server, reached the way any remote client reaches it.
@@ -185,10 +204,10 @@ const makeEnvironment = Effect.fn("makeEnvironment")(function* (entry: ServerRec
   const rpc = Effect.fn("rpc")(
     function* <A, E extends { readonly message: string }>(
       operation: string,
-      failureMessage: string,
+      /** What to report, or how to tell from the error whether the server refused. */
+      failure: string | ((error: { readonly message: string }) => BridgeError),
       use: (client: WsRpcProtocolClient) => Effect.Effect<A, E>,
       timeoutMs: number = REQUEST_TIMEOUT_MS,
-      projectCreation = false,
     ) {
       const socketUrl = new URL(
         yield* resolveRemoteWebSocketConnectionUrl({
@@ -230,16 +249,10 @@ const makeEnvironment = Effect.fn("makeEnvironment")(function* (entry: ServerRec
               error.message,
             );
           }
-          if (projectCreation) {
-            return fail(
-              operation,
-              projectCreationFailure(entry.id, error, failureMessage),
-              error.message,
-            );
-          }
+          if (typeof failure !== "string") return fail(operation, failure(error), error.message);
           return fail(
             operation,
-            isActionError(error) ? `${failureMessage} ${error.message}` : failureMessage,
+            isActionError(error) ? `${failure} ${error.message}` : failure,
             error.message,
           );
         }),
@@ -330,14 +343,27 @@ const makeEnvironment = Effect.fn("makeEnvironment")(function* (entry: ServerRec
   );
 
   const dispatch = (command: OrchestrationV2Command) =>
-    rpc(command.type, commandFailure(entry.id, command), (client) =>
-      client[ORCHESTRATION_V2_WS_METHODS.dispatchCommand](command),
+    rpc(
+      command.type,
+      (error) => commandFailure(entry.id, command, error),
+      (client) => client[ORCHESTRATION_V2_WS_METHODS.dispatchCommand](command),
     );
 
   /** Creates the thread and sends its first message; workspace preparation continues on the server. */
   const launchThread = (input: OrchestrationV2ThreadLaunchInput) =>
-    rpc("launch thread", `T3 server "${entry.id}" could not start the session.`, (client) =>
-      client[ORCHESTRATION_V2_WS_METHODS.launchThread](input),
+    rpc(
+      "launch thread",
+      (error) =>
+        isActionError(error)
+          ? new BridgeError({
+              message: `T3 server "${entry.id}" could not start the session. ${error.message}`,
+            })
+          : new BridgeError({
+              code: "session_unconfirmed",
+              state: "unknown",
+              message: `T3 server "${entry.id}" did not confirm whether it started the session. Call list_sessions before retrying.`,
+            }),
+      (client) => client[ORCHESTRATION_V2_WS_METHODS.launchThread](input),
     ).pipe(Effect.map((result) => result.projection));
 
   /**
@@ -445,15 +471,23 @@ const makeEnvironment = Effect.fn("makeEnvironment")(function* (entry: ServerRec
     createProject: (mutation: Extract<ProjectMutation, { readonly type: "project.create" }>) =>
       rpc(
         "create project",
-        `T3 server "${entry.id}" did not confirm whether it registered the project. Call list_projects before retrying.`,
+        (error) =>
+          projectCreationFailure(
+            entry.id,
+            error,
+            `T3 server "${entry.id}" did not confirm whether it registered the project. Call list_projects before retrying.`,
+          ),
         (client) => client[WS_METHODS.projectsMutate](mutation),
-        REQUEST_TIMEOUT_MS,
-        true,
       ),
     cloneProject: (input: ProjectCloneStartInput) =>
       rpc(
         "clone project",
-        `T3 server "${entry.id}" did not confirm whether it registered the project or started the clone into ${input.destinationPath}. Call list_projects before retrying; a registered project's clone may still be running.`,
+        (error) =>
+          projectCreationFailure(
+            entry.id,
+            error,
+            `T3 server "${entry.id}" did not confirm whether it registered the project or started the clone into ${input.destinationPath}. Call list_projects before retrying; a registered project's clone may still be running.`,
+          ),
         (client) =>
           cloneProjectAndWait(
             {
@@ -463,7 +497,6 @@ const makeEnvironment = Effect.fn("makeEnvironment")(function* (entry: ServerRec
             input,
           ),
         10 * 60_000,
-        true,
       ),
     usageSummary: (input: UsageSummaryInput) =>
       rpc(
@@ -532,8 +565,8 @@ export type T3Environment = Effect.Success<ReturnType<typeof makeEnvironment>>;
 
 /**
  * Paired servers, read from the registry on every call so admin edits apply
- * at once. A server too old for this bridge counts as disabled until it is
- * upgraded; the check runs per call, so the upgrade takes effect on the next one.
+ * at once. A server on another orchestration protocol counts as disabled until it
+ * or the bridge is updated; the check runs per call, so an updated server is back on the next one.
  */
 export class Environments extends Context.Service<
   Environments,
@@ -558,7 +591,7 @@ export const layer = Layer.effect(
             (server) =>
               serverSupport(server).pipe(
                 Effect.flatMap((supported) =>
-                  supported.status === "too_old"
+                  isUnsupported(supported)
                     ? Effect.succeed([])
                     : Effect.map(build(server), (built) => [built]),
                 ),
@@ -575,11 +608,11 @@ export const layer = Layer.effect(
             if (server?.enabled === true) {
               return serverSupport(server).pipe(
                 Effect.flatMap((supported) =>
-                  supported.status === "too_old"
+                  isUnsupported(supported)
                     ? Effect.fail(
                         new BridgeError({
-                          code: "server_too_old",
-                          message: tooOldMessage(server.id, supported.serverVersion),
+                          code: `server_${supported.status}`,
+                          message: unsupportedMessage(server.id, supported),
                         }),
                       )
                     : build(server),
@@ -589,6 +622,7 @@ export const layer = Layer.effect(
             const enabled = state.servers.filter((candidate) => candidate.enabled);
             return Effect.fail(
               new BridgeError({
+                ...(server === undefined ? { code: "unknown_server" } : {}),
                 message:
                   server === undefined
                     ? `Unknown server_id "${serverId}". Available servers: ${enabled.map((candidate) => candidate.id).join(", ") || "none"}.`

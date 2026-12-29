@@ -7,7 +7,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
@@ -152,6 +151,35 @@ describe("bridge listeners", () => {
       );
       expect(called.result.isError).toBe(true);
       expect(called.result.content[0]?.text).toContain("Unknown server_id");
+      const usageTools = decodeResponse(yield* request(4, "tools/list", {}));
+      expect(usageTools.result).toMatchObject({
+        tools: expect.arrayContaining([
+          expect.objectContaining({
+            name: "get_usage",
+            annotations: expect.objectContaining({ readOnlyHint: true, destructiveHint: false }),
+            inputSchema: expect.objectContaining({
+              required: expect.arrayContaining(["since_day", "until_day", "time_zone"]),
+            }),
+          }),
+        ]),
+      });
+      const usage = decodeResponse(
+        yield* request(5, "tools/call", {
+          name: "get_usage",
+          arguments: { since_day: "2026-09-01", until_day: "2026-09-30", time_zone: "UTC" },
+        }),
+      );
+      expect(usage.result).toMatchObject({
+        isError: false,
+        structuredContent: { totals: { totalTokens: 0 }, servers: [], groups: [] },
+      });
+      const invalid = decodeResponse(
+        yield* request(6, "tools/call", {
+          name: "get_usage",
+          arguments: { since_day: "2026-09-31", until_day: "2026-09-30", time_zone: "UTC" },
+        }),
+      );
+      expect(invalid.result).toMatchObject({ isError: true });
     }).pipe(
       Effect.scoped,
       Effect.provide(
@@ -165,93 +193,3 @@ describe("bridge listeners", () => {
     ),
   );
 });
-
-it.effect("discovers and calls get_usage through the MCP HTTP protocol", () =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const net = yield* NetService.NetService;
-    const mcpPort = yield* net.reserveLoopbackPort();
-    const adminPort = yield* net.reserveLoopbackPort();
-    const dataDir = yield* fileSystem.makeTempDirectoryScoped();
-    yield* Layer.build(
-      Server.layer({
-        dataDir,
-        mcp: { host: "127.0.0.1", port: mcpPort },
-        admin: { host: "127.0.0.1", port: adminPort },
-      }).pipe(Layer.provide(access)),
-    );
-    const endpoint = `http://127.0.0.1:${mcpPort}/mcp`;
-    const client = yield* HttpClient.HttpClient;
-    const initialized = yield* client.post(endpoint, {
-      headers: {
-        accept: "application/json, text/event-stream",
-        "cf-access-jwt-assertion": ASSERTION,
-      },
-      body: HttpBody.jsonUnsafe({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "initialize",
-        params: {
-          protocolVersion: "2025-06-18",
-          capabilities: {},
-          clientInfo: { name: "usage-test", version: "1" },
-        },
-      }),
-    });
-    expect(initialized.status).toBe(200);
-    yield* initialized.text;
-    const sessionId = initialized.headers["mcp-session-id"]!;
-    const call = Effect.fn("mcpTestCall")(function* (id: number, method: string, params: unknown) {
-      const response = yield* client.post(endpoint, {
-        headers: {
-          accept: "application/json, text/event-stream",
-          "cf-access-jwt-assertion": ASSERTION,
-          "mcp-session-id": sessionId,
-          "mcp-protocol-version": "2025-06-18",
-        },
-        body: HttpBody.jsonUnsafe({ jsonrpc: "2.0", id, method, params }),
-      });
-      expect(response.status).toBe(200);
-      const body = yield* response.text;
-      const data = body
-        .split("\n")
-        .find((line) => line.startsWith("data:"))
-        ?.slice(5)
-        .trim();
-      return decodeResponse(data ?? body);
-    });
-    const listed = yield* call(2, "tools/list", {});
-    expect(listed.result).toMatchObject({
-      tools: expect.arrayContaining([
-        expect.objectContaining({
-          name: "get_usage",
-          annotations: expect.objectContaining({ readOnlyHint: true, destructiveHint: false }),
-          inputSchema: expect.objectContaining({
-            required: expect.arrayContaining(["since_day", "until_day", "time_zone"]),
-          }),
-        }),
-      ]),
-    });
-    const usage = yield* call(3, "tools/call", {
-      name: "get_usage",
-      arguments: { since_day: "2026-09-01", until_day: "2026-09-30", time_zone: "UTC" },
-    });
-    expect(usage.result).toMatchObject({
-      isError: false,
-      structuredContent: { totals: { totalTokens: 0 }, servers: [], groups: [] },
-    });
-    const invalid = yield* call(4, "tools/call", {
-      name: "get_usage",
-      arguments: { since_day: "2026-09-31", until_day: "2026-09-30", time_zone: "UTC" },
-    });
-    expect(invalid.result).toMatchObject({ isError: true });
-    yield* client.del(endpoint, {
-      headers: { "cf-access-jwt-assertion": ASSERTION, "mcp-session-id": sessionId },
-    });
-  }).pipe(
-    Effect.scoped,
-    Effect.provide(
-      Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer, FetchHttpClient.layer),
-    ),
-  ),
-);

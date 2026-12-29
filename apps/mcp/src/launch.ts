@@ -1,15 +1,44 @@
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { truncate } from "@t3tools/shared/String";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 
 import { applyReasoningEffort, resolveModelSelection } from "./agents.ts";
 import { BridgeError, type T3Environment } from "./environment.ts";
 
+/** What a tool that starts a thread returns about it. */
+export const LaunchedSession = Schema.Struct({
+  server_id: Schema.String,
+  session_id: Schema.String,
+  project_id: Schema.String,
+  title: Schema.String,
+  agent: Schema.String,
+  model: Schema.String,
+  reasoning_effort: Schema.NullOr(Schema.String),
+  runtime_mode: Schema.String,
+  state: Schema.Literal("queued"),
+  next_step: Schema.String,
+});
+
 /** The placeholder title a new thread shows until the server generates one. */
-export const sessionTitle = (task: string) => {
-  const compact = task.replace(/\s+/g, " ").trim();
-  return compact.length <= 72 ? compact : `${compact.slice(0, 69).trimEnd()}...`;
-};
+export const sessionTitle = (task: string) => truncate(task.replace(/\s+/g, " "), 69);
+
+/** The resolved selection with the asked reasoning effort applied, or the reason either was refused. */
+export const withEffort = (
+  providers: ReadonlyArray<ServerProvider>,
+  selection: Result.Result<ModelSelection, string>,
+  reasoningEffort: string | null | undefined,
+) =>
+  Effect.fromResult(
+    reasoningEffort == null
+      ? selection
+      : Result.flatMap(selection, (resolved) =>
+          applyReasoningEffort({ providers, selection: resolved, reasoningEffort }),
+        ),
+  ).pipe(Effect.mapError((message) => new BridgeError({ message })));
 
 /** The project, model and permission mode a new thread starts with, as a new thread in the UI picks them. */
 export const resolveLaunch = Effect.fn("resolveLaunch")(function* (
@@ -42,23 +71,9 @@ export const resolveLaunch = Effect.fn("resolveLaunch")(function* (
     agent: input.agent ?? undefined,
     model: input.model ?? undefined,
   });
-  if (Result.isFailure(selection)) {
-    return yield* new BridgeError({ message: selection.failure });
-  }
-  const withEffort =
-    input.reasoningEffort == null
-      ? selection
-      : applyReasoningEffort({
-          providers: config.providers,
-          selection: selection.success,
-          reasoningEffort: input.reasoningEffort,
-        });
-  if (Result.isFailure(withEffort)) {
-    return yield* new BridgeError({ message: withEffort.failure });
-  }
   return {
     project,
-    modelSelection: withEffort.success,
+    modelSelection: yield* withEffort(config.providers, selection, input.reasoningEffort),
     runtimeMode: settings.defaultRuntimeMode,
   };
 });

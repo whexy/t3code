@@ -1,3 +1,5 @@
+import { isReasoningSelect } from "@t3tools/client-runtime/model-traits";
+import { formatSelectedEffort } from "@t3tools/client-runtime/state/thread-execution";
 import type { SelectProviderOptionDescriptor } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
@@ -5,23 +7,14 @@ import {
   type ServerProvider,
   type ServerProviderModel,
 } from "@t3tools/contracts/server";
-import { getProviderOptionCurrentValue, resolveSelectableModel } from "@t3tools/shared/model";
+import {
+  getProviderOptionCurrentValue,
+  resolveSelectableModel,
+  selectableProviderOptionChoices,
+} from "@t3tools/shared/model";
 import * as Result from "effect/Result";
 
-const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
-
-/**
- * Ids drivers give their reasoning effort select: Codex and Grok
- * `reasoningEffort`, Claude `effort`, Cursor `reasoning`, OpenCode `variant`.
- * The web settings page recognizes the same set. Other selects, such as
- * `contextWindow`, can come first, so position is not a signal.
- */
-const REASONING_EFFORT_OPTION_IDS: ReadonlySet<string> = new Set([
-  "reasoningEffort",
-  "effort",
-  "reasoning",
-  "variant",
-]);
+const normalize = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 const isSelectable = (provider: ServerProvider) =>
   provider.enabled && provider.installed && isProviderAvailable(provider);
@@ -75,8 +68,10 @@ function matchAgent(
       .filter((name) => name.length > 0);
   const exact = providers.filter((provider) => names(provider).includes(wanted));
   const byInstanceId = exact.filter((provider) => normalize(provider.instanceId) === wanted);
-  const loose = providers.filter((provider) =>
-    names(provider).some((name) => name.startsWith(wanted) || wanted.startsWith(name)),
+  const loose = providers.filter(
+    (provider) =>
+      wanted.length > 0 &&
+      names(provider).some((name) => name.startsWith(wanted) || wanted.startsWith(name)),
   );
   for (const candidates of [byInstanceId, exact, loose]) {
     if (candidates.length === 1) return Result.succeed(candidates[0]!);
@@ -107,6 +102,41 @@ function matchModel(provider: ServerProvider, query: string): string | null {
     if (candidates.length === 1) return candidates[0]!.slug;
   }
   return null;
+}
+
+/** Whether the query is a model's whole slug or name, not an alias or part of one ("haiku"). */
+function hasModelNamed(provider: ServerProvider, query: string): boolean {
+  const slug = matchModel(provider, query);
+  const wanted = query.trim().toLowerCase();
+  return provider.models.some(
+    (model) =>
+      model.slug === slug &&
+      (model.slug.toLowerCase() === wanted || model.name.toLowerCase() === wanted),
+  );
+}
+
+/**
+ * The agent to use when only a model is named. A full model name beats an earlier agent's
+ * partial match, except that the default agent keeps the same model it serves behind a prefix
+ * ("openai/gpt-5.5"). Agents that are not ready count only when no other agent matches.
+ */
+function matchModelOwner(
+  agents: ReadonlyArray<ServerProvider>,
+  defaultAgent: ServerProvider | undefined,
+  query: string,
+): ServerProvider | undefined {
+  const onDefault = defaultAgent === undefined ? null : matchModel(defaultAgent, query);
+  if (
+    onDefault !== null &&
+    normalize(onDefault.slice(onDefault.lastIndexOf("/") + 1)) === normalize(query)
+  ) {
+    return defaultAgent;
+  }
+  const preferred = agents.filter((agent) => agent === defaultAgent || agent.status === "ready");
+  const matchIn = (candidates: ReadonlyArray<ServerProvider>) =>
+    candidates.find((agent) => hasModelNamed(agent, query)) ??
+    candidates.find((agent) => matchModel(agent, query) !== null);
+  return matchIn(preferred) ?? matchIn(agents);
 }
 
 function modelList(provider: ServerProvider) {
@@ -146,11 +176,10 @@ export function resolveModelSelection(input: {
     if (Result.isFailure(matched)) return Result.fail(matched.failure);
     provider = matched.success;
   } else if (input.model !== undefined) {
-    const model = input.model;
-    const owner = readyFirst.find((candidate) => matchModel(candidate, model) !== null);
+    const owner = matchModelOwner(readyFirst, projectProvider, input.model);
     if (owner === undefined) {
       return Result.fail(
-        `No agent on this server has a model matching "${model}". Available agents: ${selectable.map(agentLabel).join(", ")}.`,
+        `No agent on this server has a model matching "${input.model}". Available agents: ${selectable.map(agentLabel).join(", ")}.`,
       );
     }
     provider = owner;
@@ -194,15 +223,10 @@ function reasoningEffortOptions(model: ServerProviderModel | undefined):
       readonly choices: SelectProviderOptionDescriptor["options"];
     } {
   if (model?.capabilities == null) return { support: "unknown" };
-  const descriptor = model.capabilities.optionDescriptors?.find(
-    (candidate): candidate is SelectProviderOptionDescriptor =>
-      candidate.type === "select" && REASONING_EFFORT_OPTION_IDS.has(candidate.id),
-  );
+  const descriptor = model.capabilities.optionDescriptors?.find(isReasoningSelect);
   // Prompt-injected values (Claude's ultrathink) are written into the
   // message by the composer; sent as an option they fall back to the default.
-  const choices =
-    descriptor?.options.filter((option) => !descriptor.promptInjectedValues?.includes(option.id)) ??
-    [];
+  const choices = descriptor === undefined ? [] : selectableProviderOptionChoices(descriptor);
   return descriptor === undefined || choices.length === 0
     ? { support: "not_configurable" }
     : { support: "configurable", descriptor, choices };
@@ -276,8 +300,5 @@ export function applyReasoningEffort(input: {
 
 /** The effort a session's model selection carries; null when it uses the model's default. */
 export function selectedReasoningEffort(selection: ModelSelection): string | null {
-  const option = selection.options?.find((candidate) =>
-    REASONING_EFFORT_OPTION_IDS.has(candidate.id),
-  );
-  return typeof option?.value === "string" ? option.value : null;
+  return formatSelectedEffort(selection);
 }

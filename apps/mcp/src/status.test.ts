@@ -49,11 +49,18 @@ describe("summarizeSession", () => {
           updatedAt: DateTime.makeUnsafe(at(6)),
         }),
         command("edit", "git diff", 5, { status: "failed" }),
+        command("denied", "rm -rf build", 5, {
+          status: "cancelled",
+          toolNonExecutionKind: "declined",
+        }),
+        command("stopped", "sleep 100", 5, { status: "interrupted" }),
       ],
     });
     const second = summarizeSession(later, { cursor: first.cursor, limit: 10 });
     expect(second.updates.map((update) => update.text)).toEqual([
       "Command run failed: git diff",
+      "Command run declined: rm -rf build",
+      "Command run interrupted: sleep 100",
       "Looking at the retry loop",
     ]);
     expect(summarizeSession(later, { cursor: second.cursor, limit: 10 }).updates).toEqual([]);
@@ -181,6 +188,8 @@ it("preserves complete approval details and warnings alongside actionable questi
           requestKind: "permission",
           appName: "Deploy",
           prompt: detail,
+          reason: "The staging deploy passed",
+          fullAccessOverride: "ask_rule",
           options: [{ decision: "accept", label: "Allow once", warning: "Production" }],
         }),
         questionItem("input-id", 4, [
@@ -212,6 +221,8 @@ it("preserves complete approval details and warnings alongside actionable questi
         kind: "permission",
         app_name: "Deploy",
         detail,
+        reason: "The staging deploy passed",
+        full_access_note: expect.stringContaining("ask rule"),
         options: [{ decision: "accept", label: "Allow once", warning: "Production" }],
       },
     ],
@@ -221,7 +232,6 @@ it("preserves complete approval details and warnings alongside actionable questi
         question_id: " native-id ",
         header: "Target",
         question: "Which target?",
-        options: ["Production"],
         choices: [{ label: "Production", value: " production-id ", description: "Live target" }],
         allow_custom_answer: false,
         multi_select: true,
@@ -231,7 +241,6 @@ it("preserves complete approval details and warnings alongside actionable questi
         question_id: "notes",
         header: "Notes",
         question: "Any notes?",
-        options: [],
         choices: [],
         allow_custom_answer: true,
         multi_select: false,

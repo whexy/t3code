@@ -37,7 +37,6 @@ const codex = provider("codex", {
   models: [model("gpt-5.5", "GPT-5.5", { isDefault: true }), model("gpt-5.4-mini", "GPT-5.4 Mini")],
 });
 const claude = provider("claudeAgent", {
-  driver: ProviderDriverKind.make("claudeAgent"),
   displayName: "Claude",
   models: [
     model("claude-opus-4-1", "Claude Opus 4.1", { isLegacy: true }),
@@ -97,9 +96,57 @@ describe("resolveModelSelection", () => {
     );
   });
 
+  it("prefers an exact slug over an earlier agent's partial match, unless that is the same model", () => {
+    const opencode = provider("opencode", {
+      models: [model("openai/gpt-5.5-mini", "Mini"), model("proxy/gpt-5.4-mini", "Proxied")],
+    });
+    const named = (projectDefault: ModelSelection | null, name: string) =>
+      resolveModelSelection({ providers: [opencode, codex], projectDefault, model: name });
+    const onOpencode = selection("opencode", "openai/gpt-5.5-mini");
+    expect(named(null, "gpt-5.5")).toEqual(Result.succeed(selection("codex", "gpt-5.5")));
+    expect(named(onOpencode, "gpt-5.5")).toEqual(Result.succeed(selection("codex", "gpt-5.5")));
+    expect(named(onOpencode, "gpt-5.4-mini")).toEqual(
+      Result.succeed(selection("opencode", "proxy/gpt-5.4-mini")),
+    );
+  });
+
+  it("keeps a spoken model name on the default agent when another agent has it as an alias", () => {
+    const opencode = provider("opencode", {
+      models: [model("proxy/claude-haiku-5-5", "Proxied Haiku")],
+    });
+    const aliased = provider("claudeAgent", {
+      models: [model("claude-haiku-5-5", "Claude Haiku 5.5", { aliases: ["haiku"] })],
+    });
+    const onOpencode = selection("opencode", "proxy/claude-haiku-5-5");
+    expect(
+      resolveModelSelection({
+        providers: [aliased, opencode],
+        projectDefault: onOpencode,
+        model: "haiku",
+      }),
+    ).toEqual(Result.succeed(onOpencode));
+  });
+
+  it("prefers a ready agent's partial match over an exact slug on an agent that is not ready", () => {
+    const signedOut = provider("codex", { ...codex, status: "error" });
+    const opencode = provider("opencode", { models: [model("openai/gpt-5.5", "Proxied")] });
+    const named = (name: string) =>
+      resolveModelSelection({
+        providers: [signedOut, opencode, claude],
+        projectDefault: selection("claudeAgent", "claude-sonnet-4-6"),
+        model: name,
+      });
+    expect(named("gpt-5.5")).toEqual(Result.succeed(selection("opencode", "openai/gpt-5.5")));
+    expect(named("gpt-5.4-mini")).toEqual(Result.succeed(selection("codex", "gpt-5.4-mini")));
+  });
+
   it("explains an unknown agent or model with the valid choices", () => {
     const agent = resolve({ projectDefault: null, agent: "gemini" });
     expect(Result.isFailure(agent) && agent.failure).toContain("codex (Codex)");
+    for (const name of ["克劳德", "---"]) {
+      const only = resolveModelSelection({ providers: [codex], projectDefault: null, agent: name });
+      expect(Result.isFailure(only) && only.failure).toContain("No agent matches");
+    }
     const unknownModel = resolve({ projectDefault: null, agent: "codex", model: "o9" });
     expect(Result.isFailure(unknownModel) && unknownModel.failure).toContain(
       "gpt-5.5, gpt-5.4-mini",
@@ -133,7 +180,6 @@ describe("summarizeAgents", () => {
       provider("opencode", { models: slugs.map((slug) => model(slug, slug)) }),
     ]);
     expect(summary?.models.map((entry) => entry.model)).toEqual(slugs);
-    expect(summary).not.toHaveProperty("more_models");
   });
 });
 
@@ -210,7 +256,20 @@ const capable = [
     ],
   }),
   provider("antigravity", {
-    models: [model("antigravity-default", "Default", withOptions())],
+    models: [
+      model("antigravity-default", "Default", withOptions()),
+      model(
+        "gemini-4-neon",
+        "Gemini 4 Neon",
+        withOptions({
+          id: "thought_level",
+          label: "Thinking",
+          type: "select",
+          role: "reasoning",
+          options: levels("low", "high"),
+        }),
+      ),
+    ],
   }),
 ];
 
@@ -297,6 +356,12 @@ describe("applyReasoningEffort", () => {
         options: [{ id: "effort", value: "ultracode" }],
       }),
     );
+    expect(effortOf(selection("antigravity", "gemini-4-neon"), "high")).toEqual(
+      Result.succeed({
+        ...selection("antigravity", "gemini-4-neon"),
+        options: [{ id: "thought_level", value: "high" }],
+      }),
+    );
   });
 
   it("accepts spoken forms of a supported level", () => {
@@ -343,6 +408,12 @@ describe("selectedReasoningEffort", () => {
       selectedReasoningEffort({
         ...selection("opencode", "openai/gpt-5"),
         options: [{ id: "variant", value: "high" }],
+      }),
+    ).toBe("high");
+    expect(
+      selectedReasoningEffort({
+        ...selection("pi", "pi-model"),
+        options: [{ id: "thinking", value: "high" }],
       }),
     ).toBe("high");
     expect(selectedReasoningEffort(selection("codex", "gpt-6-astra"))).toBeNull();

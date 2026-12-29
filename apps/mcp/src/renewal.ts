@@ -19,41 +19,59 @@ const REQUEST_TIMEOUT_MS = 10_000;
 // only shows once renewal has failed for a few days.
 const RENEW_WITHIN = Duration.days(10);
 const CHECK_EVERY = Duration.hours(6);
+// Revoking a session closes its sockets. Tool calls started with the old token may hold one for
+// ten minutes, while a worktree or a clone is prepared.
+const REVOKE_AFTER = Duration.minutes(15);
+
+/** A session cannot revoke itself, so another session of the bridge on the same server does. */
+const revokeSession = Effect.fn("Renewal.revokeSession")(
+  function* (server: ServerRecord, tokens: { readonly revoke: string; readonly using: string }) {
+    const { sessionId } = yield* fetchRemoteSessionState({
+      httpBaseUrl: server.url,
+      bearerToken: tokens.revoke,
+      timeoutMs: REQUEST_TIMEOUT_MS,
+    });
+    if (sessionId === undefined) return;
+    const client = yield* makeEnvironmentHttpApiGroupClient(server.url, "auth");
+    yield* executeEnvironmentHttpRequest(
+      environmentEndpointUrl(server.url, "/api/auth/clients/revoke"),
+      REQUEST_TIMEOUT_MS,
+      client.revokeClient({
+        headers: { authorization: `Bearer ${tokens.using}` },
+        payload: { sessionId },
+      }),
+    );
+  },
+  (effect, server) =>
+    Effect.catch(effect, (error) =>
+      Effect.logWarning("Could not revoke a session the bridge no longer needs", {
+        server: server.id,
+        detail: error.message,
+      }),
+    ),
+);
 
 /**
  * Host sessions renew only when bound to a DPoP key, which the bridge does not hold. It pairs
- * itself again instead: its token mints a pairing link, the link pairs a new session with the
- * same permissions, and the new token revokes the old session so Connections lists one bridge.
+ * itself again instead: its token mints a pairing link, and the link pairs a new session with the
+ * same permissions. One of the two sessions is then revoked, so Connections lists one bridge.
  */
 export const renewServer = Effect.fn("Renewal.renewServer")(function* (server: ServerRecord) {
   const registry = yield* Registry;
-  const previous = yield* fetchRemoteSessionState({
-    httpBaseUrl: server.url,
-    bearerToken: server.token,
-    timeoutMs: REQUEST_TIMEOUT_MS,
-  });
   const minted = yield* FleetPairing.mintHostPairingUrl({
     httpBaseUrl: server.url,
     bearerToken: server.token,
   });
   const pairing = yield* pair(minted.pairingUrl);
-  yield* registry.update((state) => repairServer(state, server.id, pairing));
-  if (previous.sessionId === undefined) return;
-  const client = yield* makeEnvironmentHttpApiGroupClient(server.url, "auth");
-  yield* executeEnvironmentHttpRequest(
-    environmentEndpointUrl(server.url, "/api/auth/clients/revoke"),
-    REQUEST_TIMEOUT_MS,
-    client.revokeClient({
-      headers: { authorization: `Bearer ${pairing.token}` },
-      payload: { sessionId: previous.sessionId },
-    }),
-  ).pipe(
-    Effect.catch((error) =>
-      Effect.logWarning("Could not revoke the bridge's previous session", {
-        server: server.id,
-        detail: error.message,
-      }),
-    ),
+  yield* registry
+    .update((state) => repairServer(state, server.id, pairing))
+    .pipe(
+      Effect.tapError(() => revokeSession(server, { revoke: pairing.token, using: server.token })),
+    );
+  yield* Effect.logInfo("Renewed the bridge's token", { server: server.id });
+  // `ensuring` revokes at once when the bridge shuts down, which ends those calls anyway.
+  yield* Effect.sleep(REVOKE_AFTER).pipe(
+    Effect.ensuring(revokeSession(server, { revoke: server.token, using: pairing.token })),
   );
 });
 
@@ -67,7 +85,6 @@ const renewDue = Effect.gen(function* () {
     due,
     (server) =>
       renewServer(server).pipe(
-        Effect.tap(() => Effect.logInfo("Renewed the bridge's token", { server: server.id })),
         Effect.catch((error) =>
           Effect.logWarning("Could not renew the bridge's token", {
             server: server.id,

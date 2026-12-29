@@ -1,5 +1,6 @@
 import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import type * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -14,6 +15,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as HttpClient from "effect/http/HttpClient";
+import type * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import { callbackUrlProblem, layerCallbackHttp } from "./callbackAddress.ts";
@@ -138,6 +140,14 @@ const classify = (status: number) =>
       ? ("retry" as const)
       : ("refused" as const);
 
+/** Leaves out the error's own message: it holds the URL, which can carry the receiver's secret. */
+const failureReason = (error: Cause.TimeoutError | HttpClientError.HttpClientError): string => {
+  if (error._tag === "TimeoutError") return "timed out";
+  const cause = error.cause as NodeJS.ErrnoException | undefined;
+  // Node leaves the message empty when every address of a name failed.
+  return cause?.message || cause?.code || error.reason._tag;
+};
+
 /** Callbacks live in `<dataDir>/callbacks.json`, readable only by its owner, and resume on start. */
 export const make = Effect.fn("SessionCallbacks.make")(function* (options: {
   readonly dataDir: string;
@@ -223,7 +233,11 @@ export const make = Effect.fn("SessionCallbacks.make")(function* (options: {
         return { ...base, status } satisfies CallbackEvent;
       }
       if (outcome._tag === "Failure") {
-        if (expired) return { ...base, error: outcome.failure.message } satisfies CallbackEvent;
+        // Only removing the server or changing its id does this, so waiting would not help.
+        const gone = outcome.failure.code === "unknown_server";
+        if (expired || gone) {
+          return { ...base, error: outcome.failure.message } satisfies CallbackEvent;
+        }
         yield* Effect.logWarning(
           `A session callback could not watch ${record.serverId}; retrying.`,
           outcome.failure.message,
@@ -247,38 +261,48 @@ export const make = Effect.fn("SessionCallbacks.make")(function* (options: {
         Effect.timeout(POST_TIMEOUT),
         Effect.map((response) => ({
           delivery: classify(response.status),
-          status: response.status as number | undefined,
+          reason: `HTTP ${response.status}`,
           retryAfter: response.headers["retry-after"],
         })),
-        Effect.orElseSucceed(() => ({
-          delivery: "retry" as const,
-          status: undefined,
-          retryAfter: undefined,
-        })),
+        Effect.catch((error) =>
+          Effect.succeed({
+            delivery: "retry" as const,
+            reason: failureReason(error),
+            retryAfter: undefined,
+          }),
+        ),
       );
 
   const deliver = Effect.fn("SessionCallbacks.deliver")(function* (
     record: StoredCallback,
     event: CallbackEvent,
   ) {
-    const firstAttemptAt = yield* Clock.currentTimeMillis;
+    const endedAt = Date.parse(event.occurred_at);
+    const name = `Session callback ${record.id} for ${record.serverId}`;
     for (let attempt = 0; ; attempt++) {
       const sent = yield* post(record, event);
       if (sent.delivery === "delivered") return;
       if (sent.delivery === "refused") {
         return yield* Effect.logWarning(
-          `A session callback was refused with HTTP ${sent.status}; it will not be sent again.`,
+          `${name} was refused with ${sent.reason}; it will not be sent again.`,
         );
       }
       const now = yield* Clock.currentTimeMillis;
       const delay = Math.min(
         MAX_RETRY_DELAY_MS,
-        retryAfterMs(sent.retryAfter, now) ??
+        Math.max(
           RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)]!,
+          retryAfterMs(sent.retryAfter, now) ?? 0,
+        ),
       );
-      if (now + delay - firstAttemptAt > RETRY_WINDOW_MS) {
-        return yield* Effect.logWarning("A session callback was not delivered within a day.");
+      if (now + delay - endedAt > RETRY_WINDOW_MS) {
+        return yield* Effect.logWarning(
+          `${name} was not delivered within a day; the last attempt failed: ${sent.reason}`,
+        );
       }
+      yield* Effect.logWarning(
+        `${name} was not delivered; retrying in ${delay / 1_000} s: ${sent.reason}`,
+      );
       yield* Effect.sleep(Duration.millis(delay));
     }
   });
