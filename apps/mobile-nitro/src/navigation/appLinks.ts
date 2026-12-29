@@ -161,6 +161,7 @@ const SETTINGS_PAGES: Readonly<Record<string, SettingsLinkScreen>> = {
   environments: { name: "Environments" },
   access: { name: "Access" },
   "environment-new": { name: "AddEnvironment" },
+  "pair-device": { name: "PairDevice" },
   notifications: { name: "Notifications" },
   appearance: { name: "Appearance" },
   "thread-rows": { name: "ThreadRows" },

@@ -216,6 +216,7 @@ vi.mock("react", () => ({
 vi.mock("../components/Sidebar.logic", () => ({
   orderItemsByPreferredIds: ({ items }: { items: unknown[] }) => items,
 }));
+vi.mock("../components/ui/toast", () => ({}));
 vi.mock("../composerDraftStore", () => {
   const useComposerDraftStore = Object.assign(() => null, {
     getState: () => testState.draftStore,
@@ -283,6 +284,10 @@ import {
   addPreparingComposerImages,
   cancelPreparingComposerImages,
 } from "../components/chat/preparingComposerImages";
+import {
+  openSuperThreadDraft,
+  superThreadDraftBootstrap,
+} from "../components/superThread/superThreadDrafts";
 import { readPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
 import { resolveDefaultProjectRef, useNewThreadHandler } from "./useHandleNewThread";
 
@@ -369,6 +374,22 @@ describe("useNewThreadHandler", () => {
       "draft-open",
       "Read the playbook. ",
     );
+  });
+});
+
+describe("useNewThreadHandler with an abandoned super thread draft", () => {
+  it("reopens it as an ordinary draft", async () => {
+    testState.reset(null);
+    const draftId = "draft-open";
+    testState.openEmptyDraft(draftId);
+    const projectRef = { environmentId: "environment-ssh", projectId: "project-remote" } as never;
+
+    await openSuperThreadDraft(projectRef, useNewThreadHandler());
+    expect(superThreadDraftBootstrap(draftId as never)).toEqual({ superThread: true });
+
+    const opened = await useNewThreadHandler()(projectRef);
+    expect(opened?.draftId).toBe(draftId);
+    expect(superThreadDraftBootstrap(draftId as never)).toEqual({});
   });
 });
 

@@ -53,14 +53,17 @@ function Mark({ className }: { readonly className: string }) {
       viewBox={MARK_BOX}
       preserveAspectRatio="xMinYMax meet"
       aria-hidden="true"
-      className={cn("block h-[clamp(132px,33vh,420px)] w-auto max-w-full fill-current", className)}
+      className={cn(
+        "block h-[clamp(132px,33vh,420px)] w-auto max-w-full fill-current sm:h-[clamp(132px,min(33vh,22vw),420px)]",
+        className,
+      )}
     >
       <path d={T3_WORDMARK_PATH} />
     </svg>
   );
 }
 
-/** The first slide: a sentence, the T3 on its own reflection, and what to do next. */
+/** The first slide: a sentence, the W4 on its own reflection, and what to do next. */
 function StartSlide({
   title,
   machines,
@@ -95,7 +98,7 @@ function StartSlide({
         {title}
       </h1>
       <div className="absolute inset-x-0 bottom-[32vh] flex items-end justify-between gap-8 overflow-hidden px-[inherit]">
-        <Mark className="wr-mark text-[#3B1A9E]" />
+        <Mark className="wr-mark shrink-0 text-[#3B1A9E]" />
         <div className="hidden max-h-[36vh] overflow-y-auto pb-5 text-right sm:block">
           {machines}
         </div>

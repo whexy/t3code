@@ -337,6 +337,8 @@ export type SettingsRoutes = {
   PairingLink: { readonly environmentId: EnvironmentId };
   /** `pairingUrl` (from a pairing link) fills in the address and code. */
   AddEnvironment: { readonly pairingUrl?: string; readonly mode?: "direct" } | undefined;
+  /** Codes that pair another device with every environment here. */
+  PairDevice: undefined;
   Notifications: undefined;
   General: undefined;
   Language: undefined;

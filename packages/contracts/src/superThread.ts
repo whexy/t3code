@@ -42,11 +42,22 @@ export const SuperThreadMemberRun = Schema.Struct({
 });
 export type SuperThreadMemberRun = typeof SuperThreadMemberRun.Type;
 
-/** What a member's run did that wakes its super thread; `stopped` only ends a follow. */
+/** A followed run, marked while it waits for the person. */
+export const SuperThreadFollowedRun = Schema.Struct({
+  ...SuperThreadMemberRun.fields,
+  waiting: Schema.optionalKey(Schema.Literal(true)),
+});
+export type SuperThreadFollowedRun = typeof SuperThreadFollowedRun.Type;
+
+/**
+ * What a member's run did that wakes its super thread. `stopped` only ends a follow, and `resumed`
+ * only says a followed run no longer waits for the person.
+ */
 export const SuperThreadMemberOutcome = Schema.Literals([
   "completed",
   "failed",
   "waiting",
+  "resumed",
   "stopped",
 ]);
 export type SuperThreadMemberOutcome = typeof SuperThreadMemberOutcome.Type;
@@ -183,10 +194,7 @@ export type SuperThreadAlarm = typeof SuperThreadAlarm.Type;
 
 /** Present only while this thread coordinates its group. Its members are its group's threads. */
 export const SuperThreadState = Schema.Struct({
-  /**
-   * Members recorded before super threads used thread groups, which only their migration reads;
-   * empty once migrated. Clients from before then require the key.
-   */
+  /** Always empty: clients from before super threads used thread groups require the key. */
   members: Schema.Array(SuperThreadMember).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   /** Absent until the agent draws one. */
   map: Schema.optionalKey(SuperThreadMap),
@@ -196,7 +204,7 @@ export const SuperThreadState = Schema.Struct({
    * Runs it started or inherited on members in linked environments, followed until they end, so a restart
    * here still wakes it for them.
    */
-  following: Schema.optionalKey(Schema.Array(SuperThreadMemberRun)),
+  following: Schema.optionalKey(Schema.Array(SuperThreadFollowedRun)),
   /** Absent while no alarm is set. */
   alarm: Schema.optionalKey(SuperThreadAlarm),
 });
@@ -207,7 +215,6 @@ export type SuperThreadState = typeof SuperThreadState.Type;
  * shows; the map rides on thread detail.
  */
 export const SuperThreadShellState = Schema.Struct({
-  /** Always empty: clients from before super threads used thread groups require the key. */
   members: SuperThreadState.fields.members,
   alarm: SuperThreadState.fields.alarm,
 });
@@ -215,12 +222,6 @@ export type SuperThreadShellState = typeof SuperThreadShellState.Type;
 
 /** Server-only commands. Each refuses a thread that is not a super thread. */
 export const SuperThreadInternalCommand = Schema.Union([
-  /** Empties the members recorded before super threads used thread groups, once they joined it. */
-  Schema.Struct({
-    type: Schema.Literal("super_thread.members.migrated"),
-    commandId: CommandId,
-    threadId: ThreadId,
-  }),
   Schema.Struct({
     type: Schema.Literal("super_thread.launch.pending"),
     commandId: CommandId,

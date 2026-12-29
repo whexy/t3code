@@ -154,11 +154,12 @@ function BottomBarItem({
   readonly readings: BottomBarReadings;
 }) {
   const gt = useGT();
-  const hint = useBottomBarItemHint()(item, readings);
+  const reading = useBottomBarItemHint()(item, readings);
   const { limits, usage, speed, now, layout } = readings;
   const poolId = bottomBarPoolId(item);
   // The source stopped answering, so the number is an old one.
   const stale = item === "speed" ? false : isStale(poolId === null ? usage : limits);
+  const hint = stale ? `${reading} · ${gt`Out of date`}` : reading;
   return (
     <Popover>
       <SharedTooltipTrigger
@@ -167,7 +168,7 @@ function BottomBarItem({
       >
         <PopoverTrigger render={<Button size="xs" variant="ghost-muted" aria-label={hint} />}>
           <BottomBarItemFace item={item} readings={readings} />
-          {stale ? <TriangleAlertIcon role="img" aria-label={gt`Out of date`} /> : null}
+          {stale ? <TriangleAlertIcon aria-hidden /> : null}
         </PopoverTrigger>
       </SharedTooltipTrigger>
       <PopoverPopup

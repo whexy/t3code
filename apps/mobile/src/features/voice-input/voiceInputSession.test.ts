@@ -37,6 +37,7 @@ function createSession(
       | "releaseRecording"
       | "sampleRecording"
       | "cleanUpTranscript"
+      | "onPreviewRecovered"
     >
   >,
 ) {
@@ -556,4 +557,45 @@ describe("global voice input", () => {
     expect(transcribe).toHaveBeenCalledTimes(2);
     expect(commit).toHaveBeenCalledOnce();
   });
+
+  it.each(["recording", "finishing", "disconnected"] as const)(
+    "keeps the live text of a stream that ends early without sending it (%s)",
+    async (when) => {
+      const onPreviewRecovered = vi.fn();
+      const { session, prepare } = createSession({ onPreviewRecovered });
+      const finish = Promise.withResolvers<string>();
+      prepare.mockResolvedValueOnce({
+        locale: "en-US",
+        transcribe: async () => "",
+        streaming: { finish: () => finish.promise },
+      });
+      const commit = vi.fn();
+      const send = vi.fn();
+      await session.start(createVoiceInputTarget("draft", () => "", commit, { start: 0, end: 0 }));
+      expect(session.keepTextAfterDisconnect()).toBe(false);
+      session.showPreview({ committed: "one minute", tentative: " of speech " });
+      const idle = new Promise<void>((resolve) =>
+        session.subscribe(() => {
+          if (session.getSnapshot().state.phase === "idle") resolve();
+        }),
+      );
+      if (when === "recording") {
+        void session.controller.interruptRecording({ message: "The voice connection closed." });
+      } else if (when === "disconnected") {
+        expect(session.keepTextAfterDisconnect()).toBe(true);
+      } else {
+        session.queueSend("draft", send);
+        finish.reject(new Error("The voice connection closed."));
+      }
+      await idle;
+      expect(commit).toHaveBeenCalledWith(
+        "one minute of speech",
+        { start: 20, end: 20 },
+        expect.any(Function),
+      );
+      expect(onPreviewRecovered).toHaveBeenCalledOnce();
+      expect(send).not.toHaveBeenCalled();
+      expect(session.getSnapshot().preview).toBeNull();
+    },
+  );
 });

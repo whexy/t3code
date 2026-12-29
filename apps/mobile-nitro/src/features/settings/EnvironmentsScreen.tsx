@@ -18,6 +18,7 @@ import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { CloudEnvironmentRows, ConnectionEnvironmentRow } from "./EnvironmentRows.tsx";
+import { PairDeviceRow } from "./PairDeviceScreen.tsx";
 
 /** apps/mobile's Environments page: this device's environments, then T3 Connect's. */
 export function EnvironmentsScreen() {
@@ -158,6 +159,7 @@ export function EnvironmentsScreen() {
             renderCard("local", local)
           )
         ) : null}
+        <PairDeviceRow key="pair-device" />
         <CloudEnvironmentRows key="cloud" connected={cloud} onOpenEnvironment={open} />
       </ScrollPage>
     </View>

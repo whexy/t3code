@@ -22,17 +22,7 @@ const SuperThreadMemberItem = memo(function SuperThreadMemberItem(props: {
   const { environmentId, threadId } = props.member;
   const shell = useQuietThreadShell(scopeThreadRef(environmentId, threadId));
   const environment = props.environmentLabelById.get(environmentId);
-  if (shell === null || shell.deletedAt !== null) {
-    return (
-      <li className="list-none px-2.5 py-1.5 text-xs text-muted-foreground">
-        {shell === null
-          ? environment === undefined
-            ? gt`A thread on another environment that this client can't reach right now`
-            : gt`A thread on ${{ environment }} that this client can't reach right now`
-          : gt`A deleted thread`}
-      </li>
-    );
-  }
+  if (shell === null) return null;
   const project = props.projectDisplayNameByKey.get(`${shell.environmentId}:${shell.projectId}`);
   return (
     <li className="list-none">

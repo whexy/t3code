@@ -14,12 +14,10 @@ const DEV_RUNNING = {
   isEmbeddedLaunch: false,
   isEmergencyLaunch: false,
   updateId: "dev-1",
-  createdAt: new Date("2026-11-10T00:00:00Z"),
   manifest: { metadata: { gitCommit: "0123456789abcdef" } },
 };
 const DEV_DOWNLOADED = {
   updateId: "dev-2",
-  createdAt: new Date("2026-11-12T00:00:00Z"),
   manifest: { metadata: { gitCommit: "fedcba9876543210" } },
 };
 
@@ -72,7 +70,7 @@ describe("deriveDevUpdatesState", () => {
     },
     {
       name: "rollback download has no update id",
-      input: snapshot({ enabled: true, downloaded: { createdAt: new Date(0) } }),
+      input: snapshot({ enabled: true, downloaded: {} }),
       running: null,
       pending: null,
       reload: false,

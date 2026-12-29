@@ -5,6 +5,8 @@ import * as Schema from "effect/Schema";
 import { writeFileAtomically } from "../../lib/atomic-file";
 import { SerializedAsyncQueue } from "../../lib/serialized-async-queue";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { restoredNewTaskDraftKey } from "../../state/new-task-draft-key";
+import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 
 /**
  * Drafts opened as super threads, and the threads they became until delivered. Kept apart from
@@ -17,8 +19,8 @@ const SuperThreadCreations = Schema.Struct({
 });
 type SuperThreadCreations = typeof SuperThreadCreations.Type;
 
-// Drafts and queued creations are short-lived, so a handful of the newest marks is enough.
-const KEPT = 20;
+// Marks outlive the drafts and creations they were for, so only the newest are kept.
+const KEPT = 50;
 const EMPTY: SuperThreadCreations = { draftKeys: [], threadIds: [] };
 const decode = Schema.decodeUnknownSync(Schema.fromJsonString(SuperThreadCreations));
 
@@ -43,9 +45,6 @@ function load(): Promise<SuperThreadCreations> {
       const file = await creationsFile();
       if (file.exists) stored = decode(await file.text());
     } catch {}
-    // A mark written while the file was being read is newer than the file.
-    const raced = appAtomRegistry.get(creationsAtom);
-    if (raced !== null) return raced;
     appAtomRegistry.set(creationsAtom, stored);
     return stored;
   })();
@@ -70,12 +69,21 @@ export function markSuperThreadDraft(draftKey: string): Promise<void> {
   return update((current) => ({ ...current, draftKeys: prepend(current.draftKeys, draftKey) }));
 }
 
-/** Called before a draft's creation is queued, so delivery sees the mark. */
-export async function recordSuperThreadCreation(draftKey: string, threadId: string) {
+/**
+ * Called before a draft's creation is queued, so delivery sees the mark. The draft stays marked in
+ * case queuing fails, and so is the one a refused creation is restored to.
+ */
+export async function recordSuperThreadCreation(
+  draftKey: string,
+  message: Pick<QueuedThreadMessage, "threadId" | "messageId">,
+) {
   if (!(await load()).draftKeys.includes(draftKey)) return;
   await update((current) => ({
-    draftKeys: current.draftKeys.filter((entry) => entry !== draftKey),
-    threadIds: prepend(current.threadIds, threadId),
+    draftKeys: prepend(
+      prepend(current.draftKeys, draftKey),
+      restoredNewTaskDraftKey(message.messageId),
+    ),
+    threadIds: prepend(current.threadIds, message.threadId),
   }));
 }
 

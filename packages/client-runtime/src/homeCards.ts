@@ -207,14 +207,15 @@ export function homeUsageChart(usage: HomeUsage): {
         ]),
   ];
   const peak = roundPeak(Math.max(0, ...rows.flatMap((row) => row.tokens)));
-  const lastDay = Math.max(1, usage.days.length - 1);
+  // A lone day has no neighbor to draw a line to, so its value runs across the whole chart.
+  const plotted = usage.days.length === 1 ? [0, 0] : usage.days.map((_, day) => day);
   return {
     peak,
     series: rows.map(({ label, tokens }) => ({
       label,
       tokens,
-      points: usage.days.map((_, day) => ({
-        x: day / lastDay,
+      points: plotted.map((day, index) => ({
+        x: index / (plotted.length - 1),
         y: peak === 0 ? 0 : (tokens[day] ?? 0) / peak,
       })),
     })),

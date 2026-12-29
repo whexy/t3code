@@ -1,6 +1,16 @@
 import { isManagedSettingPath, type ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
-import type { ServerSettingsPatch } from "@t3tools/contracts/settings";
+import type { CloudSpeechWhisperEndpoint, ServerSettingsPatch } from "@t3tools/contracts/settings";
+import {
+  CloudSpeechWhisperModel,
+  CloudSpeechWhisperStreamingUrl,
+  CloudSpeechWhisperUrl,
+} from "@t3tools/contracts/speech";
+import * as Schema from "effect/Schema";
 import { mSource, msg, type M } from "gt-i18n";
+
+const isUrl = Schema.is(CloudSpeechWhisperUrl);
+const isStreamingUrl = Schema.is(CloudSpeechWhisperStreamingUrl);
+const isModel = Schema.is(CloudSpeechWhisperModel);
 
 type WhisperEndpointPatch = NonNullable<ServerSettingsPatch["cloudSpeechWhisper"]>;
 export type WhisperEndpointLocks = Readonly<Record<keyof WhisperEndpointPatch, string | undefined>>;
@@ -26,5 +36,31 @@ export function unlockedWhisperEndpointPatch(
     ...(locks.url === undefined && url !== undefined ? { url } : {}),
     ...(locks.model === undefined && model !== undefined ? { model } : {}),
     ...(locks.streamingUrl === undefined && streamingUrl !== undefined ? { streamingUrl } : {}),
+  };
+}
+
+/** What the typed endpoint fields amount to: which are wrong, and what saving them writes. */
+export function whisperEndpointForm(
+  saved: CloudSpeechWhisperEndpoint,
+  typed: CloudSpeechWhisperEndpoint,
+  locks: WhisperEndpointLocks,
+) {
+  const next = {
+    url: typed.url.trim(),
+    model: typed.model.trim(),
+    streamingUrl: typed.streamingUrl.trim(),
+  };
+  // An empty URL cannot be saved, but nothing typed yet is no mistake to point at.
+  const urlInvalid = next.url !== "" && !isUrl(next.url);
+  const streamingUrlInvalid = !isStreamingUrl(next.streamingUrl);
+  return {
+    urlInvalid,
+    streamingUrlInvalid,
+    valid: next.url !== "" && !urlInvalid && !streamingUrlInvalid && isModel(next.model),
+    changed:
+      next.url !== saved.url ||
+      next.model !== saved.model ||
+      next.streamingUrl !== saved.streamingUrl,
+    patch: unlockedWhisperEndpointPatch(locks, next),
   };
 }

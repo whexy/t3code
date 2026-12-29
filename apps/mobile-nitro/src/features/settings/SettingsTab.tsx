@@ -41,6 +41,7 @@ import { UsageSourceFormScreen, UsageSourceScreen } from "./UsageSourceScreens.t
 import { McpServerScreen, McpServerVariableScreen } from "./McpServerScreen.tsx";
 import { NavigationTabsScreen } from "./NavigationTabsScreen.tsx";
 import { NotificationsScreen } from "./NotificationsScreen.tsx";
+import { PairDeviceScreen } from "./PairDeviceScreen.tsx";
 import { PairingLinkScreen } from "./PairingLinkScreen.tsx";
 import { ChatScreen, GeneralScreen, KeyboardScreen, LanguageScreen } from "./PreferencePages.tsx";
 import { ProjectScreen, ProjectsScreen } from "./ProjectsScreen.tsx";
@@ -98,6 +99,7 @@ function standardSettings<P extends object>(Component: ComponentType<P>): Compon
 }
 
 const StandardEnvironmentScreen = standardSettings(EnvironmentScreen);
+const StandardPairDeviceScreen = standardSettings(PairDeviceScreen);
 const StandardNotificationsScreen = standardSettings(NotificationsScreen);
 const StandardGeneralScreen = standardSettings(GeneralScreen);
 const StandardLanguageScreen = standardSettings(LanguageScreen);
@@ -174,6 +176,12 @@ export function SettingsTab() {
         component={AddEnvironmentScreen}
         getId={() => "AddEnvironment"}
         options={{ title: m(msg("Add Environment")) }}
+      />
+      <SettingsStack.Screen
+        name="PairDevice"
+        component={StandardPairDeviceScreen}
+        getId={() => "PairDevice"}
+        options={{ title: m(msg("Pair another device")) }}
       />
       <SettingsStack.Screen
         name="Notifications"

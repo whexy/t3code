@@ -1,13 +1,17 @@
 # Open in Rex
 
-**Open in… → Rex** opens a thread's folder in [Rex](https://www.superlogical.com/rex/docs), a
+The **Open in…** button can open a thread's folder in [Rex](https://www.superlogical.com/rex/docs), a
 terminal multiplexer, in the Rex app on the Mac you are using. The shell runs on the machine
 that hosts the project, so it works for remote environments too.
 
+Choose **Rex** in the menu beside the button first. As with an editor, that only makes Rex the
+button's target. Then click the button or press `mod+o` to open the folder. This device remembers
+the choice until you pick an editor.
+
 ## What it needs
 
-- The T3 desktop app on a Mac with Rex for Mac installed. In a browser or on a phone, the entry
-  says to open it from the desktop app.
+- The T3 desktop app on a Mac with Rex for Mac installed. In a browser, the entry says to open it
+  from the desktop app. The mobile app has no Rex entry.
 - Rex on the machine that hosts the project, with its server running. When it is missing or
   stopped, the entry says why instead of opening.
 - That machine in the Mac's Rex host list, so the Rex app can show its sessions.

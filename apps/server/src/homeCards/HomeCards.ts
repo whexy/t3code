@@ -37,8 +37,7 @@ const QuotaResponse = Schema.Struct({
     Schema.Struct({
       provider: Schema.String,
       label: Schema.optional(Schema.String),
-      // Null, with every field below absent, while no account of the provider has a reading.
-      window: Schema.optional(Schema.NullOr(Schema.Struct({ minutes: Schema.Number }))),
+      // Every field below is absent while no account of the provider has a reading.
       account_count: Schema.optional(Schema.Number),
       capacity: Schema.optional(Schema.Number),
       remaining: Schema.optional(NullableNumber),
@@ -71,10 +70,8 @@ const UsageResponse = Schema.Struct({
   totals: Schema.Struct({ processed: Schema.Number, cost: Schema.optional(Schema.Number) }),
   groups: Schema.Array(
     Schema.Struct({
-      key: Schema.String,
       label: Schema.String,
       series_tokens: Schema.Array(Schema.Number),
-      series_cost: Schema.optional(Schema.Array(Schema.Number)),
     }),
   ),
   points: Schema.Array(Schema.Struct({ point: Schema.String })),
@@ -109,7 +106,7 @@ const toLimits = (response: typeof QuotaResponse.Type): HomeLimits => ({
   pools: response.providers.map((pool) => ({
     id: pool.provider,
     label: pool.label ?? pool.provider,
-    windowMinutes: pool.window?.minutes ?? null,
+    windowMinutes: null,
     accountCount: pool.account_count ?? 0,
     capacity: pool.capacity ?? 0,
     remaining: pool.remaining ?? null,
@@ -130,15 +127,13 @@ function toUsage(response: typeof UsageResponse.Type): HomeUsage {
     ),
   );
   const days = response.points.slice(start).map((point) => point.point);
-  const perDay = (series: ReadonlyArray<number> | undefined) =>
-    days.map((_, day) => series?.[start + day] ?? 0);
   return {
     days,
     families: response.groups.map((group) => ({
-      id: group.key,
       label: group.label,
-      tokens: perDay(group.series_tokens),
-      cost: perDay(group.series_cost),
+      tokens: days.map((_, day) => group.series_tokens[start + day] ?? 0),
+      id: "",
+      cost: [],
     })),
     totalTokens: response.totals.processed,
     totalCost: response.pricing?.enabled ? (response.totals.cost ?? null) : null,
@@ -247,10 +242,7 @@ const make = Effect.gen(function* () {
             : Effect.succeed(chunk);
         }),
         Stream.decodeText(),
-        Stream.runFold(
-          () => "",
-          (body, chunk) => body + chunk,
-        ),
+        Stream.mkString,
       );
       return yield* Schema.decodeEffect(Schema.fromJsonString(schema))(text);
     },

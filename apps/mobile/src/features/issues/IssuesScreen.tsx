@@ -58,7 +58,7 @@ import {
 } from "../layout/workspace/WorkspaceTabsContext";
 import { isSelectedIssueRow, issueParamsKey } from "./issueParams";
 import { IssueListRow } from "./IssueListRow";
-import type { PullRequestFilterMenu } from "../pull-requests/PullRequestListFilters";
+import { type PullRequestFilterMenu, UPSTREAM } from "../pull-requests/PullRequestListFilters";
 import { issueListFiltersAtom, issueProjectFilterAtom, issueSearchQuery } from "./issueListFilters";
 import { issueViewMatches, type IssueSavedViewScope } from "./issueSavedViews";
 import { SavedViewsMenu } from "../layout/workspace/SavedViewsMenu";
@@ -81,11 +81,6 @@ const SORTS = {
   created: msg({ context: "sort order" })`Newest`,
 } as const satisfies Record<IssueListSort, string | Msg>;
 type IssueListUpstream = NonNullable<IssueListInput["upstream"]>;
-const UPSTREAM = {
-  all: msg("All repositories"),
-  hide: msg("Hide upstream"),
-  only: msg("Upstream only"),
-} as const satisfies Record<IssueListUpstream | "all", string | Msg>;
 // A 12dp inset keeps 16dp chips concentric with Android's 28dp ScreenContent corner.
 const FILTER_ROW_STYLE =
   Platform.OS === "android"

@@ -1,7 +1,6 @@
 import { superThreadGroupId, superThreadIdOfGroup } from "@t3tools/contracts/superThread";
 import * as DateTime from "effect/DateTime";
 import { mSource, msg, type M } from "gt-i18n";
-import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
 import { type EnvironmentThreadShell, threadRuntimeIsActive } from "./models.ts";
 
@@ -22,7 +21,7 @@ export function coordinatorAction(thread: EnvironmentThreadShell): CoordinatorAc
     : undefined;
 }
 
-type SuperThreadMemberStateInput = Pick<
+export type SuperThreadMemberStateInput = Pick<
   EnvironmentThreadShell,
   | "hasPendingApprovals"
   | "hasPendingUserInput"
@@ -38,14 +37,6 @@ export function superThreadMemberNeedsInput(shell: SuperThreadMemberStateInput):
     shell.hasPendingUserInput ||
     shell.pendingSubagentRequest != null ||
     (shell.pendingGuestMessageCount ?? 0) > 0
-  );
-}
-
-/** A thread holding on work it awaits parks its runtime at idle; the sidebar shows it as Waiting. */
-export function superThreadMemberIsWorking(shell: SuperThreadMemberStateInput): boolean {
-  return (
-    threadRuntimeIsActive(shell.runtime) ||
-    backgroundWorkHoldsCompletion(shell.pendingBackgroundTasks)
   );
 }
 

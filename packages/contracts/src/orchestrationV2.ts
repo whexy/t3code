@@ -3761,8 +3761,7 @@ export const OrchestrationV2Command = Schema.Union([
     type: Schema.Literal("thread.settle"),
     commandId: CommandId,
     threadId: ThreadId,
-    /** `null` expects a thread with no run yet. */
-    expectedLatestRunId: Schema.optional(Schema.NullOr(RunId)),
+    expectedLatestRunId: Schema.optional(RunId),
     settledAt: Schema.optional(Schema.DateTimeUtc),
   }),
   /** Rejects changes since snapshotAt to preserve user actions. */

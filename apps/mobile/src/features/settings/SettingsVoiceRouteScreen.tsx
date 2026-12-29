@@ -195,7 +195,9 @@ function StreamingTranscriptionRow({ environmentId }: { environmentId: Environme
   );
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
-  const supported = status?.supported === true && status.supportsStreaming;
+  // The model row above says why there is no status.
+  if (status?.supported !== true) return null;
+  const supported = status.supportsStreaming;
   return (
     <SettingsSwitchRow
       label={gt`Streaming transcription`}

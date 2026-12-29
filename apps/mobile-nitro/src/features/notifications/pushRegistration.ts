@@ -12,6 +12,7 @@ import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 
+import { resolveSelfHostedPushConfig } from "../../cloud/selfHostedPush.ts";
 import { loadDeviceId, loadOrCreateDeviceId } from "../../connection/backgroundActivity.ts";
 import { connectionAtomRuntime } from "../../connection/runtime.ts";
 import { m } from "../../i18n/messages.ts";
@@ -494,12 +495,28 @@ export async function updateLiveActivityRegistrationPreference(enabled: boolean)
 
 /** Reads a fresh Clerk relay token from the active T3 Connect session, or null when signed out. */
 export async function readPushSessionClerkToken(): Promise<string | null> {
-  if (session === null) return null;
+  if (session === null || resolveSelfHostedPushConfig()) return null;
   return session.readClerkToken().catch(() => null);
 }
 
 /** Follows the T3 Connect session: registers on sign-in, stops on sign-out. */
 export function setPushRegistrationSession(next: PushRegistrationSession | null): void {
+  // The build's phone token owns self-hosted push registration, so Connect sign-in and
+  // sign-out leave it alone.
+  if (resolveSelfHostedPushConfig()) return;
+  followPushRegistrationSession(next);
+}
+
+export function installSelfHostedPushRegistration(): void {
+  const config = resolveSelfHostedPushConfig();
+  if (!config) return;
+  followPushRegistrationSession({
+    accountId: "t3-push",
+    readClerkToken: () => Promise.resolve(config.token),
+  });
+}
+
+function followPushRegistrationSession(next: PushRegistrationSession | null): void {
   const sameAccount = next !== null && session !== null && next.accountId === session.accountId;
   session = next;
   if (sameAccount) {
@@ -553,6 +570,7 @@ export function setPushRegistrationSession(next: PushRegistrationSession | null)
 
 /** Removes this device from the account before sign-out, so its pushes stop. Best effort. */
 export async function unregisterPushDevice(readClerkToken: () => Promise<string | null>) {
+  if (resolveSelfHostedPushConfig()) return;
   const deviceId = loadDeviceId();
   if (!deviceId) return;
   const clerkToken = await readClerkToken().catch(() => null);

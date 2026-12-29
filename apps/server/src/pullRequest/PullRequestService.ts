@@ -1453,6 +1453,7 @@ const make = Effect.gen(function* () {
   const requireProject = (ref: PullRequestRef): Effect.Effect<SupportedProject, PullRequestError> =>
     listWorkspaceProjects({ projectId: ref.projectId }).pipe(
       Effect.flatMap(({ supported }): Effect.Effect<SupportedProject, PullRequestError> => {
+        const own = supported[0];
         const repository = ref.repository.trim();
         const host = ref.host?.trim().toLowerCase();
         const match = supported.find(
@@ -1462,7 +1463,7 @@ const make = Effect.gen(function* () {
         );
         if (match !== undefined) return Effect.succeed(match);
         if (host === undefined) {
-          if (supported.length === 0) {
+          if (own === undefined) {
             return Effect.fail(new PullRequestUnavailableError({ reason: "provider-unsupported" }));
           }
           return Effect.fail(
@@ -2212,6 +2213,7 @@ const make = Effect.gen(function* () {
         errors: unreadable,
         truncated: false,
         nextCursors: {},
+        readsForkOrigins: true,
       };
       const errors = viewerResults.flatMap((result) =>
         result.error === null ||
@@ -2300,6 +2302,7 @@ const make = Effect.gen(function* () {
         merged.ended.length > 0 ||
         Object.keys(nextCursors).length > 0,
       nextCursors,
+      readsForkOrigins: true,
       ...(batches.some((batch) => batch.refillFailed) ? { [refillFailed]: true } : {}),
       ...(merged.ended.length === 0
         ? {}

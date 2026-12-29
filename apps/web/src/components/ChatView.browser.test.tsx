@@ -588,6 +588,11 @@ it("a file picked after the phone composer collapses still attaches", async () =
   // Opening the native picker blurs the editor, which collapses the phone composer.
   (editor.element() as HTMLElement).blur();
   await expect.element(page.getByRole("button", { name: "Attach files" })).not.toBeInTheDocument();
+  // The collapsed row of an empty draft shows no text, and a tap on it still opens the composer.
+  await page.getByRole("button", { name: "Expand composer" }).click();
+  await expect.element(page.getByRole("button", { name: "Attach files" })).toBeVisible();
+  (editor.element() as HTMLElement).blur();
+  await expect.element(page.getByRole("button", { name: "Attach files" })).not.toBeInTheDocument();
   const files = new DataTransfer();
   files.items.add(new File([PNG], "picked.png", { type: "image/png" }));
   input!.files = files.files;

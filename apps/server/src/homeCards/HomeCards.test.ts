@@ -97,7 +97,7 @@ it.effect("maps limits and usage and shares one fetch between concurrent readers
       {
         id: "claude",
         label: "Claude",
-        windowMinutes: 10080,
+        windowMinutes: null,
         accountCount: 1,
         capacity: 100,
         remaining: 70,
@@ -116,13 +116,13 @@ it.effect("maps limits and usage and shares one fetch between concurrent readers
         ],
       },
       expect.objectContaining({ id: "codex", remaining: 50, projected: [] }),
-      expect.objectContaining({ id: "xai", windowMinutes: null, remaining: null, recorded: [] }),
+      expect.objectContaining({ id: "xai", remaining: null, recorded: [] }),
     ]);
     expect(snapshot.usage?.data).toEqual({
       days: ["2026-12-26", "2026-12-27"],
       families: [
-        { id: "Claude", label: "Claude", tokens: [5, 15], cost: [0, 0] },
-        { id: "GPT", label: "GPT", tokens: [10, 0], cost: [0, 0] },
+        { id: "", label: "Claude", tokens: [5, 15], cost: [] },
+        { id: "", label: "GPT", tokens: [10, 0], cost: [] },
       ],
       totalTokens: 30,
       totalCost: null,

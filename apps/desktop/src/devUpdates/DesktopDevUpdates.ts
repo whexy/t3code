@@ -3,7 +3,7 @@ import * as NodeZlib from "node:zlib";
 import {
   DEV_UPDATES_CHANNEL,
   DEV_UPDATES_MANIFEST_URL,
-  type DevUpdatesState,
+  DevUpdatesState,
 } from "@t3tools/shared/devUpdates";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -44,25 +44,11 @@ const ERR_ABORTED = -3;
 
 const { logInfo, logWarning } = makeComponentLogger("desktop-dev-updates");
 
-const DevBundleSchema = Schema.Struct({
-  updateId: Schema.String,
-  commit: Schema.NullOr(Schema.String),
-  createdAt: Schema.String,
-});
-const DevUpdatesStateSchema = Schema.Struct({
-  enabled: Schema.Boolean,
-  runtimeVersion: Schema.String,
-  running: Schema.NullOr(DevBundleSchema),
-  pending: Schema.NullOr(DevBundleSchema),
-});
-
 export class DesktopDevUpdates extends Context.Service<
   DesktopDevUpdates,
   {
     /** Call once, before any window loads; the result names the directory to serve right now. */
     readonly launch: (embeddedAssetDirectory: string) => Effect.Effect<() => string>;
-    readonly getState: Effect.Effect<DevUpdatesState>;
-    readonly setEnabled: (enabled: boolean) => Effect.Effect<DevUpdatesState>;
   }
 >()("@t3tools/desktop/devUpdates/DesktopDevUpdates") {}
 
@@ -133,19 +119,10 @@ const make = Effect.gen(function* () {
     }),
   );
   if (!isForkBuild) {
-    const unavailable = Effect.succeed(
-      DevState.toBridgeState({
-        state: DevState.EMPTY_STATE,
-        running: null,
-        appVersion: environment.appVersion,
-      }),
-    );
     return DesktopDevUpdates.of({
       launch: Effect.fn("DesktopDevUpdates.launch")((embeddedAssetDirectory: string) =>
         Effect.succeed(() => embeddedAssetDirectory),
       ),
-      getState: unavailable,
-      setEnabled: Effect.fn("DesktopDevUpdates.setEnabled")(() => unavailable),
     });
   }
 
@@ -215,6 +192,17 @@ const make = Effect.gen(function* () {
       }),
     );
 
+  /** Like updateState, but memory follows even when the write fails, so this run can move on. */
+  const updateStateAnyway = (f: (state: DevState.StoredState) => DevState.StoredState) =>
+    updateState(f).pipe(
+      Effect.catch((error) =>
+        logWarning("could not save the dev updates state", { error }).pipe(
+          Effect.andThen(SynchronizedRef.update(stateRef, f)),
+        ),
+      ),
+    );
+
+  /** Needs checkLock: a check's unfinished bundle is in neither the state nor the running ref. */
   const prune = Effect.fn("DesktopDevUpdates.prune")(function* (directory: string) {
     const keep = DevState.bundlesToKeep(
       yield* SynchronizedRef.get(stateRef),
@@ -223,9 +211,17 @@ const make = Effect.gen(function* () {
     const entries = yield* fileSystem.readDirectory(directory).pipe(Effect.orElseSucceed(() => []));
     for (const entry of entries) {
       if (entry === STATE_FILE || keep.has(entry)) continue;
-      yield* fileSystem.remove(path.join(directory, entry), { recursive: true, force: true });
+      yield* fileSystem
+        .remove(path.join(directory, entry), { recursive: true, force: true })
+        .pipe(
+          Effect.catch((error) => logWarning("could not remove a dev bundle", { entry, error })),
+        );
     }
   });
+
+  // In the background, so falling back from a broken bundle never waits for a running download.
+  const startPrune = (directory: string) =>
+    prune(directory).pipe(checkLock.withPermits(1), Effect.forkIn(layerScope));
 
   const bridgeState = Effect.gen(function* () {
     return DevState.toBridgeState({
@@ -357,7 +353,7 @@ const make = Effect.gen(function* () {
     // A bundle that cannot be served never becomes servable: drop it before pruning, unless a
     // check replaced it meanwhile.
     if (state.ready?.updateId !== running?.updateId) {
-      yield* updateState((current) =>
+      yield* updateStateAnyway((current) =>
         current.ready?.updateId === state.ready?.updateId
           ? { ...current, ready: running }
           : current,
@@ -366,7 +362,7 @@ const make = Effect.gen(function* () {
     servedDirectory =
       running === null || bundleDirectory === null ? embeddedDirectory : bundleDirectory;
     yield* Ref.set(phaseRef, running === null ? "embedded" : "starting");
-    yield* prune(directory.value);
+    yield* startPrune(directory.value);
     if (running !== null) {
       yield* logInfo("serving the dev bundle", {
         updateId: running.updateId,
@@ -388,9 +384,7 @@ const make = Effect.gen(function* () {
       reason,
       updateId: running.updateId,
     });
-    yield* updateState((state) => DevState.markBad(state, running.updateId)).pipe(
-      Effect.catch((error) => logWarning("could not mark the dev bundle bad", { error })),
-    );
+    yield* updateStateAnyway((state) => DevState.markBad(state, running.updateId));
     yield* serveSelected();
     yield* reloadWindows;
   });
@@ -450,7 +444,7 @@ const make = Effect.gen(function* () {
     yield* updateState((state) => DevState.setEnabled(state, enabled)).pipe(Effect.orDie);
     const directory = yield* Ref.get(directoryRef);
     if (enabled) yield* startCheck("enabled");
-    else if (Option.isSome(directory)) yield* prune(directory.value).pipe(Effect.ignore);
+    else if (Option.isSome(directory)) yield* startPrune(directory.value);
     return yield* bridgeState;
   });
 
@@ -458,7 +452,7 @@ const make = Effect.gen(function* () {
     DesktopIpc.makeIpcMethod({
       channel: Channels.DEV_UPDATES_GET_STATE_CHANNEL,
       payload: Schema.Void,
-      result: DevUpdatesStateSchema,
+      result: DevUpdatesState,
       handler: () => bridgeState,
     }),
   );
@@ -466,7 +460,7 @@ const make = Effect.gen(function* () {
     DesktopIpc.makeIpcMethod({
       channel: Channels.DEV_UPDATES_SET_ENABLED_CHANNEL,
       payload: Schema.Boolean,
-      result: DevUpdatesStateSchema,
+      result: DevUpdatesState,
       handler: setEnabled,
     }),
   );
@@ -500,7 +494,7 @@ const make = Effect.gen(function* () {
     }),
   );
 
-  return DesktopDevUpdates.of({ launch, getState: bridgeState, setEnabled });
+  return DesktopDevUpdates.of({ launch });
 });
 
 export const layer = Layer.effect(DesktopDevUpdates, make);

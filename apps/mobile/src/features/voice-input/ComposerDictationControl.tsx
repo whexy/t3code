@@ -9,6 +9,7 @@ import {
   Linking,
   Platform,
   Pressable,
+  useWindowDimensions,
   View,
   type LayoutChangeEvent,
 } from "react-native";
@@ -26,6 +27,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { cn } from "../../lib/cn";
+import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { voiceInputAtom } from "./VoiceInputProvider";
@@ -277,23 +279,33 @@ export function ComposerDictationError(props: {
 
 // The newest words matter while speaking; a long dictation keeps only its tail on screen.
 const PREVIEW_TAIL_CHARACTERS = 280;
+const PREVIEW_MAX_LINES = 4;
 
 export function ComposerDictationPreview(props: { readonly preview: SpeechStreamText | null }) {
   const gt = useGT();
+  const { lineHeight } = useScaledTextRole("footnote");
+  const { fontScale } = useWindowDimensions();
   if (!props.preview) return null;
   const { committed, tentative } = props.preview;
   const overflow = committed.length + tentative.length - PREVIEW_TAIL_CHARACTERS;
-  const shownCommitted =
-    overflow > 0 ? committed.slice(Math.min(overflow, committed.length)) : committed;
-  const shownTentative =
-    overflow > committed.length ? tentative.slice(overflow - committed.length) : tentative;
+  const shownCommitted = committed.slice(Math.max(0, overflow));
+  const shownTentative = tentative.slice(Math.max(0, overflow - committed.length));
   return (
     <View accessibilityLabel={gt`Live transcription`} className="min-w-0 px-4 py-2">
-      <Text className="text-sm text-foreground" numberOfLines={4}>
-        {overflow > 0 ? "…" : null}
-        {shownCommitted}
-        <Text className="text-sm text-foreground-muted">{shownTentative}</Text>
-      </Text>
+      {/* "scroll" clips like "hidden" but lets the text keep its full height, so the oldest lines go. */}
+      <View
+        className="justify-end"
+        style={{
+          maxHeight: PREVIEW_MAX_LINES * lineHeight * fontScale,
+          overflow: "scroll",
+        }}
+      >
+        <Text className="text-sm text-foreground">
+          {overflow > 0 ? "…" : null}
+          {shownCommitted}
+          <Text className="text-sm text-foreground-muted">{shownTentative}</Text>
+        </Text>
+      </View>
     </View>
   );
 }

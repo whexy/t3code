@@ -5,14 +5,18 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
+  NodeId,
   ProjectId,
+  ProviderSessionId,
   RunId,
   RuntimeRequestId,
   ThreadId,
+  TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2Run,
+  OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -178,12 +182,134 @@ const setup = Effect.gen(function* () {
       ],
     });
   });
+  /** A tool call the provider runs in the background of the thread's latest run. */
+  const tool = Effect.fn("test.tool")(function* (
+    threadId: ThreadId,
+    status: OrchestrationV2TurnItem["status"],
+  ) {
+    const run = yield* runOf(threadId);
+    const now = yield* DateTime.now;
+    yield* eventSink.write({
+      events: [
+        {
+          id: EventId.make(`event:${run.id}:tool:${status}`),
+          type: "turn-item.updated",
+          threadId,
+          runId: run.id,
+          occurredAt: now,
+          payload: {
+            id: TurnItemId.make(`tool:${run.id}`),
+            threadId,
+            runId: run.id,
+            nodeId: null,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: 100,
+            status,
+            title: "Long job",
+            startedAt: now,
+            completedAt: null,
+            updatedAt: now,
+            type: "dynamic_tool",
+            toolName: "long_job",
+            input: {},
+          },
+        } satisfies OrchestrationV2DomainEvent,
+      ],
+    });
+  });
+  /** A card asking the person to link an environment, which the agent does not wait for. */
+  const linkCard = Effect.fn("test.linkCard")(function* (threadId: ThreadId) {
+    const run = yield* runOf(threadId);
+    const now = yield* DateTime.now;
+    yield* eventSink.write({
+      events: [
+        {
+          id: EventId.make(`event:${run.id}:link`),
+          type: "turn-item.updated",
+          threadId,
+          runId: run.id,
+          occurredAt: now,
+          payload: {
+            id: TurnItemId.make(`link:${run.id}`),
+            threadId,
+            runId: run.id,
+            nodeId: run.rootNodeId,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: 100,
+            status: "waiting",
+            title: "Link environment",
+            startedAt: now,
+            completedAt: null,
+            updatedAt: now,
+            type: "link_request",
+            reason: "To reach the box",
+            linkStatus: "pending",
+          },
+        } satisfies OrchestrationV2DomainEvent,
+      ],
+    });
+  });
+  /** The parent's task for a child, with its result once it has one. */
+  const delegate = Effect.fn("test.delegate")(function* (
+    parentId: ThreadId,
+    childId: ThreadId,
+    result: string | null,
+  ) {
+    const run = yield* runOf(parentId);
+    const now = yield* DateTime.now;
+    yield* eventSink.write({
+      events: [
+        {
+          id: EventId.make(`event:${childId}:task:${result}`),
+          type: "subagent.updated",
+          threadId: parentId,
+          runId: run.id,
+          occurredAt: now,
+          payload: {
+            id: NodeId.make(`task:${childId}`),
+            threadId: parentId,
+            runId: run.id,
+            parentNodeId: run.rootNodeId!,
+            origin: "app_owned",
+            createdBy: "agent",
+            driver: ProviderDriverKind.make("codex"),
+            providerInstanceId: instanceId,
+            providerThreadId: null,
+            childThreadId: childId,
+            nativeTaskRef: null,
+            prompt: "Work",
+            title: null,
+            model: null,
+            completionWake: "always",
+            status: result === null ? "running" : "completed",
+            result,
+            startedAt: now,
+            completedAt: result === null ? null : now,
+            updatedAt: now,
+          },
+        } satisfies OrchestrationV2DomainEvent,
+      ],
+    });
+  });
   const select = (
     threads: ReadonlyArray<ThreadId>,
     options: Omit<ThreadWaitAnyInput, "threads"> = {},
   ) => waitForAnyThread({ threads: threads.map((threadId) => ({ threadId })), ...options });
-  return { send, start, update, ask, select };
+  return { send, start, update, ask, tool, linkCard, delegate, select };
 });
+
+/** Forks a wait and lets it get past its first read, so only a later event can end it. */
+const blocked = <A, E, R>(wait: Effect.Effect<A, E, R>) =>
+  wait.pipe(
+    Effect.forkChild,
+    Effect.tap(() => TestClock.adjust(Duration.millis(1))),
+  );
 
 const statuses = (result: ThreadWaitAnyResult) =>
   result.ready.map(({ threadId, status }) => [threadId, status]);
@@ -228,21 +354,84 @@ it.effect("returns every thread already ready in one result, in the order asked"
   }).pipe(Effect.provide(layerTest())),
 );
 
-it.effect("wakes when a thread starts waiting for the person, then again when it ends", () =>
+it.effect("reports a question once, then how its run ends while the question stays open", () =>
   Effect.gen(function* () {
     const t = yield* setup;
     const [a, b] = [yield* t.start("a"), yield* t.start("b")];
+    const asks = (result: ThreadWaitAnyResult) =>
+      result.ready.map(({ threadId, status, request }) => [threadId, status, request]);
+
+    const first = yield* blocked(t.select([a, b]));
     yield* t.ask(a);
+    const asking = yield* Fiber.join(first);
+    assert.deepEqual(asks(asking), [[a, "waiting", "user_input"]]);
 
-    const asking = yield* t.select([a, b]);
-    assert.deepEqual(
-      asking.ready.map(({ threadId, status, request }) => [threadId, status, request]),
-      [[a, "waiting", "user_input"]],
-    );
-
-    const done = yield* t.select([a, b], { cursor: asking.cursor }).pipe(Effect.forkChild);
+    const second = yield* t.select([a, b], { cursor: asking.cursor }).pipe(Effect.forkChild);
     yield* t.update(b, "completed");
-    assert.deepEqual(statuses(yield* Fiber.join(done)), [[b, "completed"]]);
+    const other = yield* Fiber.join(second);
+    assert.deepEqual(asks(other), [[b, "completed", undefined]]);
+
+    const third = yield* blocked(t.select([a, b], { cursor: other.cursor }));
+    yield* t.update(a, "failed");
+    const failed = yield* Fiber.join(third);
+    assert.deepEqual(asks(failed), [[a, "failed", "user_input"]]);
+
+    const c = yield* t.start("c");
+    yield* t.linkCard(c);
+    const card = yield* t.select([a, b, c], { cursor: failed.cursor });
+    assert.deepEqual(asks(card), [[c, "waiting", "user_input"]]);
+    const fourth = yield* blocked(t.select([a, b, c], { cursor: card.cursor }));
+    yield* t.update(c, "completed");
+    assert.deepEqual(asks(yield* Fiber.join(fourth)), [[c, "completed", "user_input"]]);
+  }).pipe(Effect.provide(layerTest())),
+);
+
+it.effect("wakes when background work that outlived its run ends", () =>
+  Effect.gen(function* () {
+    const t = yield* setup;
+    const a = yield* t.start("a");
+    yield* t.tool(a, "running");
+    yield* t.update(a, "completed");
+
+    const waiting = yield* blocked(t.select([a]));
+    yield* t.tool(a, "completed");
+    assert.deepEqual(statuses(yield* Fiber.join(waiting)), [[a, "completed"]]);
+  }).pipe(Effect.provide(layerTest())),
+);
+
+it.effect("a timeout tells the caller to end its turn only when a completion will wake it", () =>
+  Effect.gen(function* () {
+    const t = yield* setup;
+    const [parent, a, b] = [yield* t.start("parent"), yield* t.start("a"), yield* t.start("b")];
+    yield* t.delegate(parent, a, null);
+    yield* t.delegate(parent, b, null);
+    const timeOut = Effect.fnUntraced(function* (cursor: string) {
+      const waiting = yield* t.select([a, b], { cursor, timeoutMs: 1_000 }).pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, {
+          ...scope,
+          thread: {
+            threadId: parent,
+            providerSessionId: ProviderSessionId.make("session:parent"),
+            providerInstanceId: instanceId,
+          },
+        }),
+        Effect.forkChild,
+      );
+      yield* TestClock.adjust(Duration.millis(1_000));
+      const result: ThreadWaitAnyResult = yield* Fiber.join(waiting);
+      return result;
+    });
+
+    yield* t.update(a, "completed");
+    yield* t.delegate(parent, a, "Done");
+    const seen = yield* t.select([a, b]);
+    assert.isDefined((yield* timeOut(seen.cursor)).next);
+
+    // B now works on something that is not its task, such as a scheduled run.
+    yield* t.delegate(parent, b, "Done");
+    const untracked = yield* timeOut(seen.cursor);
+    assert.isTrue(untracked.timedOut);
+    assert.isUndefined(untracked.next);
   }).pipe(Effect.provide(layerTest())),
 );
 

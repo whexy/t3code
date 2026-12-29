@@ -4,14 +4,16 @@ import {
   type RexReportInput,
   type RexStatus,
 } from "@t3tools/contracts/rex";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as FiberMap from "effect/FiberMap";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Random from "effect/Random";
-import * as Semaphore from "effect/Semaphore";
 
 import * as RexCli from "./RexCli.ts";
 import * as RexSessionStore from "./RexSessionStore.ts";
@@ -39,16 +41,16 @@ export const RexSessions = Context.Reference<RexSessionsShape>("t3/rex/RexSessio
 });
 
 /** How long one click holds a pending session without a report. */
-const LeaseDuration = Context.Reference<Duration.Duration>("t3/rex/RexSessions/Lease", {
-  defaultValue: () => Duration.seconds(30),
-});
+const LeaseDuration = Duration.seconds(30);
 
 /** How often a pending session's size owner is read for the latch. */
 const OWNER_POLL = Duration.seconds(1);
 
-type CheckResult =
-  | { readonly _tag: "reuse"; readonly sessionId: string }
-  | { readonly _tag: "create" };
+/** After this many failed reads in a row Rex is likely down, so the watch slows down. */
+const OWNER_POLL_FAILURES = 5;
+const OWNER_POLL_UNREACHABLE = Duration.seconds(5);
+
+type LiveRecord = Exclude<RexSessionStore.RexRecord, { readonly st: "intent" }>;
 
 const sessionLabel = (worktree: string, clickId: string) => `${worktree} t3-${clickId}`.slice(-128);
 
@@ -57,22 +59,17 @@ export const make = Effect.fn("RexSessions.make")(function* () {
   const store = yield* RexSessionStore.RexSessionStore;
   const path = yield* Path.Path;
   const fileSystem = yield* FileSystem.FileSystem;
-  const lease = yield* LeaseDuration;
   const scope = yield* Effect.scope;
 
-  const locks = new Map<string, Semaphore.Semaphore>();
-  const lockFor = (cwd: string) => {
-    let lock = locks.get(cwd);
-    if (lock === undefined) {
-      lock = Semaphore.makeUnsafe(1);
-      locks.set(cwd, lock);
-    }
-    return lock;
-  };
+  const locks = yield* KeyedLock.make<string>();
   const withLock =
     (cwd: string) =>
     <A, E>(effect: Effect.Effect<A, E>) =>
-      lockFor(cwd).withPermits(1)(effect);
+      locks.withLock(cwd, effect);
+
+  // A client that disconnects interrupts its request, which must not stop between Rex and the record.
+  const detached = <A, E>(effect: Effect.Effect<A, E>) =>
+    effect.pipe(Effect.forkIn(scope), Effect.flatMap(Fiber.join));
 
   const hostError = (error: { readonly message: string }) =>
     new RexOpenError({ message: error.message });
@@ -86,7 +83,7 @@ export const make = Effect.fn("RexSessions.make")(function* () {
 
   // Timers run outside any request so a lease outlives the click that started it.
   const after = (effect: Effect.Effect<void>) =>
-    Effect.sleep(lease).pipe(Effect.andThen(effect), Effect.forkIn(scope), Effect.asVoid);
+    Effect.sleep(LeaseDuration).pipe(Effect.andThen(effect), Effect.forkIn(scope), Effect.asVoid);
 
   /**
    * Reap and KillSession: kill a pending session nobody holds, unless an app owns its size now or
@@ -114,7 +111,7 @@ export const make = Effect.fn("RexSessions.make")(function* () {
     );
 
   /**
-   * LatchOwner: the first time an app owns a pending session's size, persist that, so the reap
+   * OwnerSettles: the first time an app owns a pending session's size, persist that, so the reap
    * still counts it after the app disconnects or the server restarts. Answers whether to keep
    * watching.
    */
@@ -129,35 +126,33 @@ export const make = Effect.fn("RexSessions.make")(function* () {
     return false;
   });
 
-  const watching = new Set<string>();
+  const watchers = yield* FiberMap.make<string>();
   const watchOwner = (cwd: string, sessionId: string) => {
-    const key = `${cwd}\0${sessionId}`;
-    if (watching.has(key)) return Effect.void;
-    watching.add(key);
-    const tick: Effect.Effect<void> = Effect.sleep(OWNER_POLL).pipe(
-      Effect.andThen(
-        withLock(cwd)(latchOwner(cwd, sessionId)).pipe(
+    const tick = (failures: number): Effect.Effect<void> =>
+      Effect.sleep(failures < OWNER_POLL_FAILURES ? OWNER_POLL : OWNER_POLL_UNREACHABLE).pipe(
+        Effect.andThen(withLock(cwd)(latchOwner(cwd, sessionId))),
+        Effect.matchEffect({
           // A failed read is not an owner; look again on the next tick.
-          Effect.orElseSucceed(() => true),
-        ),
-      ),
-      Effect.flatMap((again) => (again ? tick : Effect.void)),
-    );
-    return tick.pipe(
-      Effect.ensuring(Effect.sync(() => watching.delete(key))),
-      Effect.forkIn(scope),
+          onFailure: () => tick(failures + 1),
+          onSuccess: (again) => (again ? tick(0) : Effect.void),
+        }),
+      );
+    return FiberMap.run(watchers, `${cwd}\0${sessionId}`, tick(0), { onlyIfMissing: true }).pipe(
       Effect.asVoid,
     );
   };
 
   /**
    * Startup's intent branch: the labelled session, if `rex new` made it, becomes pending with no
-   * holder, so the size-checked reap decides it.
+   * holder, so the size-checked reap decides it. A retry may run after a later click replaced the
+   * intent, whose record it must leave alone.
    */
   const resolveIntent = Effect.fn("RexSessions.resolveIntent")(function* (
     cwd: string,
     label: string,
   ) {
+    const rec = yield* store.get(cwd);
+    if (rec?.st !== "intent" || rec.label !== label) return;
     const found = (yield* cli.listSessions()).find((session) => session.label === label);
     yield* store.set(
       cwd,
@@ -197,23 +192,20 @@ export const make = Effect.fn("RexSessions.make")(function* () {
       yield* resolveIntent(cwd, rec.label);
       rec = yield* store.get(cwd);
     }
-    if ((rec?.st === "pending" || rec?.st === "confirmed") && (yield* isAlive(rec.sessionId))) {
-      return { _tag: "reuse", sessionId: rec.sessionId } satisfies CheckResult as CheckResult;
-    }
-    return { _tag: "create" } satisfies CheckResult as CheckResult;
+    if (rec === undefined || rec.st === "intent") return undefined;
+    return (yield* isAlive(rec.sessionId)) ? rec : undefined;
   });
 
   const reuse = Effect.fn("RexSessions.reuse")(function* (
     cwd: string,
     clickId: string,
-    sessionId: string,
+    rec: LiveRecord,
   ) {
-    const rec = yield* store.get(cwd);
-    if (rec?.st === "pending" && rec.sessionId === sessionId) {
+    if (rec.st === "pending") {
       yield* store.set(cwd, { ...rec, holders: [...rec.holders, clickId] });
       yield* armLease(cwd, clickId);
     }
-    return sessionId;
+    return rec.sessionId;
   });
 
   const writeIntent = (cwd: string, label: string) => store.set(cwd, { st: "intent", label });
@@ -236,8 +228,8 @@ export const make = Effect.fn("RexSessions.make")(function* () {
     cwd: string,
     clickId: string,
   ) {
-    const check = yield* checkRecord(cwd);
-    if (check._tag === "reuse") return yield* reuse(cwd, clickId, check.sessionId);
+    const live = yield* checkRecord(cwd);
+    if (live !== undefined) return yield* reuse(cwd, clickId, live);
     const label = sessionLabel(path.basename(cwd), clickId);
     yield* writeIntent(cwd, label);
     const sessionId = yield* rexNew(cwd, label);
@@ -280,9 +272,7 @@ export const make = Effect.fn("RexSessions.make")(function* () {
   // Each recorded worktree is locked before any request can reach it and unlocked once its
   // startup is done; worktrees without a record take requests at once.
   for (const [cwd, rec] of yield* store.all()) {
-    const lock = lockFor(cwd);
-    yield* lock.take(1);
-    yield* startup(cwd, rec).pipe(Effect.ensuring(lock.release(1)), Effect.forkIn(scope));
+    yield* withLock(cwd)(startup(cwd, rec)).pipe(Effect.forkIn(scope, { startImmediately: true }));
   }
 
   const open = Effect.fn("RexSessions.open")(function* (cwd: string) {
@@ -296,17 +286,19 @@ export const make = Effect.fn("RexSessions.make")(function* () {
     if (!isFolder)
       return yield* new RexOpenError({ message: `${cwd} isn't a folder on this host` });
     const clickId = (yield* Random.nextIntBetween(0, 0xffffffff)).toString(16).padStart(8, "0");
-    const sessionId = yield* withLock(cwd)(receiveOpen(cwd, clickId)).pipe(
+    const sessionId = yield* detached(withLock(cwd)(receiveOpen(cwd, clickId))).pipe(
       Effect.mapError(hostError),
     );
     return { clickId, sessionId, hostId: status.hostId };
   });
 
   const report = (input: RexReportInput) =>
-    withLock(input.cwd)(
-      input.outcome === "confirm"
-        ? receiveConfirm(input.cwd, input.sessionId)
-        : receiveAbandon(input.cwd, input.clickId, input.sessionId),
+    detached(
+      withLock(input.cwd)(
+        input.outcome === "confirm"
+          ? receiveConfirm(input.cwd, input.sessionId)
+          : receiveAbandon(input.cwd, input.clickId, input.sessionId),
+      ),
     ).pipe(Effect.catch(logged(`could not record ${input.outcome}`)));
 
   return { status: cli.status, open, report } satisfies RexSessionsShape;

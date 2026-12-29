@@ -38,6 +38,10 @@
 	<true/>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
 	<true/>
+	<key>T3PushToken</key>
+	<string>$(T3CODE_PUSH_TOKEN)</string>
+	<key>T3PushURL</key>
+	<string>$(T3CODE_PUSH_URL)</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

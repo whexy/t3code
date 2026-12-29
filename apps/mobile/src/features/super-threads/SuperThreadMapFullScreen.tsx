@@ -56,11 +56,7 @@ export function SuperThreadMapFullScreen(props: {
     >
       {/* A Modal is its own native hierarchy, so it measures its own safe area. */}
       <SafeAreaProvider style={{ flex: 1 }}>
-        {props.visible ? (
-          <FullScreenMap {...props} onOpenThread={openThread} />
-        ) : (
-          <View className="flex-1 bg-screen" />
-        )}
+        <FullScreenMap {...props} onOpenThread={openThread} />
       </SafeAreaProvider>
     </Modal>
   );
@@ -91,7 +87,9 @@ function FullScreenMap(props: {
   const [shownNodeId, setShownNodeId] = useState<string | null>(null);
   const shownNode = props.map.nodes.find((node) => node.id === shownNodeId) ?? null;
   const fit = viewport === null || layout === null ? 1 : superThreadMapFitZoom(layout, viewport);
-  const readable = Math.min(1, Math.max(fit, SUPER_THREAD_MAP_READABLE_ZOOM));
+  // Android can't pinch in from the readable zoom, so its map reads at full size.
+  const readable =
+    Platform.OS === "ios" ? Math.min(1, Math.max(fit, SUPER_THREAD_MAP_READABLE_ZOOM)) : 1;
   const fitsAlready = fit >= readable;
   return (
     <View className="flex-1 bg-screen">

@@ -64,6 +64,7 @@ import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.t
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
+import { completedAtRelease, makeSuperThreadReleases } from "./superThreadReleases.ts";
 
 export class AgentAwarenessRelay extends Context.Service<
   AgentAwarenessRelay,
@@ -89,12 +90,7 @@ function shouldPublishAgentAwarenessEvent(
     return false;
   }
   // A followed member run elsewhere ending rewrites the super thread record, which can end its hold.
-  if (
-    event.type === "thread.tags-updated" &&
-    typeof event.payload === "object" &&
-    event.payload !== null &&
-    "superThread" in event.payload
-  ) {
+  if (event.type === "thread.tags-updated" && "superThread" in event.payload) {
     return true;
   }
   switch (event.type) {
@@ -176,6 +172,15 @@ export const makeAgentAwarenessPublishWorker = Effect.fnUntraced(function* <R>(
   return { enqueue, drain: worker.drain };
 });
 
+/** The run a result is of, or the request a wait is for. */
+function agentAwarenessOccurrenceId(
+  state: RelayAgentActivityState,
+  waitRequestId: string | null,
+  latestRunId: AgentAwarenessThread["latestRunId"],
+): string | null {
+  return state.phase === "completed" || state.phase === "failed" ? latestRunId : waitRequestId;
+}
+
 function agentAwarenessPublishIdentity(
   state: RelayAgentActivityState | null,
   waitRequestId: string | null = null,
@@ -187,7 +192,7 @@ function agentAwarenessPublishIdentity(
   const { updatedAt: _updatedAt, ...meaningfulState } = state;
   // A publish pause can hide the running phase between two results, just as
   // a next request reads the same as the last one but is a new wait.
-  const id = state.phase === "completed" || state.phase === "failed" ? latestRunId : waitRequestId;
+  const id = agentAwarenessOccurrenceId(state, waitRequestId, latestRunId);
   return JSON.stringify(id === null ? meaningfulState : [meaningfulState, id]);
 }
 
@@ -366,6 +371,7 @@ function resolveAgentAwarenessRelayPublishSnapshot(input: {
   readonly project: Option.Option<Project>;
   readonly pendingSubagentRequest: SubagentWait | null;
   readonly superThreadMembersHold?: boolean;
+  readonly superThreadReleasedAt: string | null;
 }): {
   readonly projectId: string | null;
   readonly state: RelayAgentActivityState | null;
@@ -398,11 +404,14 @@ function resolveAgentAwarenessRelayPublishSnapshot(input: {
     project: input.project.value,
     thread: input.thread.value,
   };
-  const state = projectThreadAwarenessV2({
-    ...awarenessInput,
-    pendingSubagentRequest: input.pendingSubagentRequest,
-    superThreadMembersHold: input.superThreadMembersHold === true,
-  });
+  const state = completedAtRelease(
+    projectThreadAwarenessV2({
+      ...awarenessInput,
+      pendingSubagentRequest: input.pendingSubagentRequest,
+      superThreadMembersHold: input.superThreadMembersHold === true,
+    }),
+    input.superThreadReleasedAt,
+  );
   const childDrivesWait =
     input.pendingSubagentRequest !== null &&
     state?.phase !== projectThreadAwarenessV2(awarenessInput)?.phase;
@@ -505,6 +514,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
   // Android keys alerts by phase and time. Keep each child's first alert time
   // even when a sibling's newer request temporarily takes over the parent row.
   const subagentRequests = new Map<ThreadId, WaitingChild>();
+  const superThreadReleases = makeSuperThreadReleases();
   // Removals and terminal updates the relay has not confirmed. Persisted because a restart loses
   // the hold and retry timers, and nothing else re-sends them; the relay would show a live row
   // as running until its TTL.
@@ -702,6 +712,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
     const publishState = Effect.fn("relay.agent_activity.publish")(function* (input: {
       readonly projectId: string | null;
       readonly state: RelayAgentActivityState | null;
+      readonly occurrenceId: string | null;
       readonly reason: string;
     }) {
       if (cachedRelayClient === undefined) {
@@ -734,6 +745,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
           payload: {
             state: input.state,
             proof,
+            ...(input.occurrenceId === null ? {} : { occurrenceId: input.occurrenceId }),
           },
         })
         .pipe(Effect.timeout("10 seconds"));
@@ -778,12 +790,19 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
     const superThreadMembersHold = Option.isSome(thread)
       ? yield* readSuperThreadMembersHold(thread.value)
       : false;
+    const superThreadReleasedAt = superThreadReleases.observe(
+      threadId,
+      Option.getOrNull(thread),
+      superThreadMembersHold,
+      DateTime.formatIso(yield* DateTime.now),
+    );
     const snapshot = resolveAgentAwarenessRelayPublishSnapshot({
       environmentId,
       thread,
       project,
       pendingSubagentRequest: yield* currentSubagentRequestFor(threadId),
       superThreadMembersHold,
+      superThreadReleasedAt,
     });
     const publishIdentity = agentAwarenessPublishIdentity(
       snapshot.state,
@@ -874,6 +893,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
               project,
               pendingSubagentRequest: null,
               superThreadMembersHold,
+              superThreadReleasedAt,
             })
           : null;
       if (unsettled?.state?.phase === "completed") {
@@ -882,6 +902,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
         yield* publishState({
           projectId: unsettled.projectId,
           state: completion,
+          occurrenceId: threadShell?.latestRunId ?? null,
           reason: unsettled.reason,
         }).pipe(withRelayClientTracing);
         heldCompletions.delete(threadId);
@@ -937,6 +958,9 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
     yield* publishState({
       projectId: snapshot.projectId,
       state,
+      occurrenceId:
+        state &&
+        agentAwarenessOccurrenceId(state, snapshot.waitRequestId, threadShell?.latestRunId ?? null),
       reason: snapshot.reason,
     }).pipe(withRelayClientTracing);
     if (state !== null && childWait !== null) {
@@ -980,7 +1004,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
       });
       return superThreadMembersHoldCompletion(
         members.filter((member) => memberSuperThread(member) === thread.id),
-        (record.superThread?.following?.length ?? 0) > 0,
+        record.superThread?.following,
       );
     },
     Effect.orElseSucceed(() => false),
@@ -1303,13 +1327,18 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
       yield* forkParked(
         Stream.runForEach(threads.streamReactorEvents("withTurnItems"), (event) => {
           const threadId = eventThreadId(event);
+          // A member that left its group or was deleted no longer names the super thread it held.
+          const publishHeld =
+            event.type === "thread.tags-updated" || event.type === "thread.deleted"
+              ? Effect.forEach(superThreadReleases.held(), enqueueThreadPublish, { discard: true })
+              : Effect.void;
           if (!shouldPublishAgentAwarenessEvent(event, isForegroundItem(event))) {
-            return Effect.void;
+            return publishHeld;
           }
           return Effect.logDebug("agent activity publishing queued thread publish", {
             eventType: event.type,
             threadId,
-          }).pipe(Effect.andThen(enqueueThreadPublish(threadId)));
+          }).pipe(Effect.andThen(publishHeld), Effect.andThen(enqueueThreadPublish(threadId)));
         }),
       );
     },

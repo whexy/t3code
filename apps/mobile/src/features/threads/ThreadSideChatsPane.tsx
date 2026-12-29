@@ -1,4 +1,6 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { useAtomValue } from "@effect/atom-react";
+import { createSideChatRowsAtom } from "@t3tools/client-runtime/state/side-chat-rows";
 import { useGT, useMessages } from "gt-react-native";
 import { ScrollView, View } from "react-native";
 
@@ -12,10 +14,12 @@ import { PaneListItem } from "../../components/ui/PaneListItem";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetPane } from "../../components/ui/SheetPane";
 import { cn } from "../../lib/cn";
-import { useSideChats } from "../../state/entities";
+import { environmentThreadShells } from "../../state/threads";
 import { useThreadListActions } from "../home/useThreadListActions";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-list";
 import { STATUS_LABEL_BY_STATUS } from "./thread-list-items";
+
+const sideChatRowsAtom = createSideChatRowsAtom(environmentThreadShells);
 
 /** The thread's side chats, newest first, and where new ones start; a long press deletes one. */
 export function ThreadSideChatsPane(props: {
@@ -26,13 +30,12 @@ export function ThreadSideChatsPane(props: {
   readonly onNewSideChat: () => void;
   readonly onOpenSideChat: (threadId: ThreadId) => void;
 }) {
-  const sideChats = useSideChats({ environmentId: props.environmentId, threadId: props.threadId });
+  const ordered = useAtomValue(
+    sideChatRowsAtom({ environmentId: props.environmentId, threadId: props.threadId }),
+  );
   const { confirmDeleteThread } = useThreadListActions();
   const gt = useGT();
   const m = useMessages();
-  const ordered = [...sideChats].sort((left, right) =>
-    right.updatedAt.localeCompare(left.updatedAt),
-  );
   const canStart = props.newSideChatUnavailableReason === null;
   const isEmpty = ordered.length === 0;
   return (

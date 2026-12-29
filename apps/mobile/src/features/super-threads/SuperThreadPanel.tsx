@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { superThreadMapChangesSince } from "@t3tools/client-runtime/state/super-thread-map";
 import {
   formatSuperThreadAlarmInterval,
@@ -22,7 +23,8 @@ import { ListSection } from "../../components/ui/ListSection";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetPane } from "../../components/ui/SheetPane";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
-import { useProjects, useThreadShell, useThreadShells } from "../../state/entities";
+import { useProjects, useQuietThreadShell } from "../../state/entities";
+import { environmentThreadShells } from "../../state/threads";
 import { useQuietThreadStructure } from "../../state/use-thread-detail";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { useWorkspacePaneState } from "../layout/AdaptiveWorkspaceLayout";
@@ -40,7 +42,7 @@ export function SuperThreadPanel(props: {
   readonly onOpenThread: (thread: SuperThreadMember) => void;
 }) {
   const gt = useGT();
-  const shell = useThreadShell(props.threadRef);
+  const shell = useQuietThreadShell(props.threadRef);
   const { panes } = useWorkspacePaneState();
   // A sheet is mounted only while open; a column keeps its panes mounted while hidden.
   const inSheet = use(InspectorSheetContext) !== null;
@@ -267,7 +269,7 @@ function SuperThreadMembers(props: {
   readonly onOpen: (member: SuperThreadMember) => void;
 }) {
   const gt = useGT();
-  const shells = useThreadShells();
+  const shells = useAtomValue(environmentThreadShells.quietThreadShellsAtom);
   const projects = useProjects();
   const { savedConnectionsById } = useSavedRemoteConnections();
   const onMap = new Set(

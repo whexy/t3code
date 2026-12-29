@@ -36,7 +36,6 @@ import {
 } from "@t3tools/contracts/speech";
 import { formatBytes } from "@t3tools/shared/formatBytes";
 import { chooseSetupSpeechModel, speechModelDownloadPercent } from "@t3tools/shared/speech";
-import { cloudSpeechDisclosure } from "@t3tools/shared/speechCopy";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { msg, part, plural, type Msg } from "gt-i18n";
@@ -102,6 +101,7 @@ import {
   TextBlock,
   ToggleRow,
 } from "./controls.tsx";
+import { dictationDisclosure, whisperRowDescription, WhisperVoiceEditor } from "./WhisperVoice.tsx";
 
 const isDownloading = (model: EnvironmentSpeechModel) =>
   model.state === "downloading" || model.state === "verifying";
@@ -1203,6 +1203,25 @@ export function CloudVoiceScreen() {
   }
 
   const saved = keysResult.value;
+  if (editing?.provider === "whisper") {
+    return (
+      <WhisperVoiceEditor
+        environmentId={environmentId}
+        label={envLabel}
+        serverConfig={serverConfig}
+        sources={sources}
+        ready={saved.whisper === true}
+        hasKey={saved.whisperKey === true}
+        enable={editing.enable}
+        commitGrant={commitGrant}
+        onSaved={() => {
+          reloadKeys();
+          navigation.goBack();
+        }}
+        onBack={() => setEditing(null)}
+      />
+    );
+  }
   if (editing === null) {
     return (
       <SettingsPage lazy>
@@ -1234,7 +1253,11 @@ export function CloudVoiceScreen() {
               <ChoiceRow
                 key={provider}
                 title={label}
-                description={description}
+                description={
+                  provider === "whisper" && key !== undefined
+                    ? whisperRowDescription({ active: isActive, ready: key, canManage }, m)
+                    : description
+                }
                 selected={isActive}
                 disabled={key === undefined || (!key && !canManage) || saving}
                 onPress={() => {
@@ -1253,7 +1276,7 @@ export function CloudVoiceScreen() {
                   void confirmAlert({
                     title: m(msg`Use ${{ provider: label }} for dictation?`),
                     message: m(
-                      msg`${{ disclosure: cloudSpeechDisclosure(provider, envLabel, m) }} Select This device to stop sharing.`,
+                      msg`${{ disclosure: dictationDisclosure(provider, envLabel, m) }} Select This device to stop sharing.`,
                     ),
                     confirmTitle: m(msg`Use ${{ provider: label }}`),
                   }).then((confirmed) => {
@@ -1276,7 +1299,7 @@ export function CloudVoiceScreen() {
   const label = CLOUD_SPEECH_LABELS[provider];
   const company = CLOUD_SPEECH_PROVIDER_NAMES[provider];
   const routed = provider === "openrouter";
-  const disclosure = cloudSpeechDisclosure(provider, envLabel, m);
+  const disclosure = dictationDisclosure(provider, envLabel, m);
   const key = saved[provider];
   const isActive = active?.provider === provider;
   const catalog = AsyncResult.isSuccess(modelsResult) ? (modelsResult.value?.models ?? null) : null;

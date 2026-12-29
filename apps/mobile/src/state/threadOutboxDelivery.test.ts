@@ -158,6 +158,11 @@ vi.mock("./thread-outbox", async () => {
 });
 
 import * as Option from "effect/Option";
+import {
+  markSuperThreadDraft,
+  recordSuperThreadCreation,
+  superThreadCreationSpec,
+} from "../features/super-threads/superThreadCreations";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "./atom-registry";
 import { pendingThreadCreationOutcomesAtom } from "./pending-thread-creation";
@@ -444,6 +449,38 @@ describe("thread outbox recovery rollback", () => {
           `${message.environmentId}:${message.threadId}`
         ],
       ).toEqual({ kind: "failed", message, reason: "rejected by server" });
+    }),
+  );
+
+  it.effect("sends a refused super thread draft as a super thread again", () =>
+    Effect.gen(function* () {
+      const message: QueuedThreadMessage = {
+        ...queuedMessage({ messageId: "message-super-restore", text: "coordinate this" }),
+        creation: {
+          projectId: ProjectId.make("project-1"),
+          workspaceMode: "local",
+          branch: null,
+          worktreePath: null,
+        },
+      };
+      yield* Effect.promise(() => markSuperThreadDraft("new-task:super"));
+      yield* Effect.promise(() => recordSuperThreadCreation("new-task:super", message));
+      yield* Effect.promise(() => harness.manager.enqueue(message));
+      expect(yield* restoreRejectedQueuedMessage(message, "Super threads need Thread groups")).toBe(
+        "restored",
+      );
+      const restored = Object.keys(appAtomRegistry.get(composerDrafts.composerDraftsAtom));
+      expect(restored).toHaveLength(1);
+
+      const resent = {
+        threadId: ThreadId.make("thread-resent"),
+        messageId: MessageId.make("message-resent"),
+      };
+      yield* Effect.promise(() => recordSuperThreadCreation(restored[0]!, resent));
+
+      expect(yield* Effect.promise(() => superThreadCreationSpec(resent.threadId))).toEqual({
+        superThread: true,
+      });
     }),
   );
 

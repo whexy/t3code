@@ -42,8 +42,10 @@ export function createPcmStreamCapture<TState extends CaptureStatus>(input: {
   readonly createStream: () => NativePcmStream;
   readonly onError: (failure: ReturnType<typeof translatableMessage>) => void;
 }) {
-  let feed: ((pcm: Float32Array) => void) | undefined;
   // Taken by the next recording, so one that skips transcription (raw audio) records to a file.
+  let prepared:
+    | { readonly feed: ((pcm: Float32Array) => void) | undefined; readonly signal: AbortSignal }
+    | undefined;
   let live: ((pcm: Float32Array) => void) | undefined;
   let stream: NativePcmStream | null = null;
   let subscription: { remove(): void } | null = null;
@@ -79,8 +81,9 @@ export function createPcmStreamCapture<TState extends CaptureStatus>(input: {
     },
     async prepareToRecordAsync(signal) {
       releaseStream();
-      live = feed;
-      feed = undefined;
+      // A start that ended before it reached the recorder leaves its feed behind, aborted.
+      live = prepared?.signal.aborted ? undefined : prepared?.feed;
+      prepared = undefined;
       const sink = live;
       if (!sink) return input.fileRecorder.prepareToRecordAsync(signal);
       samples = 0;
@@ -134,10 +137,10 @@ export function createPcmStreamCapture<TState extends CaptureStatus>(input: {
     /** Every transcription goes through here so the recorder knows whether it streams. */
     transcriber: (transcriber: VoiceTranscriber): VoiceTranscriber => ({
       prepare: async (options) => {
-        feed = undefined;
-        const prepared = await transcriber.prepare(options);
-        feed = prepared.streaming?.feed;
-        return prepared;
+        prepared = undefined;
+        const transcription = await transcriber.prepare(options);
+        prepared = { feed: transcription.streaming?.feed, signal: options.signal };
+        return transcription;
       },
     }),
   };

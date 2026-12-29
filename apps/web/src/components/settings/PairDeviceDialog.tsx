@@ -8,8 +8,11 @@ import { type KeyboardEvent, useRef, useState } from "react";
 import { mintFleetPairing as mintFleetPairingCommand } from "~/connection/fleetPairing";
 import { type EnvironmentPresentation } from "~/state/environments";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { useDeadlinePassed } from "../../hooks/useDeadline";
+import { useClientSettings } from "../../hooks/useSettings";
 import { getFormattingLocale } from "../../i18n/runtime";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { formatShortTimestamp } from "../../timestampFormat";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import {
@@ -31,12 +34,6 @@ type MintState =
   | { readonly _tag: "Ready"; readonly pairing: FleetPairing.FleetPairing }
   | { readonly _tag: "Failed"; readonly message: string };
 
-const formatTime = (epochMs: number) =>
-  new Date(epochMs).toLocaleTimeString(getFormattingLocale(), {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
 export function PairDeviceDialog({
   savedEnvironments,
 }: {
@@ -47,9 +44,11 @@ export function PairDeviceDialog({
   const mintFleetPairing = useAtomCommand(mintFleetPairingCommand, { reportFailure: false });
   const [state, setState] = useState<MintState>({ _tag: "Loading" });
   const [codeIndex, setCodeIndex] = useState(0);
-  const [expired, setExpired] = useState(false);
   const mintRequestRef = useRef(0);
-  const expiryTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const pairing = state._tag === "Ready" ? state.pairing : null;
+  const expiresAt = pairing?.expiresAtEpochMs ?? null;
+  const expired = useDeadlinePassed(expiresAt);
   const { copyToClipboard, isCopied } = useCopyToClipboard<void>({
     target: {
       target: "pairing link",
@@ -74,15 +73,8 @@ export function PairDeviceDialog({
     return null;
   }
 
-  const stopExpiryTimer = () => {
-    clearTimeout(expiryTimerRef.current);
-    expiryTimerRef.current = undefined;
-  };
-
   const mint = async () => {
     const request = ++mintRequestRef.current;
-    stopExpiryTimer();
-    setExpired(false);
     setState({ _tag: "Loading" });
     const result = await mintFleetPairing();
     if (request !== mintRequestRef.current) return;
@@ -96,13 +88,6 @@ export function PairDeviceDialog({
     }
     setState({ _tag: "Ready", pairing: result.value });
     setCodeIndex(0);
-    const expiresAt = result.value.expiresAtEpochMs;
-    if (expiresAt !== null) {
-      expiryTimerRef.current = setTimeout(
-        () => setExpired(true),
-        Math.max(0, expiresAt - Date.now()),
-      );
-    }
   };
 
   const handleOpenChange = (open: boolean) => {
@@ -112,12 +97,9 @@ export function PairDeviceDialog({
     }
     // Drops a mint still in flight, so its link never shows after the dialog closed.
     mintRequestRef.current += 1;
-    stopExpiryTimer();
   };
 
-  const pairing = state._tag === "Ready" ? state.pairing : null;
   const link = expired ? null : (pairing?.link ?? null);
-  const expiresAt = pairing?.expiresAtEpochMs ?? null;
   const codes = pairing?.codes ?? [];
   const code = codes[codeIndex] ?? null;
   const showCode = (index: number) => setCodeIndex(Math.min(Math.max(index, 0), codes.length - 1));
@@ -213,7 +195,7 @@ export function PairDeviceDialog({
                     </p>
                   ) : null}
                   <p className="text-center text-xs text-muted-foreground">
-                    {gt`Single use. Expires at ${{ time: formatTime(expiresAt) }}.`}
+                    {gt`Single use. Expires at ${{ time: formatShortTimestamp(new Date(expiresAt).toISOString(), timestampFormat, getFormattingLocale()) }}.`}
                     <br />
                     {gt`Anyone with it can use every environment listed.`}
                   </p>

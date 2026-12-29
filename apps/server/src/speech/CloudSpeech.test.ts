@@ -478,6 +478,7 @@ it.effect(
           .transcribe("whisper", new Uint8Array(new Float32Array([0, 0.5]).buffer), {
             ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
             speechLanguage,
+            speechHints: ["Foobarly"],
             speechCustomWords: [
               { term: "T3 Code", aliases: [] },
               { term: "Wenxuan", aliases: ["when Shuan"] },
@@ -505,7 +506,7 @@ it.effect(
       expect(form.get("model")).toBe("whisper-1");
       expect(form.get("response_format")).toBe("json");
       expect(form.get("language")).toBe("zh");
-      expect(form.get("prompt")).toBe("T3 Code, Wenxuan");
+      expect(form.get("prompt")).toBe("Foobarly, T3 Code, Wenxuan");
       const file = form.get("file") as File;
       expect([file.name, file.type]).toEqual(["dictation.wav", "audio/wav"]);
       expect(

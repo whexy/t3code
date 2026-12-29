@@ -832,7 +832,6 @@ export function threadHasUnfinishedWork(records: {
 
 function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
   switch (command.type) {
-    case "super_thread.members.migrated":
     case "super_thread.launch.pending":
     case "super_thread.launch.end":
     case "super_thread.member.follow":
@@ -5789,10 +5788,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       );
       if (
         command.expectedLatestRunId !== undefined &&
-        (projection.runs.reduce<OrchestrationV2Run | undefined>(
+        projection.runs.reduce<OrchestrationV2Run | undefined>(
           (latest, run) => (latest === undefined || run.ordinal > latest.ordinal ? run : latest),
           undefined,
-        )?.id ?? null) !== command.expectedLatestRunId
+        )?.id !== command.expectedLatestRunId
       ) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
@@ -19191,11 +19190,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
       | undefined;
     let updateDelegatedCompletionOnlyRunId: RunId | undefined;
+    const refuse = (cause: string) =>
+      new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause,
+      });
     switch (command.type) {
       case "thread.group.coordinate": {
         const { threadId, action, expectedGroup, commandId } = command;
-        const refuse = (cause: string) =>
-          new OrchestratorDispatchError({ commandId, commandType: command.type, cause });
         if (!(yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled)
           return yield* refuse("Turn on Thread groups in Settings → Labs first.");
         const demote = action.type === "demote";
@@ -19325,17 +19328,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           })
           .pipe(mapDispatchError(command));
         const plan = planMemberWake({ thread, runs, messages }, command, yield* DateTime.now);
-        if ("refused" in plan) {
-          return yield* new OrchestratorDispatchError({
-            commandId: command.commandId,
-            commandType: command.type,
-            cause: plan.refused,
-          });
-        }
+        if ("refused" in plan) return yield* refuse(plan.refused);
         for (const event of plan.events) {
-          yield* event.type === "message.updated"
-            ? emit(events, command)(event)
-            : emit(events, command)(event);
+          yield* emit(events, command)<OrchestrationV2DomainEvent>(event);
         }
         if (plan.dispatch !== undefined) yield* dispatchMessage(plan.dispatch, events, effects);
         break;
@@ -19345,18 +19340,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           .getThreadRecords(command.threadId, ["runs"])
           .pipe(mapDispatchError(command));
         const plan = planAlarmRing({ thread, runs }, command, yield* DateTime.now);
-        if ("refused" in plan) {
-          return yield* new OrchestratorDispatchError({
-            commandId: command.commandId,
-            commandType: command.type,
-            cause: plan.refused,
-          });
-        }
+        if ("refused" in plan) return yield* refuse(plan.refused);
         for (const event of plan.events) yield* emit(events, command)(event);
         if (plan.dispatch !== undefined) yield* dispatchMessage(plan.dispatch, events, effects);
         break;
       }
-      case "super_thread.members.migrated":
       case "super_thread.launch.pending":
       case "super_thread.launch.end":
       case "super_thread.member.follow":
@@ -19367,13 +19355,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           .pipe(mapDispatchError(command));
         const now = yield* DateTime.now;
         const next = SuperThreadState.applySuperThreadCommand(thread, command, now);
-        if ("refused" in next) {
-          return yield* new OrchestratorDispatchError({
-            commandId: command.commandId,
-            commandType: command.type,
-            cause: next.refused,
-          });
-        }
+        if ("refused" in next) return yield* refuse(next.refused);
         yield* emit(events, command)(SuperThreadState.superThreadUpdatedEvent(next, now));
         break;
       }

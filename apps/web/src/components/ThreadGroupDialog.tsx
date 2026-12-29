@@ -13,6 +13,7 @@ import {
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import { formatModelSlugName } from "@t3tools/shared/model";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
 import { getMessages, msg, T, useGT, useMessages } from "gt-react";
@@ -26,6 +27,7 @@ import { readEnvironmentThreadGroupsEnabled, readThreadShells } from "../state/e
 import { environmentThreadShells, threadEnvironment, threadFamilies } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { textDirection } from "../textDirection";
+import { runtimeModeConfig } from "./chat/runtimeModeConfig";
 import { Button } from "./ui/button";
 import { DialogWindow } from "./DialogWindow";
 import {
@@ -153,17 +155,21 @@ export async function changeCoordinator(
     },
     { reportFailure: false },
   );
-  if (result._tag === "Success")
-    return scopeThreadRef(result.value.environmentId, result.value.threadId);
-  const m = await getMessages();
-  toastManager.add({
-    type: "error",
-    title: m(msg("Could not update group")),
-    description:
-      thrownErrorMessage(squashAtomCommandFailure(result), m) ??
-      m(msg("Check the connection and try again.")),
-  });
-  return null;
+  const appointed = result._tag === "Success" ? result.value : null;
+  const cause = result._tag === "Success" ? result.value.unmoved[0] : result.cause;
+  if (cause) {
+    const m = await getMessages();
+    toastManager.add({
+      type: "error",
+      title: m(
+        appointed ? msg("Some threads could not be updated") : msg("Could not update group"),
+      ),
+      description:
+        thrownErrorMessage(squashAtomCommandFailure({ cause }), m) ??
+        m(msg("Check the connection and try again.")),
+    });
+  }
+  return appointed && scopeThreadRef(appointed.environmentId, appointed.threadId);
 }
 
 const searchableGroupsAtom = Atom.make((get) =>
@@ -230,6 +236,7 @@ const pendingThreadsAtom = Atom.family((failed: readonly PendingThread[]) =>
 
 function ThreadGroupDialog({ request, close }: { request: Request; close: () => void }) {
   const gt = useGT();
+  const m = useMessages();
   const listedGroups = useAtomValue(
     request.kind === "add" ? searchableGroupsAtom : EMPTY_SEARCHABLE_GROUPS_ATOM,
   );
@@ -264,7 +271,11 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
   const templates = creating
     ? request.threads.map((thread, index) => ({
         value: index,
-        label: `${thread.title} · ${thread.modelSelection.model} · ${thread.runtimeMode}`,
+        label: [
+          thread.title,
+          formatModelSlugName(thread.modelSelection.model),
+          m(runtimeModeConfig[thread.runtimeMode].label),
+        ].join(" · "),
       }))
     : [];
   const removing = request.kind === "dissolve";

@@ -36,7 +36,7 @@ export const ThreadWaitAnyOutcome = Schema.Struct({
   environmentId: Schema.optional(EnvironmentId),
   runId: Schema.NullOr(RunId),
   status: OrchestratorMcpThreadStatus,
-  /** What the thread asks the person, when `status` is `waiting`. */
+  /** What the thread asks the person. A question can stay open after the run that asked it ends. */
   request: Schema.optional(OrchestrationV2PendingRuntimeRequestSummary.fields.kind),
 });
 export type ThreadWaitAnyOutcome = typeof ThreadWaitAnyOutcome.Type;

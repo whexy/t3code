@@ -7,13 +7,17 @@ import {
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
   OrchestratorMcpFailure,
 } from "@t3tools/contracts/orchestratorMcp";
-import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import { turnItemCanChangeUserWait } from "@t3tools/shared/agentAwareness";
+import {
+  backgroundWorkHoldsCompletion,
+  turnItemUpdateCanEndBackgroundWork,
+} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 
-import type * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import type { McpInvocationScope } from "../mcp/McpInvocationContext.ts";
 import { readCaller, threadNotFound, unavailable } from "../mcp/threadAccess.ts";
 import {
@@ -30,14 +34,6 @@ const MAX_TIMEOUT_MS = 45_000;
 
 type Threads = ThreadManagementService.ThreadManagementService["Service"];
 
-const LIVE_STATUSES: ReadonlySet<OrchestrationV2ThreadShell["status"]> = new Set([
-  "queued",
-  "preparing",
-  "starting",
-  "running",
-  "waiting",
-]);
-
 /**
  * What a thread has to report, or nothing while it is still working. A thread
  * holding on work it awaits is still working, as the sidebar and task map show it.
@@ -47,7 +43,14 @@ function threadOutcome(
   shell: OrchestrationV2ThreadShell,
 ): (Omit<ThreadWaitAnyOutcome, "environmentId"> & { readonly token: string }) | undefined {
   const request = shell.pendingRuntimeRequest;
-  if (request !== null) {
+  const working =
+    shell.activeRunId !== null ||
+    (shell.status !== "idle" && !ThreadManagementService.isTerminalRunStatus(shell.status)) ||
+    backgroundWorkHoldsCompletion(shell.pendingBackgroundTasks ?? []);
+  // Async questions and link cards stay open after their run ends, so they must not hide how it
+  // ended. Link cards are user-only and marked blocking; secret cards last only as long as their run.
+  const outlivesRun = request?.blocking === false || request?.userOnly === true;
+  if (request !== null && (working || !outlivesRun)) {
     return {
       threadId: shell.id,
       runId: shell.activeRunId ?? shell.latestRunId,
@@ -56,19 +59,14 @@ function threadOutcome(
       token: `ask:${request.id}`,
     };
   }
-  if (
-    shell.activeRunId !== null ||
-    LIVE_STATUSES.has(shell.status) ||
-    backgroundWorkHoldsCompletion(shell.pendingBackgroundTasks ?? [])
-  ) {
-    return undefined;
-  }
+  if (working) return undefined;
   return shell.latestRunId === null
     ? { threadId: shell.id, runId: null, status: "idle", token: "idle" }
     : {
         threadId: shell.id,
         runId: shell.latestRunId,
         status: shell.status,
+        ...(request === null ? {} : { request: request.kind }),
         token: `run:${shell.latestRunId}:${shell.status}`,
       };
 }
@@ -111,14 +109,18 @@ const formatCursor = (seen: ReadonlyMap<string, string>, threadIds: ReadonlyArra
     })
     .join(",");
 
-// Secret and link cards wait for the person without a runtime request.
+// Secret and link cards wait for the person without a runtime request, and background work can end
+// through a turn item or a pull request watch alone.
 const wakes = ({ event }: OrchestrationV2StoredEvent) =>
   event.type === "run.updated" ||
   event.type === "runtime-request.updated" ||
   event.type === "provider-thread.updated" ||
+  event.type === "thread.pull-request-link-updated" ||
+  event.type === "thread.pull-request-synced" ||
   event.type === "thread.deleted" ||
   (event.type === "turn-item.updated" &&
-    (event.payload.type === "secret_request" || event.payload.type === "link_request"));
+    (turnItemCanChangeUserWait(event.payload) ||
+      turnItemUpdateCanEndBackgroundWork(event.payload)));
 
 const readShells = (
   threads: Threads,
@@ -179,7 +181,7 @@ const waitLocal = Effect.fn("ThreadWaitAny.waitLocal")(function* (
   ).pipe(
     Stream.mapError(unavailable),
     Stream.filter(wakes),
-    Stream.mapEffect(() => evaluateLocal(threads, scope, threadIds, seen)),
+    Stream.mapEffect(({ event }) => evaluateLocal(threads, scope, [event.threadId], seen)),
     Stream.filter(({ ready }) => ready.length > 0),
     Stream.runHead,
   );
@@ -209,25 +211,44 @@ const waitRemote = Effect.fn("ThreadWaitAny.waitRemote")(function* (
   }
 });
 
-/** Owned tasks wake their parent when they finish, so a timed-out wait on only them should end the turn. */
+/**
+ * Whether ending the turn loses nothing: every thread still at work is a task of the caller's that
+ * owes it a completion, and none needs an answer first.
+ */
 const wakesCaller = Effect.fnUntraced(function* (
   threads: Threads,
   callerId: ThreadId,
   shells: ReadonlyArray<OrchestrationV2ThreadShell>,
 ) {
-  if (shells.some((shell) => shell.pendingRuntimeRequest !== null)) return false;
-  const { subagents } = yield* threads
-    .getThreadRecords(callerId, ["subagents"])
-    .pipe(Effect.mapError(unavailable));
-  return shells.every((shell) =>
-    subagents.some(
-      (task) =>
-        task.origin === "app_owned" &&
-        task.threadId === callerId &&
-        task.childThreadId === shell.id &&
-        task.completionDelivery?.state !== "disposed",
-    ),
+  const unfinished = shells.filter(
+    (shell) => (threadOutcome(shell)?.status ?? "waiting") === "waiting",
   );
+  if (unfinished.length === 0) return false;
+  if (unfinished.some((shell) => shell.pendingRuntimeRequest !== null)) return false;
+  const { subagents } = yield* threads
+    .getThreadRecords(callerId, ["subagents"], {
+      subagentChildThreadIds: unfinished.map((shell) => shell.id),
+    })
+    .pipe(Effect.mapError(unavailable));
+  return yield* Effect.forEach(unfinished, (shell) =>
+    Effect.gen(function* () {
+      const tasks = subagents.filter(
+        (task) =>
+          task.origin === "app_owned" &&
+          task.threadId === callerId &&
+          task.childThreadId === shell.id &&
+          task.completionDelivery?.state !== "disposed",
+      );
+      if (tasks.length === 0) return false;
+      if (tasks.some((task) => task.result === null)) return true;
+      const runId = shell.activeRunId ?? shell.latestRunId;
+      if (runId === null) return false;
+      const { runs } = yield* threads
+        .getThreadRecords(shell.id, ["runs"], { runIds: [runId] })
+        .pipe(Effect.mapError(unavailable));
+      return tasks.some((task) => task.id === runs[0]?.delegatedTaskId);
+    }),
+  ).pipe(Effect.map((owed) => owed.every(Boolean)));
 });
 
 export const waitForAnyThread = Effect.fn("ThreadWaitAny.wait")(function* (
@@ -247,39 +268,29 @@ export const waitForAnyThread = Effect.fn("ThreadWaitAny.wait")(function* (
     if (target === undefined) local.push(threadId);
     else remote.set(target, [...(remote.get(target) ?? []), threadId]);
   }
-  const forwarding = yield* Effect.serviceOption(PeerForwarding.PeerForwarding);
-  if (remote.size > 0) {
-    if (scope.linkedEnvironments === false) return yield* PeerForwarding.linkedEnvironmentsOff;
-    if (Option.isNone(forwarding)) {
-      return yield* new OrchestratorMcpFailure({
-        code: "orchestration_error",
-        message: "This environment cannot reach linked environments.",
-      });
-    }
+  const forwarding = yield* PeerForwarding.PeerForwarding;
+  if (remote.size > 0 && scope.linkedEnvironments === false) {
+    return yield* PeerForwarding.linkedEnvironmentsOff;
   }
   // Unknown local threads fail now, not at the timeout.
   if (local.length > 0) yield* readShells(threads, scope, local);
 
   const groups = [
     ...(local.length === 0 ? [] : [waitLocal(threads, scope, local, seen)]),
-    ...(Option.isNone(forwarding)
-      ? []
-      : [...remote].map(([environmentId, threadIds]) =>
-          waitRemote(forwarding.value, scope, environmentId, threadIds, seen, timeoutMs),
-        )),
+    ...[...remote].map(([environmentId, threadIds]) =>
+      waitRemote(forwarding, scope, environmentId, threadIds, seen, timeoutMs),
+    ),
   ];
-  // Any group waking ends the wait; local threads are read again, so every one ready by then
-  // comes back. The cursor moves only for outcomes this call returns.
   type Woken = {
     readonly ready: ReadonlyArray<ThreadWaitAnyOutcome>;
     readonly delivered: ReadonlyArray<readonly [string, string]>;
   };
-  const attempt: Effect.Effect<Woken, OrchestratorMcpFailure> = Effect.gen(function* () {
-    const fromRemote = yield* Effect.raceAllFirst(groups);
-    if (local.length === 0) return fromRemote;
-    const { ready } = yield* evaluateLocal(threads, scope, local, seen);
-    if (ready.length + fromRemote.ready.length === 0) return yield* attempt;
+  // Any group waking ends the wait; local threads are read again, so every one ready by then
+  // comes back. The cursor moves only for outcomes this call returns.
+  const collect = Effect.fnUntraced(function* (fromRemote: Woken) {
+    const { shells, ready } = yield* evaluateLocal(threads, scope, local, seen);
     return {
+      shells,
       ready: [...ready.map(({ token: _token, ...outcome }) => outcome), ...fromRemote.ready],
       delivered: [
         ...ready.map((outcome) => [cursorKey(outcome.threadId), shortHash(outcome.token)] as const),
@@ -287,11 +298,19 @@ export const waitForAnyThread = Effect.fn("ThreadWaitAny.wait")(function* (
       ],
     };
   });
-  const woken = yield* attempt.pipe(Effect.timeoutOption(Duration.millis(timeoutMs)));
-  if (Option.isSome(woken)) {
-    for (const [key, value] of woken.value.delivered) seen.set(key, value);
+  const waited = yield* Effect.raceAllFirst(groups).pipe(
+    Effect.flatMap(collect),
+    Effect.repeat({ while: ({ ready }) => ready.length === 0 }),
+    Effect.timeoutOption(Duration.millis(timeoutMs)),
+  );
+  // A thread that finished right at the deadline is still an outcome, not a timeout.
+  const { shells, ready, delivered } = Option.isSome(waited)
+    ? waited.value
+    : yield* collect({ ready: [], delivered: [] });
+  for (const [key, value] of delivered) seen.set(key, value);
+  if (ready.length > 0) {
     return {
-      ready: woken.value.ready.toSorted(
+      ready: ready.toSorted(
         (left, right) => order.indexOf(left.threadId) - order.indexOf(right.threadId),
       ),
       cursor: formatCursor(seen, order),
@@ -299,9 +318,7 @@ export const waitForAnyThread = Effect.fn("ThreadWaitAny.wait")(function* (
     } satisfies ThreadWaitAnyResult;
   }
   const next =
-    caller !== undefined &&
-    remote.size === 0 &&
-    (yield* wakesCaller(threads, caller.id, yield* readShells(threads, scope, local)));
+    caller !== undefined && remote.size === 0 && (yield* wakesCaller(threads, caller.id, shells));
   return {
     ready: [],
     cursor: formatCursor(seen, order),

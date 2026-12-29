@@ -25,7 +25,7 @@ interface DevUpdatesBackend {
   /** null when this server has no dev lane. */
   readonly getState: () => Promise<DevUpdatesState | null>;
   readonly setEnabled: (enabled: boolean) => Promise<DevUpdatesState>;
-  readonly reload: (() => Promise<void>) | undefined;
+  readonly reload: () => Promise<void>;
 }
 
 class DevUpdatesLoadError extends Schema.TaggedError<DevUpdatesLoadError>()("DevUpdatesLoadError", {
@@ -83,9 +83,15 @@ export function resolveDevUpdatesBackend(): DevUpdatesBackend | null {
     : null;
 }
 
+/** The state a change returned. The next load takes it instead of asking, which could fail. */
+let changedState: DevUpdatesState | null = null;
+
 const loadDevUpdates = Effect.fn("loadDevUpdates")(function* () {
   const backend = resolveDevUpdatesBackend();
   if (backend === null) return null;
+  const changed = changedState;
+  changedState = null;
+  if (changed !== null) return { kind: backend.kind, state: changed };
   const state = yield* Effect.tryPromise({
     try: () => backend.getState(),
     catch: (cause) => new DevUpdatesLoadError({ cause }),
@@ -99,17 +105,22 @@ export const devUpdatesAtom = Atom.make(loadDevUpdates()).pipe(
   Atom.withLabel("dev-updates:load"),
 );
 
+/**
+ * The switch's value before this page first changed it, or null while it has not. The page keeps
+ * running the bundle it loaded, so this outlives the settings row.
+ */
+export const devUpdatesEnabledBeforeChangeAtom = Atom.make<boolean | null>(null).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("dev-updates:enabled-before-change"),
+);
+
 export async function setDevUpdatesEnabled(enabled: boolean): Promise<void> {
   const backend = resolveDevUpdatesBackend();
   if (backend === null) return;
-  await backend.setEnabled(enabled);
+  changedState = await backend.setEnabled(enabled);
   appAtomRegistry.refresh(devUpdatesAtom);
 }
 
-export function canReloadDevUpdates(): boolean {
-  return resolveDevUpdatesBackend()?.reload !== undefined;
-}
-
 export async function reloadDevUpdates(): Promise<void> {
-  await resolveDevUpdatesBackend()?.reload?.();
+  await resolveDevUpdatesBackend()?.reload();
 }

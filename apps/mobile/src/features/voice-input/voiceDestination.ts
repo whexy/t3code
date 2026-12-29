@@ -1,4 +1,4 @@
-import { translatableMessage } from "@t3tools/client-runtime/errors";
+import { messageFromError, translatableMessage } from "@t3tools/client-runtime/errors";
 import { msg } from "gt-react-native";
 
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
@@ -29,6 +29,7 @@ import {
   transcriptCleanupContext,
   VoiceTranscriptionError,
   type VoiceDraftSnapshot,
+  type VoiceInputFailure,
   type VoiceStreamingSession,
 } from "@t3tools/client-runtime/voice-input";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -138,21 +139,6 @@ const voiceConnections = (capability: "voiceTranscription" | "cloudVoiceTranscri
 export const voiceConnectionAtom = voiceConnections("voiceTranscription");
 export const cloudVoiceConnectionAtom = voiceConnections("cloudVoiceTranscription");
 
-/** Cleanup runs on the draft's own environment, never on the audio destination. */
-const cleanupConnectionAtom = Atom.family((id: EnvironmentId) =>
-  Atom.make((get) => {
-    const environment = get(environmentPresentations.presentationAtom(id));
-    const capabilities = environment?.serverConfig?.environment.capabilities;
-    if (
-      environment?.connection.phase !== "connected" ||
-      !(capabilities?.voiceTranscription || capabilities?.cloudVoiceTranscription) ||
-      !sessionHasScope(get(environmentSession.sessionStateAtom(id)), AuthOrchestrationOperateScope)
-    )
-      return null;
-    return Option.getOrNull(get(environmentSession.preparedConnectionValueAtom(id)));
-  }),
-);
-
 // The phone has no instructions, cue or dictionary settings, so cleanup uses web's defaults.
 const CLEANUP_OPTIONS: SpeechPostProcessingOptions = {
   speechCustomWords: [],
@@ -166,7 +152,10 @@ export function cleanUpVoiceTranscript(
   signal: AbortSignal,
   canSend: () => boolean,
 ) {
-  const prepared = appAtomRegistry.get(cleanupConnectionAtom(environmentId));
+  // Cleanup runs on the draft's own environment, never on the audio destination.
+  const prepared =
+    appAtomRegistry.get(voiceConnectionAtom(environmentId)) ??
+    appAtomRegistry.get(cloudVoiceConnectionAtom(environmentId));
   if (!prepared)
     return Promise.reject(
       new Error("The draft's environment is unavailable for transcript cleanup."),
@@ -230,7 +219,7 @@ export function prewarmVoiceDestination(prepared: PreparedConnection, canStart: 
 type VoiceStreamListeners = {
   readonly streamingEnabled: () => boolean;
   readonly onText: (text: SpeechStreamText) => void;
-  readonly onError: (message: string) => void;
+  readonly onError: (failure: VoiceInputFailure) => void;
 };
 
 let streamListeners: VoiceStreamListeners = {
@@ -265,11 +254,12 @@ function environmentTranscriber(
       signal,
       canSend,
       onText: listeners.onText,
-      onError: (error) => listeners.onError(error.message),
+      onError: (error) => listeners.onError(messageFromError(error)),
     });
   };
   return createEnvironmentTranscriber({
     canSend,
+    mayStream: !provider || streamsCloudSpeech(provider, { whisperStreaming: true }),
     prepare: async (signal) => {
       if (provider) {
         const keys = await runSpeech(requireCloudSpeechKey(prepared, provider), signal, canSend);

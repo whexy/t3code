@@ -13,7 +13,6 @@ import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import * as Atom from "effect/reactivity/Atom";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { serverEnvironment } from "../../state/server";
@@ -31,7 +30,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 
 import { AppBar } from "../../components/ui/AppBar";
 import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
-import { environmentThreadShells } from "../../state/threads";
+import { useSideChats } from "../../state/entities";
 import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
@@ -160,7 +159,10 @@ export function ThreadHeader(props: {
       ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
       : (gitMenu ?? props.activityMenu);
   const sideChatsVisible = props.inspectorMode === "sideChats" && panes.auxiliaryPaneVisible;
-  const sideChatsStatus = useSideChatsStatus(props.sideChats?.thread ?? null);
+  const sideChatsStatus = describeSideChatsAwaitingUser(
+    useSideChats(props.sideChats?.thread ?? null),
+    m,
+  );
   const panelItems: AppBarMenuItem[] = [
     ...(props.hasThreadCwd
       ? [
@@ -237,16 +239,4 @@ export function ThreadHeader(props: {
       </View>
     </>
   );
-}
-
-const NO_SIDE_CHATS_ATOM = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]).pipe(
-  Atom.withLabel("mobile-thread-header-side-chats:none"),
-);
-
-function useSideChatsStatus(ref: ScopedThreadRef | null): string | null {
-  const m = useMessages();
-  const sideChats = useAtomValue(
-    ref === null ? NO_SIDE_CHATS_ATOM : environmentThreadShells.sideChatsAtom(ref),
-  );
-  return describeSideChatsAwaitingUser(sideChats, m);
 }

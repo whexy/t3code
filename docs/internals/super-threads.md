@@ -6,7 +6,7 @@ the sidebar keeps them together; the fork adds only the coordinator: the role
 prompt, the task map, member wakes and the alarm.
 
 This is a fork-only feature. Its code lives in its own files and touches upstream
-files only through short seams, so the nightly rebase rarely conflicts.
+files only through short seams, so the rebase rarely conflicts.
 
 ## Decisions
 
@@ -28,7 +28,10 @@ files only through short seams, so the nightly rebase rarely conflicts.
   thread id order. It commits the role, membership and catch-up turn together. A demotion
   drops the role and gives the group an ordinary id. Group edits across machines are
   separate writes. The client moves linked members after appointment and before demotion
-  so a failed move leaves a coordinator for members whose own alerts are suppressed.
+  so a failed move leaves a coordinator for members whose own alerts are suppressed. The
+  ordinary id is the coordinator's own thread id, so a retried demotion sends the remaining
+  members where the first attempt moved some. After an appointment, a failed move is reported
+  but does not fail the appointment, and that thread keeps its old group.
 - **Launches join the group in the same write.** `t3_thread_launch` and
   `create_threads` by the super thread, a member, or a subagent below either
   create the thread with the group in `thread.create`, so a crash never leaves a
@@ -46,11 +49,12 @@ files only through short seams, so the nightly rebase rarely conflicts.
   id, so the super thread writes the launch down as pending before it goes, then
   joins the new thread to its group there with a forwarded `t3_thread_group`.
   A machine with Thread groups off, or too old for the tool, leaves the thread
-  ungrouped; that answer is final. A launch or join the link drops stays pending
-  and is replayed, after a restart too, with its original `clientRequestId`,
-  which the super thread's own linked launch must carry. The linked machine
-  scopes that key by this environment's link session, which a restart keeps, so
-  it answers with the thread it already made instead of making a second one.
+  ungrouped; that answer is final, as is a refusal of the launch itself. A launch
+  or join the link drops stays pending and is replayed, after a restart too, with
+  its original `clientRequestId`, which the super thread's own linked launch must
+  carry. The linked machine scopes that key by this environment's link session,
+  which a restart keeps, so it answers with the thread it already made instead of
+  making a second one.
 - **A member's outcome wakes the super thread.** When a run in the group completes,
   fails, or starts waiting for the person, and the super thread is on the same
   machine, the server queues one notice on it, as a finished `delegate_task`
@@ -61,8 +65,9 @@ files only through short seams, so the nightly rebase rarely conflicts.
   thread is not woken: settled means done. A run the super thread starts in a
   linked environment (launch or `t3_thread_send`) is recorded on the super thread
   and followed with the same wait `RemoteDelegation` uses, so a restart resumes
-  it. That wait returns only when the run ends, so a linked member waiting for
-  the person does not wake it.
+  it. That wait returns only when the run ends, so a forwarded
+  `t3_thread_wait_any` beside it reports the member waiting for the person. An
+  environment without that tool reports only the end.
 - **An alarm covers work that can stall without an outcome.** A member can end
   its run while it still waits on background work it started; if that work
   hangs, no outcome ever comes. The super agent can set one alarm on its own
@@ -78,7 +83,7 @@ files only through short seams, so the nightly rebase rarely conflicts.
   the relay and the web notifier treat that completion as still running until no
   thread in its group is working or one waits for the person
   (`superThreadMembersHoldCompletion`). A linked member counts as working while
-  its run is in `following`.
+  its run is in `following`, unless it is marked as waiting there.
 - **The task map is the super agent's, and read-only for people.** Super-thread-only
   MCP tools patch it by node and edge id and read it back. It lives on the thread,
   not in a run's plan artifact, because it must outlive any single run. Each patch
@@ -97,18 +102,10 @@ files only through short seams, so the nightly rebase rarely conflicts.
   right-panel surface on the web, the auxiliary pane on mobile. "Since you last
   looked" counts from the previous time that panel was on screen, kept per client.
 
-## Migration and old clients
+## Old clients
 
-Super threads from before groups stored a member list. Once Thread groups is on for
-a machine (at startup, and whenever the setting turns on), the server moves each
-such super thread's recorded members here into its group, then the super thread
-itself, and empties the list (`super_thread.members.migrated`) only once every move
-landed; otherwise the next run tries again. The super thread moves last because the
-group it leaves, which launches after the move to thread groups formed, names the
-threads still to move. A member someone put in another group stays there; members
-on other machines are left as they are. `superThread.members` stays on the wire,
-always empty, because clients from before groups fail to decode a super thread
-without it.
+`superThread.members` stays on the wire, always empty, because clients from before
+super threads used thread groups fail to decode a super thread without it.
 
 ## Verification
 

@@ -1,11 +1,9 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { FleetPairing } from "@t3tools/client-runtime/connection";
-import * as Clipboard from "expo-clipboard";
-import * as Haptics from "expo-haptics";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Share, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -18,6 +16,8 @@ import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { environmentCatalog } from "../../connection/catalog";
 import { fleetPairingAtom } from "../../connection/fleetPairing";
+import { useDeadlinePassed } from "../../lib/clock";
+import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { PairingQrCode } from "./PairingQrCode";
@@ -46,17 +46,6 @@ export function PairAnotherDeviceRow() {
   );
 }
 
-function useHasPassed(epochMs: number | null): boolean {
-  const [passed, setPassed] = useState<number | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- one timer marks the code expired at its deadline
-  useEffect(() => {
-    if (epochMs === null) return;
-    const timer = setTimeout(() => setPassed(epochMs), Math.max(0, epochMs - Date.now()));
-    return () => clearTimeout(timer);
-  }, [epochMs]);
-  return epochMs !== null && passed === epochMs;
-}
-
 export function PairAnotherDeviceRouteScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
@@ -64,7 +53,7 @@ export function PairAnotherDeviceRouteScreen() {
   const result = useAtomValue(fleetPairingAtom);
   const mintAgain = useAtomRefresh(fleetPairingAtom);
   const pairing = AsyncResult.isSuccess(result) ? result.value : null;
-  const expired = useHasPassed(pairing?.expiresAtEpochMs ?? null);
+  const expired = useDeadlinePassed(pairing?.expiresAtEpochMs ?? null);
 
   return (
     <SettingsScreen title={gt`Pair another device`}>
@@ -193,16 +182,16 @@ function ShareActions(props: { readonly link: string }) {
       <ListActionRow
         icon="square.and.arrow.up"
         label={gt`Share link`}
-        onPress={() => void Share.share({ message: props.link })}
+        onPress={() => {
+          // The error is dropped, not logged, because it could repeat the link.
+          void Share.share({ message: props.link }).catch(() => undefined);
+        }}
       />
       <View className="ml-4 border-t border-border-subtle" />
       <ListActionRow
         icon="doc.on.doc"
         label={gt`Copy link`}
-        onPress={() => {
-          void Clipboard.setStringAsync(props.link);
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        }}
+        onPress={() => copyTextWithHaptic(props.link, { target: "pairing link" })}
       />
       <View className="ml-4 border-t border-border-subtle" />
     </>

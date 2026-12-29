@@ -1,26 +1,27 @@
-import { FleetPairing } from "@t3tools/client-runtime/connection";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
+import { mSource } from "gt-i18n";
 
+import * as FleetPairing from "./fleetPairing.ts";
 import {
   EMPTY_BUNDLE_SCAN,
   type BundleScanPlan,
   type BundleScanState,
   bundleScanReport,
+  createFleetPairingScan,
+  type FleetScanForm,
+  type FleetScanOutcome,
   planBundleScan,
   recordBundleScan,
-} from "./fleetPairingScan";
+} from "./fleetPairingScan.ts";
 
 const host = (name: string) => `https://${name}.example.test/pair#token=${name}-token`;
 const paired = (label: string): FleetPairing.FleetRedeemResult => ({
   _tag: "Paired",
   label,
-  environmentId: EnvironmentId.make(label),
 });
 const already = (label: string): FleetPairing.FleetRedeemResult => ({
   _tag: "AlreadyPaired",
   label,
-  environmentId: EnvironmentId.make(label),
 });
 const failed = (label: string): FleetPairing.FleetRedeemResult => ({
   _tag: "Failed",
@@ -117,5 +118,56 @@ describe("planBundleScan", () => {
     const fresh = redeemPlan(state, partLink("b2", [host("mudd")], 1, 2));
     expect(fresh.base.scanned.size).toBe(0);
     expect(fresh.pairingUrls).toEqual([host("mudd")]);
+  });
+});
+
+describe("createFleetPairingScan", () => {
+  it("pairs each code as it is scanned and finishes the form with the last one", async () => {
+    const code1 = partLink("b1", [host("mudd")], 1, 2);
+    const code2 = partLink("b1", [host("deimos"), host("neith")], 2, 2);
+    const redeems: Array<{
+      readonly pairingUrls: ReadonlyArray<string>;
+      readonly settle: (results: ReadonlyArray<FleetPairing.FleetRedeemResult>) => void;
+    }> = [];
+    const statuses: Array<string | null> = [];
+    const used: Array<string> = [];
+    const announced: Array<string> = [];
+    let finished: Promise<FleetScanOutcome> | undefined;
+    const partDone = Promise.withResolvers<void>();
+    const form: FleetScanForm = {
+      resolve: mSource,
+      addingRoute: false,
+      redeem: (pairingUrls) =>
+        new Promise((settle) => {
+          redeems.push({ pairingUrls, settle });
+        }),
+      showStatus: (status) => statuses.push(status?.message ?? null),
+      feedback: () => partDone.resolve(),
+      onLinkUsed: (link) => used.push(link),
+      onPaired: (title, message) => announced.push(`${title}: ${message}`),
+      finish: (redeem) => {
+        finished = redeem();
+      },
+    };
+    const scan = createFleetPairingScan();
+
+    expect(scan.take(host("mudd"), form)).toBe(false);
+    expect(scan.take(code1, form)).toBe(true);
+    // The camera still sees the first code, then moves to the second while the first one pairs.
+    expect(scan.take(code1, form)).toBe(true);
+    expect(scan.take(code2, form)).toBe("busy");
+    expect(redeems.map((redeem) => redeem.pairingUrls)).toEqual([[host("mudd")]]);
+
+    redeems[0]!.settle([paired("mudd")]);
+    await partDone.promise;
+    expect(statuses.at(-1)).toBe("Paired mudd from code 1 of 2. Scan code 2.");
+    expect(finished).toBeUndefined();
+
+    expect(scan.take(code2, form)).toBe(true);
+    redeems[1]!.settle([paired("deimos"), already("neith")]);
+    expect(await finished).toEqual({ ok: true, error: null });
+    expect(statuses.at(-1)).toBeNull();
+    expect(used).toEqual([code1, code2]);
+    expect(announced).toEqual(["Paired 2 environments: mudd, deimos\nAlready paired: neith."]);
   });
 });

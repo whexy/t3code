@@ -1,17 +1,19 @@
+// oxlint-disable effecttsgo/node-builtin-import -- randomUUID only makes a launch's command ids unique; nothing replays them
+import * as NodeCrypto from "node:crypto";
+
 import { CommandId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2AppThread, ThreadGroup } from "@t3tools/contracts/orchestrationV2";
-import type { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import type {
   SuperThreadInternalCommand,
   SuperThreadLaunchKey,
   SuperThreadPendingLaunch,
 } from "@t3tools/contracts/superThread";
 import * as Context from "effect/Context";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
-import * as Schedule from "effect/Schedule";
+import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -19,25 +21,25 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { ProjectToolkit } from "../mcp/toolkits/project/tools.ts";
 import { ThreadToolkit } from "../mcp/toolkits/thread/tools.ts";
+import { OrchestratorCommandPreviouslyRejectedError } from "../orchestration-v2/Orchestrator.ts";
+import type * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
+import { FollowRetrySchedule } from "../peer/RemoteDelegation.ts";
 import { forkParked } from "../serverActivation.ts";
 import { recordFollowedRun, superThreadGroup } from "./superThreadGroup.ts";
 
 type Dispatch<E> = (command: SuperThreadInternalCommand) => Effect.Effect<unknown, E>;
 
-/** Ids come from the launch, so the agent's retry with the same key writes nothing new. */
-const launchCommandId = (kind: string, superThreadId: ThreadId, launch: SuperThreadLaunchKey) =>
-  CommandId.make(
-    `super-thread:launch-${kind}:${superThreadId}:${launch.environmentId}:${encodeURIComponent(
-      launch.requestNamespace,
-    )}:${encodeURIComponent(launch.clientRequestId)}`,
-  );
+/** New each time: a launch that was refused and ended is pending again when the agent retries its key. */
+const launchCommandId = (kind: string, superThreadId: ThreadId) =>
+  CommandId.make(`super-thread:launch-${kind}:${superThreadId}:${NodeCrypto.randomUUID()}`);
 
 /**
  * A linked environment picks the thread id, so a super thread writes the launch down before it
- * goes, and ends it once the thread is in its group there. A call that fails leaves it pending,
- * since the thread may exist there anyway: the agent's retry or a replay settles it.
+ * goes, and ends it once the thread is in its group there or its first call was refused. A call
+ * whose answer is lost leaves it pending, since the thread may exist there anyway: the agent's
+ * retry or a replay settles it.
  */
 export const recordPendingLaunch = <E>(
   dispatch: Dispatch<E>,
@@ -46,7 +48,7 @@ export const recordPendingLaunch = <E>(
 ) =>
   dispatch({
     type: "super_thread.launch.pending",
-    commandId: launchCommandId("pending", superThreadId, launch),
+    commandId: launchCommandId("pending", superThreadId),
     threadId: superThreadId,
     launch,
   });
@@ -58,13 +60,27 @@ export const endPendingLaunch = <E>(
 ) =>
   dispatch({
     type: "super_thread.launch.end",
-    commandId: launchCommandId("end", superThreadId, launch),
+    commandId: launchCommandId("end", superThreadId),
     threadId: superThreadId,
     launch,
   });
 
-/** Only an unreachable link answers orchestration_error; any other answer is final. */
-const linkUnreachable = (error: OrchestratorMcpFailure) => error.code === "orchestration_error";
+/**
+ * An unreachable link and a failure there that can pass both answer orchestration_error; any other
+ * answer is final. A launch that failed there while it ran is refused by `rejectedLaunch` next time.
+ */
+export const mayPass = (error: OrchestratorMcpFailure) => error.code === "orchestration_error";
+
+const isPreviouslyRejected = Schema.is(OrchestratorCommandPreviouslyRejectedError);
+
+/** A launch whose key already stands for a rejected one: every retry gets the same answer. */
+export const rejectedLaunch = (error: ThreadLaunch.ThreadLaunchError) =>
+  isPreviouslyRejected(error.cause)
+    ? new OrchestratorMcpFailure({
+        code: "invalid_request",
+        message: `The first launch with this clientRequestId was refused: ${Array.from(error.cause.detail).slice(0, 1000).join("")} Use a new clientRequestId to try again.`,
+      })
+    : undefined;
 
 /**
  * Puts a thread a linked environment just made in the super thread's group there. That machine
@@ -87,25 +103,10 @@ export const joinLinkedGroup = (
     .pipe(
       Effect.as("joined" as const),
       Effect.catchIf(
-        (error) => !linkUnreachable(error),
+        (error) => !mayPass(error),
         () => Effect.succeed("left" as const),
       ),
     );
-
-/** A linked environment that does not answer is retried, backing off to this. */
-const REPLAY_MAX_BACKOFF = Duration.minutes(5);
-/** How a replay retries an environment that does not answer; tests step it by hand. */
-export const ReplayRetrySchedule = Context.Reference<Schedule.Schedule<unknown>>(
-  "t3/superThread/superThreadLaunches/ReplayRetrySchedule",
-  {
-    defaultValue: () =>
-      Schedule.exponential(Duration.seconds(2)).pipe(
-        Schedule.modifyDelay(({ duration }) =>
-          Effect.succeed(Duration.min(duration, REPLAY_MAX_BACKOFF)),
-        ),
-      ),
-  },
-);
 
 const LaunchTool = ProjectToolkit.tools.t3_thread_launch;
 
@@ -132,7 +133,7 @@ const make = Effect.gen(function* () {
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
-  const retry = yield* ReplayRetrySchedule;
+  const retry = yield* FollowRetrySchedule;
   const replays = yield* Scope.Scope;
   const running = new Map<string, Fiber.Fiber<void>>();
 
@@ -143,8 +144,7 @@ const make = Effect.gen(function* () {
       thread: {
         threadId: superThread.id,
         providerSessionId: launch.requestNamespace,
-        providerInstanceId:
-          superThread.providerInstanceId as McpInvocationContext.McpThreadCaller["providerInstanceId"],
+        providerInstanceId: superThread.providerInstanceId,
         superThread: true,
       },
       client: undefined,
@@ -161,7 +161,7 @@ const make = Effect.gen(function* () {
       return launched;
     });
     return joined.pipe(
-      Effect.retry({ schedule: retry, while: linkUnreachable }),
+      Effect.retry({ schedule: retry, while: mayPass }),
       Effect.matchEffect({
         // The pending launch ends last: until then a restart can still find the run to follow.
         onSuccess: (launched) =>
@@ -184,7 +184,14 @@ const make = Effect.gen(function* () {
 
   const replay: SuperThreadLaunchReplay["Service"]["replay"] = (superThread, launch) =>
     Effect.suspend(() => {
-      const key = launchCommandId("replay", superThread.id, launch);
+      const key = [
+        superThread.id,
+        launch.environmentId,
+        launch.requestNamespace,
+        launch.clientRequestId,
+      ]
+        .map(encodeURIComponent)
+        .join(":");
       const current = running.get(key);
       if (current !== undefined) return Effect.succeed(current);
       return replayOne(superThread, launch).pipe(

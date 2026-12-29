@@ -209,22 +209,40 @@ export async function changeCoordinator(
   m: M,
   instruction?: string,
 ) {
-  const threads = liveThreads().filter((t) => t.group?.id === group.id);
-  if (!canChange(threads, m)) return;
+  const threads = liveThreads();
+  if (
+    !canChange(
+      threads.filter((t) => t.group?.id === group.id),
+      m,
+    )
+  )
+    return;
   const result = await runAtomCommand(
     appAtomRegistry,
     threadEnvironment.changeCoordinator,
     { group, threads, target, action, uuid: uuidv4, ...(instruction ? { instruction } : {}) },
     { reportFailure: false },
   );
-  if (result._tag === "Failure") {
-    const error = Cause.squash(result.cause);
-    Dialog.alert(
-      m(msg("Could not update group")),
-      (error instanceof Error ? errorDisplayMessage(error, m) : null) ??
-        m(msg("Check the connection and try again.")),
-    );
-  }
+  const unmoved = result._tag === "Success" ? result.value.unmoved : [];
+  const count = unmoved.length;
+  const cause = result._tag === "Success" ? unmoved[0] : result.cause;
+  if (!cause) return;
+  const error = Cause.squash(cause);
+  Dialog.alert(
+    count === 0
+      ? m(msg("Could not update group"))
+      : m(
+          msg`${plural(
+            { count },
+            {
+              one: part`${{ count }} thread could not be updated`,
+              other: part`${{ count }} threads could not be updated`,
+            },
+          )}`,
+        ),
+    (error instanceof Error ? errorDisplayMessage(error, m) : null) ??
+      m(msg("Check the connection and try again.")),
+  );
 }
 
 export function startGroupCoordinator(group: ThreadGroup, m: M) {

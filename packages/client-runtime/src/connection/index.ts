@@ -23,3 +23,4 @@ export { orchestrationProtocolCompatibilityError } from "./compatibility.ts";
 // Flat so consumers' inferred command types can name it.
 export { OutdatedHostUpdateError } from "./outdatedHostUpdate.ts";
 export * as FleetPairing from "./fleetPairing.ts";
+export * as FleetPairingScan from "./fleetPairingScan.ts";

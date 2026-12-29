@@ -1,8 +1,14 @@
 import { ConnectionTransientError } from "@t3tools/client-runtime/connection";
+import { EMPTY_CONNECTION_CATALOG_DOCUMENT } from "@t3tools/client-runtime/platform";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
 import { makeSharedCatalogBackend } from "./sharedCatalog";
+import { makeCatalogStore } from "./storage";
+
+const catalogRaw = (fields: object = {}) =>
+  JSON.stringify({ ...EMPTY_CONNECTION_CATALOG_DOCUMENT, ...fields });
 
 interface RecordedRequest {
   readonly method: string;
@@ -52,12 +58,12 @@ describe("makeSharedCatalogBackend", () => {
   it.effect("refuses to overwrite a catalog another device saved first", () =>
     Effect.gen(function* () {
       const endpoint = fakeCatalogEndpoint([
-        new Response("{}", { status: 200, headers: { ETag: '"v1"' } }),
+        new Response(catalogRaw(), { status: 200, headers: { ETag: '"v1"' } }),
         new Response(null, { status: 412 }),
       ]);
       const backend = makeSharedCatalogBackend("/catalog", endpoint.fetchCatalog);
 
-      expect(yield* backend.read).toBe("{}");
+      expect(yield* backend.read).toBe(catalogRaw());
       const error = yield* Effect.flip(backend.write("stale"));
 
       expect(error).toBeInstanceOf(ConnectionTransientError);
@@ -74,6 +80,54 @@ describe("makeSharedCatalogBackend", () => {
       const error = yield* Effect.flip(backend.read);
 
       expect(error.message).toContain("HTTP 403");
+    }),
+  );
+
+  it.effect("never writes over a catalog this build cannot read", () =>
+    Effect.gen(function* () {
+      const newer = catalogRaw({
+        credentials: [{ connectionId: "c", credential: { _tag: "NewerCredential" } }],
+      });
+      const endpoint = fakeCatalogEndpoint([
+        new Response(newer, { status: 200, headers: { ETag: '"v1"' } }),
+        new Response(newer, { status: 200, headers: { ETag: '"v1"' } }),
+      ]);
+      const store = yield* makeCatalogStore(
+        makeSharedCatalogBackend("/catalog", endpoint.fetchCatalog),
+      );
+
+      yield* Effect.flip(store.read);
+      yield* Effect.flip(store.update((catalog) => catalog));
+
+      expect(endpoint.requests.map((request) => request.method)).toEqual(["GET", "GET"]);
+    }),
+  );
+
+  it.effect("repeats an update on top of what another device saved in between", () =>
+    Effect.gen(function* () {
+      const theirs = EnvironmentId.make("theirs");
+      const ours = EnvironmentId.make("ours");
+      const endpoint = fakeCatalogEndpoint([
+        new Response(catalogRaw(), { status: 200, headers: { ETag: '"v1"' } }),
+        new Response(null, { status: 412 }),
+        new Response(catalogRaw({ pinnedEnvironmentIds: [theirs] }), {
+          status: 200,
+          headers: { ETag: '"v2"' },
+        }),
+        new Response(null, { status: 200, headers: { ETag: '"v3"' } }),
+      ]);
+      const store = yield* makeCatalogStore(
+        makeSharedCatalogBackend("/catalog", endpoint.fetchCatalog),
+      );
+
+      yield* store.update((catalog) => ({ ...catalog, disabledEnvironmentIds: [ours] }));
+
+      const saved = endpoint.requests[3];
+      expect(saved?.headers["If-Match"]).toBe('"v2"');
+      expect(JSON.parse(saved?.body ?? "null")).toMatchObject({
+        disabledEnvironmentIds: [ours],
+        pinnedEnvironmentIds: [theirs],
+      });
     }),
   );
 });

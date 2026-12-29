@@ -32,20 +32,6 @@ const useSuperThreadPanelSeenStore = create<SuperThreadPanelSeenState>()(
       resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
     ),
     version: 1,
-    migrate: (persisted) => {
-      const looks = (persisted as Partial<SuperThreadPanelSeenState> | null)
-        ?.lastLookedAtByThreadKey;
-      return {
-        lastLookedAtByThreadKey:
-          looks && typeof looks === "object"
-            ? Object.fromEntries(
-                Object.entries(looks).filter(
-                  (entry): entry is [string, string] => typeof entry[1] === "string",
-                ),
-              )
-            : {},
-      };
-    },
   }),
 );
 

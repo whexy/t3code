@@ -724,7 +724,7 @@ const mcpUrlCommand = Command.make("url", {
         httpClient: yield* HttpClient.HttpClient,
         baseUrl: origin,
       });
-      yield* client.descriptor().pipe(
+      const { publicUrl } = yield* client.descriptor().pipe(
         Effect.timeout(CLOUD_CLI_LIVE_SERVER_TIMEOUT),
         Effect.scoped,
         Effect.mapError(
@@ -735,6 +735,10 @@ const mcpUrlCommand = Command.make("url", {
             }),
         ),
       );
+      if (publicUrl !== undefined) {
+        const url = `${publicUrl}/mcp`;
+        return yield* flags.json ? printJson({ url, connect: false }) : Console.log(url);
+      }
       const local = new URL(origin);
       const connect =
         connectTunnel !== undefined &&

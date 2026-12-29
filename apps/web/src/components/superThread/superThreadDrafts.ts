@@ -5,6 +5,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { getMessages, msg } from "gt-react";
 import { create } from "zustand";
@@ -32,14 +33,6 @@ const useSuperThreadDraftStore = create<SuperThreadDraftState>()(
       resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
     ),
     version: 1,
-    migrate: (persisted) => {
-      const draftIds = (persisted as Partial<SuperThreadDraftState> | null)?.draftIds;
-      return {
-        draftIds: Array.isArray(draftIds)
-          ? draftIds.filter((id): id is string => typeof id === "string")
-          : [],
-      };
-    },
   }),
 );
 
@@ -89,10 +82,19 @@ export async function startSuperThreadDraft(
       await reportStartFailure(squashAtomCommandFailure(opened));
     return;
   }
+  await openSuperThreadDraft(
+    scopeProjectRef(opened.value.environmentId, opened.value.id),
+    handleNewThread,
+  );
+}
+
+/** Opens the scratch project's own draft as a super thread draft. */
+export async function openSuperThreadDraft(
+  scratchProjectRef: ScopedProjectRef,
+  handleNewThread: NewThreadHandler,
+): Promise<void> {
   try {
-    const draft = await handleNewThread(
-      scopeProjectRef(opened.value.environmentId, opened.value.id),
-    );
+    const draft = await handleNewThread(scratchProjectRef);
     if (draft !== null) setSuperThreadDraft(draft.draftId, true);
   } catch (error) {
     await reportStartFailure(error);

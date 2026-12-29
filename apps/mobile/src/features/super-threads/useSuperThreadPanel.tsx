@@ -62,7 +62,7 @@ export function useSuperThreadPanel(props: {
                 threadRef={threadRef}
                 active={props.inspectorMode === "superThread"}
                 onOpenThread={(member) =>
-                  // A sheet closes before the thread opens over it; a column stays beside it.
+                  // A sheet closes before the thread opens over it; a column shows it in the map's place.
                   closeInspectorSheet
                     ? closeInspectorSheet(() => openLinkedThread(member))
                     : openLinkedThread(member)

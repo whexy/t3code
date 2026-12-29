@@ -84,7 +84,19 @@ export const make = Effect.fn("RexSessionStore.make")(function* () {
   const initial = yield* fileSystem.readFileString(file).pipe(
     Effect.flatMap(decodeRecords),
     Effect.map((records) => new Map(Object.entries(records))),
-    Effect.orElseSucceed(() => new Map<string, RexRecord>()),
+    Effect.catchReason("PlatformError", "NotFound", () =>
+      Effect.succeed(new Map<string, RexRecord>()),
+    ),
+    // The next write replaces the file, so its records survive only in the copy.
+    Effect.catch((cause) =>
+      Effect.logWarning("Couldn't read the Rex session records; starting without them", {
+        file,
+        cause,
+      }).pipe(
+        Effect.andThen(Effect.ignore(fileSystem.copyFile(file, `${file}.unreadable`))),
+        Effect.as(new Map<string, RexRecord>()),
+      ),
+    ),
   );
 
   // The rename keeps a crash from leaving half a file.

@@ -17,6 +17,7 @@ const preferences = {
   draft: "hide",
   review: "review-required",
   checks: "passing",
+  upstream: "hide",
   author: "me",
   labels: ["bug", "priority"],
   sort: "updated",

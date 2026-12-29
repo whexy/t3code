@@ -57,10 +57,7 @@ export function AiQuotaSettingsSection() {
         key={selected.environmentId}
         singleEnvironment
         search={{ machine: selected.environmentId }}
-        onChange={({ machine }) => {
-          const next = connected.find(({ environmentId }) => environmentId === machine);
-          if (next) setPickedId(next.environmentId);
-        }}
+        onChange={() => {}}
       >
         <HomeCardsRows environmentId={selected.environmentId} />
       </SettingsScopeProvider>

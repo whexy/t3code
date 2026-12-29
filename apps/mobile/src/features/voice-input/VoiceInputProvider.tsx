@@ -20,7 +20,6 @@ import {
 } from "../../lib/microphonePriority";
 import { getLocalVoiceTranscriber } from "../../native/voiceTranscription";
 import { createVoiceRecorder } from "../../native/voiceRecorder";
-import type { Preferences as MobilePreferences } from "../../persistence/mobile-preferences";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { getNativeShowcaseScene } from "../showcase/nativeShowcaseScene";
 import {
@@ -29,6 +28,7 @@ import {
   type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
+import { showVoiceInputNotice } from "./VoiceInputNotice";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { VoiceInputSession } from "./voiceInputSession";
 import { createVoiceRecordingPermission } from "./voiceRecordingPermission";
@@ -178,15 +178,14 @@ export const voiceInputAtom = Atom.make((get) => {
       new AudioModule.AudioStream({ sampleRate: 16_000, channels: 1, encoding: "float32" }),
     onError: (failure) => void session.controller.interruptRecording(failure),
   });
-  const readPreference = <A,>(read: (preferences: MobilePreferences) => A, fallback: A) => {
+  const loadedPreferences = () => {
     const preferences = registry.get(mobilePreferencesAtom);
-    return AsyncResult.isSuccess(preferences) ? read(preferences.value) : fallback;
+    return AsyncResult.isSuccess(preferences) ? preferences.value : null;
   };
   listenToVoiceStreams({
-    streamingEnabled: () =>
-      readPreference((preferences) => preferences.speechStreaming, true) !== false,
+    streamingEnabled: () => loadedPreferences()?.speechStreaming !== false,
     onText: (text) => session.showPreview(text),
-    onError: (message) => void session.controller.interruptRecording({ message }),
+    onError: (failure) => void session.controller.interruptRecording(failure),
   });
   const session: VoiceInputSession = new VoiceInputSession({
     recorder: capture.recorder,
@@ -232,12 +231,13 @@ export const voiceInputAtom = Atom.make((get) => {
     },
     deleteRecording: (uri) => new File(uri).delete(),
     cleanUpTranscript: (transcript, { signal, draft, environmentId }) => {
-      const cleanupEnabled = () =>
-        readPreference((preferences) => preferences.transcriptCleanup, false) === true;
+      const cleanupEnabled = () => loadedPreferences()?.transcriptCleanup === true;
       return cleanupEnabled()
         ? cleanUpVoiceTranscript(environmentId, transcript, draft, signal, cleanupEnabled)
         : null;
     },
+    onPostProcessingError: () => showVoiceInputNotice(registry, "cleanup-failed"),
+    onPreviewRecovered: () => showVoiceInputNotice(registry, "interrupted"),
     sampleRecording: () => {
       const status = capture.recorder.getStatus();
       return status?.isRecording
@@ -247,8 +247,14 @@ export const voiceInputAtom = Atom.make((get) => {
     publishAudioLevels: (levels) => audioLevels.set(levels),
     keepAwake: () => keepScreenAwake(`voice-input:${++keepAwakeSequence}`),
   });
+  let routeGrant = registry.get(voiceGrantAtom);
   get.subscribe(voiceRouteAtom, () => {
-    if (!session.getSnapshot().rawAudio) session.controller.cancel();
+    const previousGrant = routeGrant;
+    routeGrant = registry.get(voiceGrantAtom);
+    if (session.getSnapshot().rawAudio) return;
+    // With the same grant only the connection changed, so text it already returned still counts.
+    if (routeGrant === previousGrant && session.keepTextAfterDisconnect()) return;
+    session.controller.cancel();
   });
   get.subscribe(rawAudioChoiceAtom, (enabled) => {
     const { rawAudio, state } = session.getSnapshot();

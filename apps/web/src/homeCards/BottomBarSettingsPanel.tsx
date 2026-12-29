@@ -104,7 +104,8 @@ interface Point {
   readonly y: number;
 }
 interface Geometry {
-  readonly origin: Point;
+  readonly root: HTMLElement;
+  readonly rootRect: DOMRect;
   readonly lanes: readonly { readonly lane: BottomBarLane; readonly rect: DOMRect }[];
   readonly items: readonly {
     readonly item: string;
@@ -113,15 +114,15 @@ interface Geometry {
   }[];
 }
 
-function measure(root: HTMLElement, activator: Event): Geometry {
-  const { clientX, clientY } = activator as PointerEvent;
+function measure(root: HTMLElement): Geometry {
   const lanes = [...root.querySelectorAll<HTMLElement>("[data-bar-lane]")].map((element) => ({
     element,
     lane: element.dataset.barLane as BottomBarLane,
     rect: element.getBoundingClientRect(),
   }));
   return {
-    origin: { x: clientX, y: clientY },
+    root,
+    rootRect: root.getBoundingClientRect(),
     lanes,
     items: lanes.flatMap(({ element, lane }) =>
       [...element.querySelectorAll<HTMLElement>("[data-bar-item]")].map((child) => ({
@@ -135,7 +136,11 @@ function measure(root: HTMLElement, activator: Event): Geometry {
 
 const SLACK = 8;
 
-function dropTargetAt(geometry: Geometry, item: string, { x, y }: Point): DropTarget | null {
+function dropTargetAt(geometry: Geometry, item: string, pointer: Point): DropTarget | null {
+  // The page can scroll during the drag, so the pointer moves back to where the rects were measured.
+  const now = geometry.root.getBoundingClientRect();
+  const x = pointer.x - now.left + geometry.rootRect.left;
+  const y = pointer.y - now.top + geometry.rootRect.top;
   const hit = geometry.lanes.find(
     ({ rect }) =>
       x >= rect.left - SLACK &&
@@ -166,7 +171,7 @@ function LayoutEditor({ filled }: { readonly filled: boolean }) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const geometryRef = useRef<Geometry | null>(null);
-  const releaseRef = useRef<Point | null>(null);
+  const pointerRef = useRef<Point | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const refocusRef = useRef<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -180,9 +185,13 @@ function LayoutEditor({ filled }: { readonly filled: boolean }) {
       touchNone: true,
       onAttach: () => {},
       onFinish: () => {},
+      onMove: (point) => {
+        pointerRef.current = point;
+        return false;
+      },
       // A quick release can come before dnd-kit reports the last move, so the drop aims at this point.
       onDrop: (point) => {
-        releaseRef.current = point;
+        pointerRef.current = point;
         return false;
       },
     }),
@@ -239,7 +248,7 @@ function LayoutEditor({ filled }: { readonly filled: boolean }) {
 
   const endDrag = () => {
     geometryRef.current = null;
-    releaseRef.current = null;
+    pointerRef.current = null;
     updateDrag(null);
   };
   const lane = (name: BottomBarLane, className: string) => (
@@ -270,16 +279,16 @@ function LayoutEditor({ filled }: { readonly filled: boolean }) {
           onDragCancel: () => undefined,
         },
       }}
-      onDragStart={({ active, activatorEvent }: DragStartEvent) => {
-        geometryRef.current = rootRef.current ? measure(rootRef.current, activatorEvent) : null;
+      onDragStart={({ active }: DragStartEvent) => {
+        geometryRef.current = rootRef.current ? measure(rootRef.current) : null;
         updateDrag({ item: String(active.id), target: null });
       }}
-      onDragMove={({ active, delta }: DragMoveEvent) => {
+      onDragMove={({ active }: DragMoveEvent) => {
         const geometry = geometryRef.current;
-        if (geometry === null) return;
+        const pointer = pointerRef.current;
+        if (geometry === null || pointer === null) return;
         const item = String(active.id);
-        const { x, y } = geometry.origin;
-        const target = dropTargetAt(geometry, item, { x: x + delta.x, y: y + delta.y });
+        const target = dropTargetAt(geometry, item, pointer);
         const current = dragRef.current?.target;
         if (current?.lane === target?.lane && current?.before === target?.before) return;
         updateDrag({ item, target });
@@ -287,10 +296,10 @@ function LayoutEditor({ filled }: { readonly filled: boolean }) {
       onDragEnd={() => {
         const current = dragRef.current;
         const geometry = geometryRef.current;
-        const release = releaseRef.current;
+        const pointer = pointerRef.current;
         if (current !== null) {
           const target =
-            geometry && release ? dropTargetAt(geometry, current.item, release) : current.target;
+            geometry && pointer ? dropTargetAt(geometry, current.item, pointer) : current.target;
           if (target !== null) move(current.item, target);
         }
         endDrag();

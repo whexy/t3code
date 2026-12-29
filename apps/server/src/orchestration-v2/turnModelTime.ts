@@ -85,7 +85,8 @@ export function makeTurnModelTime() {
     if (map.size > MAX_TURNS) map.delete(map.keys().next().value!);
   };
   return {
-    observe: (providerInstanceId: string, item: OrchestrationV2TurnItem) => {
+    observe: (driver: string, providerInstanceId: string, item: OrchestrationV2TurnItem) => {
+      if (driver === "claudeAgent") return;
       const key = `${providerInstanceId}:${item.providerTurnId}`;
       if (item.providerTurnId === null || measured.has(key)) return;
       const span = modelTimeSpan(item);
@@ -101,25 +102,21 @@ export function makeTurnModelTime() {
       turn: OrchestrationV2ProviderTurn,
     ): OrchestrationV2ProviderTurn => {
       const { completedAt, startedAt, turnTokenUsage: usage } = turn;
-      if (
-        driver === "claudeAgent" ||
-        completedAt === null ||
-        startedAt === null ||
-        !usage?.outputTokens ||
-        usage.modelTimeMs !== undefined
-      ) {
+      if (driver === "claudeAgent" || completedAt === null) return turn;
+      const key = `${providerInstanceId}:${turn.id}`;
+      const spans = spansByTurn.get(key);
+      spansByTurn.delete(key);
+      if (startedAt === null || !usage?.outputTokens || usage.modelTimeMs !== undefined) {
         return turn;
       }
-      const key = `${providerInstanceId}:${turn.id}`;
       const modelTimeMs =
         measured.get(key) ??
         measureModelTimeMs(
           { start: DateTime.toEpochMillis(startedAt), end: DateTime.toEpochMillis(completedAt) },
-          spansByTurn.get(key)?.values() ?? [],
+          spans?.values() ?? [],
         );
       measured.set(key, modelTimeMs);
       trim(measured);
-      spansByTurn.delete(key);
       return modelTimeMs > 0 ? { ...turn, turnTokenUsage: { ...usage, modelTimeMs } } : turn;
     },
   };

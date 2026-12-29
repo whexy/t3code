@@ -122,9 +122,6 @@ export function verifyAssetHash(data: Uint8Array, expectedHash: string): void {
 
 const ManifestAsset = Schema.Struct({
   hash: Schema.String,
-  key: Schema.String,
-  contentType: Schema.String,
-  fileExtension: Schema.optionalKey(Schema.String),
   url: Schema.String,
 });
 
@@ -207,22 +204,6 @@ function readOctal(block: Buffer, start: number, length: number): number {
   return value;
 }
 
-function paxPath(data: Buffer): string | undefined {
-  let path: string | undefined;
-  let offset = 0;
-  while (offset < data.length) {
-    const space = data.indexOf(0x20, offset);
-    if (space === -1) break;
-    const length = Number.parseInt(data.subarray(offset, space).toString("latin1"), 10);
-    if (!Number.isSafeInteger(length) || length <= 0) break;
-    const record = data.subarray(space + 1, offset + length - 1).toString("utf8");
-    const equals = record.indexOf("=");
-    if (record.slice(0, equals) === "path") path = record.slice(equals + 1);
-    offset += length;
-  }
-  return path;
-}
-
 /** Relative path inside the bundle root, or null for the root itself. */
 function normalizeEntryPath(raw: string): string | null {
   if (raw.startsWith("/") || raw.includes("\\") || raw.includes("\0")) {
@@ -252,15 +233,10 @@ export function readTar(archive: Uint8Array): ReadonlyArray<TarFile> {
     if (data.length !== size) return fail("the bundle archive is truncated");
     offset = dataStart + Math.ceil(size / BLOCK) * BLOCK;
 
-    if (type === "x") {
-      longPath = paxPath(data);
-      continue;
-    }
     if (type === "L") {
       longPath = readString(data, 0, data.length);
       continue;
     }
-    if (type === "g") continue;
     const prefix = readString(header, 345, 155);
     const name = readString(header, 0, 100);
     const rawPath = longPath ?? (prefix === "" ? name : `${prefix}/${name}`);

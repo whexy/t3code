@@ -5,13 +5,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { assert, describe, it } from "@effect/vitest";
-import {
-  CommandId,
-  EnvironmentId,
-  ProjectId,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+import { CommandId, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -27,7 +21,6 @@ import * as Layer from "effect/Layer";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
-import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
@@ -35,9 +28,11 @@ import * as ServerConfig from "../config.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as McpSessionRegistryTestkit from "../mcp/McpSessionRegistry.testkit.ts";
 import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import { unavailable } from "../mcp/threadAccess.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
+import { ThreadLaunchError } from "../orchestration-v2/ThreadLaunchService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ModelManifest from "../provider/ModelManifest.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -51,9 +46,9 @@ import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as SuperThreadLaunches from "./superThreadLaunches.ts";
-import { ReplayRetrySchedule, replayPendingLaunches } from "./superThreadLaunches.ts";
+import { FollowRetrySchedule } from "../peer/RemoteDelegation.ts";
+import { rejectedLaunch, replayPendingLaunches } from "./superThreadLaunches.ts";
 import { memberSuperThread } from "./superThreadGroup.ts";
-import { migrateSuperThreads } from "./superThreadMigration.ts";
 import { applySuperThreadMapUpdate, superThreadCreateRefusal } from "./superThreadState.ts";
 
 const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" };
@@ -222,21 +217,6 @@ it.layer(layerTest)("super threads", (it) => {
         assert.deepEqual((yield* shellOf(memberThreadId)).group, group);
         const awareness = yield* orchestrator.getAgentAwarenessSnapshot(memberThreadId);
         assert.deepEqual(awareness.threads[0]?.group, group);
-
-        // The settle cascade guards a member that has no run yet with `null`.
-        const settle = (commandId: string, expectedLatestRunId: RunId | null) =>
-          orchestrator.dispatch({
-            type: "thread.settle",
-            commandId: CommandId.make(commandId),
-            threadId: ordinaryThreadId,
-            expectedLatestRunId,
-          });
-        assert.instanceOf(
-          yield* settle("settle:stale", RunId.make("run:elsewhere")).pipe(Effect.flip),
-          Orchestrator.OrchestratorDispatchError,
-        );
-        yield* settle("settle:no-run", null);
-        assert.equal((yield* shellOf(ordinaryThreadId)).settledOverride, "settled");
       }),
   );
 
@@ -255,7 +235,7 @@ it.layer(layerTest)("super threads", (it) => {
           input: { title: clientRequestId, message: "Go", clientRequestId },
         });
         // What the handlers wrote before E1 went down: each launch, before it was forwarded.
-        for (const launch of [pending("lands"), pending("refused")]) {
+        for (const launch of [pending("lands"), pending("refused"), pending("rejected")]) {
           yield* orchestrator.dispatch({
             type: "super_thread.launch.pending",
             commandId: CommandId.make(`replay:pending:${launch.clientRequestId}`),
@@ -293,6 +273,23 @@ it.layer(layerTest)("super threads", (it) => {
                           return Effect.fail(
                             new OrchestratorMcpFailure({ code: "invalid_request", message: "No." }),
                           );
+                        if (input.clientRequestId === "rejected") {
+                          // The server there refuses this create, then replays its rejected receipt.
+                          return create(orchestrator, ThreadId.make("thread:rejected-there"), {
+                            superThread: true,
+                          }).pipe(
+                            Effect.as({} as never),
+                            Effect.mapError((cause) => {
+                              const error = new ThreadLaunchError({
+                                operation: "create-thread",
+                                commandId: CommandId.make("rejected-there"),
+                                projectId: ProjectId.make("project:super"),
+                                cause,
+                              });
+                              return rejectedLaunch(error) ?? unavailable();
+                            }),
+                          );
+                        }
                         if (unreachable-- > 0)
                           return Effect.fail(
                             new OrchestratorMcpFailure({
@@ -313,12 +310,12 @@ it.layer(layerTest)("super threads", (it) => {
               ),
             ),
           ),
-          Effect.provideService(ReplayRetrySchedule, Schedule.recurs(3)),
+          Effect.provideService(FollowRetrySchedule, Schedule.recurs(3)),
         );
         yield* replay;
 
-        // An unreachable link is retried; a refusal ends its launch. The launched thread joins
-        // the super thread's group there.
+        // An unreachable link is retried; a refusal ends its launch, and so does the second answer
+        // to a launch rejected there. The launched thread joins the super thread's group there.
         const state = (yield* orchestrator.getThreadProjection(superThreadId)).thread.superThread;
         assert.deepEqual(state, { members: [] });
         assert.deepEqual(joined, [
@@ -326,6 +323,8 @@ it.layer(layerTest)("super threads", (it) => {
         ]);
         assert.sameDeepMembers(sent, [
           { namespace: "provider-session:before-restart", key: "refused" },
+          { namespace: "provider-session:before-restart", key: "rejected" },
+          { namespace: "provider-session:before-restart", key: "rejected" },
           { namespace: "provider-session:before-restart", key: "lands" },
           { namespace: "provider-session:before-restart", key: "lands" },
         ]);
@@ -334,60 +333,19 @@ it.layer(layerTest)("super threads", (it) => {
         sent.length = 0;
         yield* replay;
         assert.deepEqual(sent, []);
-      }),
-  );
 
-  it.effect(
-    "a super thread from before groups moves into its group with its members here, once",
-    () =>
-      Effect.gen(function* () {
-        const orchestrator = yield* Orchestrator.OrchestratorV2;
-        const sql = yield* SqlClient.SqlClient;
-        const here = EnvironmentId.make("environment:here");
-        const superThreadId = ThreadId.make("thread-legacy-super");
-        const member = ThreadId.make("thread-legacy-member");
-        const kept = ThreadId.make("thread-legacy-kept");
-        const launched = ThreadId.make("thread-legacy-launched");
-        const mine = { id: "mine", name: "Mine" };
-        // Thread groups put the super thread and a later launch in a group of their own.
-        const launchGroup = { id: "launch-group", name: "Launches" };
-        yield* create(orchestrator, superThreadId, { superThread: true, group: launchGroup });
-        yield* create(orchestrator, member);
-        yield* create(orchestrator, launched, { group: launchGroup });
-        yield* create(orchestrator, kept, { group: mine });
-        // What an older server wrote: the member list on the super thread.
-        const members = [
-          { environmentId: here, threadId: member },
-          { environmentId: here, threadId: kept },
-          { environmentId: EnvironmentId.make("environment:box"), threadId: ThreadId.make("x") },
-        ];
-        yield* sql`
-          UPDATE orchestration_v2_projection_threads
-          SET payload_json = json_set(payload_json, '$.superThread.members', json(${JSON.stringify(members)}))
-          WHERE thread_id = ${superThreadId}
-        `;
-
-        const migrate = migrateSuperThreads().pipe(
-          Effect.provide(
-            Layer.mock(ServerEnvironment.ServerEnvironment)({
-              getEnvironmentId: Effect.succeed(here),
-            }),
-          ),
-        );
-        yield* migrate;
-        yield* migrate;
-
-        const groupOf = (threadId: ThreadId) =>
-          orchestrator.getThreadProjection(threadId).pipe(Effect.map((p) => p.thread.group?.id));
-        assert.equal(yield* groupOf(superThreadId), `super-${superThreadId}`);
-        assert.equal(yield* groupOf(member), `super-${superThreadId}`);
-        // A person's own group wins over the old list.
-        assert.equal(yield* groupOf(kept), "mine");
-        assert.equal(yield* groupOf(launched), `super-${superThreadId}`);
-        assert.deepEqual(
-          (yield* orchestrator.getThreadProjection(superThreadId)).thread.superThread,
-          { members: [] },
-        );
+        // A launch that was refused and ended is pending again when the agent retries its key.
+        const { dispatch } = orchestrator;
+        const retried = pending("retried");
+        const pendingNow = orchestrator
+          .getThreadProjection(superThreadId)
+          .pipe(Effect.map((p) => p.thread.superThread?.pendingLaunches));
+        for (let attempt = 0; attempt < 2; attempt++) {
+          yield* SuperThreadLaunches.recordPendingLaunch(dispatch, superThreadId, retried);
+          assert.deepEqual(yield* pendingNow, [retried]);
+          yield* SuperThreadLaunches.endPendingLaunch(dispatch, superThreadId, retried);
+          assert.isUndefined(yield* pendingNow);
+        }
       }),
   );
 });

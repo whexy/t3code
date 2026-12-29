@@ -1,10 +1,11 @@
-import { DpopProof, ManagedRelay } from "@t3tools/client-runtime/relay";
+import { DpopProof, ManagedRelay, SelfHostedPush } from "@t3tools/client-runtime/relay";
 import { RelayMobileClientId } from "@t3tools/contracts/relay";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import { RELAY_URL } from "../cloud/config.ts";
 import { makeLoadOrCreateProofKey } from "../cloud/dpop.ts";
+import { resolveSelfHostedPushConfig } from "../cloud/selfHostedPush.ts";
 import { t3Platform } from "../platform/native.ts";
 
 // The Keychain-backed key reports as "expo-secure-store", the only native store the contract names.
@@ -13,7 +14,16 @@ const layerDpopSigner = DpopProof.layerSigner({
   loadOrCreateKey: Effect.suspend(() => makeLoadOrCreateProofKey(t3Platform())),
 });
 
-export const layer = ManagedRelay.layer({
+const layerManaged = ManagedRelay.layer({
   relayUrl: RELAY_URL,
   clientId: RelayMobileClientId,
 }).pipe(Layer.provideMerge(layerDpopSigner));
+
+export const layer = Layer.unwrap(
+  Effect.sync(() => {
+    const push = resolveSelfHostedPushConfig();
+    return push
+      ? SelfHostedPush.layer(push.url).pipe(Layer.provideMerge(layerManaged))
+      : layerManaged;
+  }),
+);

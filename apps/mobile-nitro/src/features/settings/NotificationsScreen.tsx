@@ -4,6 +4,7 @@ import { msg } from "gt-i18n";
 import { useEffect, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";
 
+import { resolveSelfHostedPushConfig } from "../../cloud/selfHostedPush.ts";
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { onAppStateChange } from "../../platform/deviceSignals.ts";
 import { t3Platform } from "../../platform/native.ts";
@@ -55,7 +56,10 @@ function isAndroidLiveUpdateSettingsSupported(): boolean {
 export function NotificationsScreen() {
   const m = useMessages();
   const account = useAtomValue(cloudAccountAtom);
-  const accountLoaded = useAtomValue(cloudAccountLoadedAtom);
+  // A build with its own push service needs no T3 Connect account.
+  const selfHosted = resolveSelfHostedPushConfig() !== null;
+  const pushService = selfHosted ? "t3-push" : "T3 Connect";
+  const accountLoaded = useAtomValue(cloudAccountLoadedAtom) || selfHosted;
   const registration = useAtomValue(pushRegistrationAtom);
   const preferences = useAtomValue(preferencesAtom);
   const preferencesLoaded = useAtomValue(preferencesLoadedAtom);
@@ -68,7 +72,7 @@ export function NotificationsScreen() {
 
   const isAndroid = Platform.OS === "android";
   const supportsAndroidLiveUpdateSettings = isAndroidLiveUpdateSettingsSupported();
-  const isSignedIn = account !== null;
+  const isSignedIn = account !== null || selfHosted;
   const environmentCount = catalog.entries.size;
 
   useEffect(() => {
@@ -140,7 +144,7 @@ export function NotificationsScreen() {
       void showAlert(
         mNow(msg("Couldn't finish enabling notifications")),
         mNow(
-          msg`Notification access was granted, but this device could not be registered with ${{ product: "T3 Connect" }}. Notifications will start once registration succeeds.`,
+          msg`Notification access was granted, but this device could not be registered with ${{ product: pushService }}. Notifications will start once registration succeeds.`,
         ),
       );
     }
@@ -166,7 +170,7 @@ export function NotificationsScreen() {
         void showAlert(
           mNow(msg("Couldn't update notifications")),
           mNow(
-            msg`Your choice is saved, but this device could not reach ${{ product: "T3 Connect" }}. It will apply the next time you open the app.`,
+            msg`Your choice is saved, but this device could not reach ${{ product: pushService }}. It will apply the next time you open the app.`,
           ),
         );
       }
@@ -205,7 +209,7 @@ export function NotificationsScreen() {
       }
 
       const clerkToken = isSignedIn ? await readPushSessionClerkToken() : null;
-      if (enabled && !clerkToken) {
+      if (enabled && !clerkToken && !selfHosted) {
         await promptSignInForLiveActivities();
         return;
       }
@@ -243,7 +247,7 @@ export function NotificationsScreen() {
           void showAlert(
             mNow(msg("Couldn't finish enabling activity updates")),
             mNow(
-              msg`This device could not be registered with ${{ product: "T3 Connect" }}, so activity updates won't appear yet. They'll start once registration succeeds.`,
+              msg`This device could not be registered with ${{ product: pushService }}, so activity updates won't appear yet. They'll start once registration succeeds.`,
             ),
           );
         }

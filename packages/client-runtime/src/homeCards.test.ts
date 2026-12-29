@@ -7,6 +7,7 @@ import {
   homeLimitIsUrgent,
   homeLimitReading,
   homeLimitVerdict,
+  homeUsageChart,
 } from "./homeCards.ts";
 
 const settings = (patch: Partial<HomeCardsSettings> = {}): HomeCardsSettings => ({
@@ -17,7 +18,7 @@ const settings = (patch: Partial<HomeCardsSettings> = {}): HomeCardsSettings => 
 const pool = (patch: Partial<HomeLimitPool> = {}): HomeLimitPool => ({
   id: "claude",
   label: "Claude",
-  windowMinutes: 10_080,
+  windowMinutes: null,
   accountCount: 2,
   capacity: 200,
   remaining: 100,
@@ -80,6 +81,19 @@ describe("limit chart", () => {
     const read = (at: number) => homeLimitReading(limits, pool(), at)?.remaining ?? null;
     expect([15, 25, 50, 60, 80, 100].map(read)).toEqual([150, null, 70, 140, 80, 20]);
   });
+});
+
+it("draws a single day of usage as a line across the chart", () => {
+  const { series } = homeUsageChart({
+    days: ["2026-12-28"],
+    families: [{ id: "claude", label: "Claude", tokens: [80], cost: [0] }],
+    totalTokens: 80,
+    totalCost: null,
+  });
+  expect(series[0]?.points).toEqual([
+    { x: 0, y: 1 },
+    { x: 1, y: 1 },
+  ]);
 });
 
 it("takes the cards from the primary environment, else the first connected one with a source", () => {

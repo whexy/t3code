@@ -1,7 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
-  SUPER_THREAD_MAP_METRICS,
   SUPER_THREAD_MAP_STATE_LABELS,
   layoutSuperThreadMap,
   resolveSuperThreadMapNodeState,
@@ -100,7 +99,6 @@ export function useLinkedShells(threads: ReadonlyArray<SuperThreadMember> | unde
 
 // Narrow gaps, so two columns fit a phone or an iPad panel at about full size.
 const MOBILE_METRICS: SuperThreadMapMetrics = {
-  ...SUPER_THREAD_MAP_METRICS,
   nodeWidth: 196,
   minNodeWidth: 132,
   nodeHeight: 90,
@@ -329,8 +327,8 @@ export function SuperThreadMapCanvas(props: {
 }
 
 /**
- * Pans both ways and, on iOS, pinches to zoom. Android has no native zoom, so it pans at full
- * size. Remount it to apply a new `startZoom`; a plan change alone keeps the user's zoom.
+ * Pans both ways and, on iOS, pinches to zoom. Android has no native zoom, so its map is drawn
+ * at `startZoom`. Remount it to apply a new `startZoom`; a plan change alone keeps the user's zoom.
  */
 export function SuperThreadMapViewport(props: {
   readonly layout: SuperThreadMapLayout;
@@ -343,10 +341,28 @@ export function SuperThreadMapViewport(props: {
   // A zoom given on mount is clamped by the default minimum of 1, so it is applied after layout.
   const [laidOut, setLaidOut] = useState(false);
   if (Platform.OS !== "ios") {
+    const { layout, startZoom } = props;
     return (
       <ScrollView className="flex-1" nestedScrollEnabled>
-        <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false}>
-          {props.children}
+        <ScrollView
+          horizontal
+          nestedScrollEnabled
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
+        >
+          {/* A transform keeps the unscaled layout size, so the outer view sets what scrolls. */}
+          <View style={{ width: layout.width * startZoom, height: layout.height * startZoom }}>
+            <View
+              style={{
+                width: layout.width,
+                height: layout.height,
+                transform: [{ scale: startZoom }],
+                transformOrigin: "top left",
+              }}
+            >
+              {props.children}
+            </View>
+          </View>
         </ScrollView>
       </ScrollView>
     );
@@ -441,7 +457,7 @@ export function SuperThreadMap(props: {
           // Re-applies the starting zoom only when the panel's width changes.
           key={viewport.width}
           layout={layout}
-          startZoom={viewport.zoom}
+          startZoom={zoom}
           minimumZoom={Math.min(
             SUPER_THREAD_MAP_READABLE_ZOOM,
             superThreadMapFitZoom(layout, { width: viewport.width, height }),

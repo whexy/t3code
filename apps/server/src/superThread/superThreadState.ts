@@ -53,8 +53,6 @@ export function applySuperThreadCommand(
   if (state === undefined) return { refused: `Thread ${thread.id} is not a super thread.` };
   if (thread.deletedAt !== null) return { refused: `Thread ${thread.id} is deleted.` };
   switch (command.type) {
-    case "super_thread.members.migrated":
-      return { ...thread, superThread: { ...state, members: [] } };
     case "super_thread.member.follow": {
       const { run } = command;
       const following = state.following ?? [];
@@ -100,7 +98,7 @@ export function applySuperThreadCommand(
   }
 }
 
-const sameLaunch = (a: SuperThreadLaunchKey, b: SuperThreadLaunchKey) =>
+export const sameLaunch = (a: SuperThreadLaunchKey, b: SuperThreadLaunchKey) =>
   a.environmentId === b.environmentId &&
   a.requestNamespace === b.requestNamespace &&
   a.clientRequestId === b.clientRequestId;

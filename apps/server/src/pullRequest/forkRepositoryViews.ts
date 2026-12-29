@@ -13,17 +13,11 @@ function forkIdentityOf(
   const upstreamHost = sourceControlDefinitions.recognizeRemote(identity.locator.remoteUrl);
   const forkHost = sourceControlDefinitions.recognizeRemote(fork.remoteUrl);
   if (upstreamHost === null || forkHost?.baseUrl !== upstreamHost.baseUrl) return null;
-  const segments = (fork.displayName ?? "").split("/").filter((segment) => segment.length > 0);
-  const [owner] = segments;
-  const name = segments.at(-1);
   return {
     canonicalKey: fork.canonicalKey,
     locator: { source: "git-remote", remoteName: "origin", remoteUrl: fork.remoteUrl },
-    ...(identity.rootPath ? { rootPath: identity.rootPath } : {}),
     ...(fork.displayName ? { displayName: fork.displayName } : {}),
     ...(identity.provider ? { provider: identity.provider } : {}),
-    ...(owner ? { owner } : {}),
-    ...(name ? { name } : {}),
   };
 }
 

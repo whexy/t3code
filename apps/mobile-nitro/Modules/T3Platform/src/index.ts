@@ -6,4 +6,5 @@ export {
   type NetworkPath,
   type PrefetchedHttpResponse,
 } from "./T3Platform.nitro";
+export { T3PushConfig } from "./T3PushConfig.nitro";
 export { T3WebSocket } from "./T3WebSocket.nitro";

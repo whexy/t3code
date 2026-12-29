@@ -1,6 +1,7 @@
 import {
   getCloudSpeechKeys,
   unlockedWhisperEndpointPatch,
+  whisperEndpointForm,
   whisperEndpointLocks,
 } from "@t3tools/client-runtime/voice-input";
 import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
@@ -10,12 +11,7 @@ import {
   isSecretReference,
   type SettingsSecretValue,
 } from "@t3tools/contracts/settingsSecretValue";
-import {
-  CloudSpeechApiKey,
-  CloudSpeechWhisperModel,
-  CloudSpeechWhisperStreamingUrl,
-  CloudSpeechWhisperUrl,
-} from "@t3tools/contracts/speech";
+import { CloudSpeechApiKey } from "@t3tools/contracts/speech";
 import { cloudSpeechDisclosure } from "@t3tools/shared/speechCopy";
 import { useGT, useMessages } from "gt-react";
 import * as Option from "effect/Option";
@@ -45,9 +41,6 @@ import { useCloudRead } from "./CloudVoiceConfiguration";
 import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
 
 const isApiKey = Schema.is(CloudSpeechApiKey);
-const isUrl = Schema.is(CloudSpeechWhisperUrl);
-const isStreamingUrl = Schema.is(CloudSpeechWhisperStreamingUrl);
-const isModel = Schema.is(CloudSpeechWhisperModel);
 const sameReference = (a: SettingsSecretValue, b: SettingsSecretValue) =>
   isSecretReference(a) &&
   isSecretReference(b) &&
@@ -96,33 +89,15 @@ export function WhisperVoiceConfiguration({
 
   const connected = canUse && prepared !== null;
   const ready = AsyncResult.isSuccess(presence) ? presence.value?.whisper : undefined;
-  // Servers from before the key became optional saved an endpoint only together with a key.
-  const hasKey = AsyncResult.isSuccess(presence)
-    ? (presence.value?.whisperKey ?? ready)
-    : undefined;
-  const nextUrl = url.trim();
-  const nextModel = model.trim();
-  const nextStreamingUrl = streamingUrl.trim();
-  const streamingUrlInvalid = !isStreamingUrl(nextStreamingUrl);
+  const hasKey = AsyncResult.isSuccess(presence) ? presence.value?.whisperKey : undefined;
+  const form = whisperEndpointForm(endpoint, { url, model, streamingUrl }, locks);
   const credential = typeof key === "string" ? key.trim() || undefined : key;
   const keyChanged = credential !== undefined && !sameReference(credential, storedKey);
   const keyReady =
     credential === undefined ||
     (keyValid && (typeof credential !== "string" || isApiKey(credential)));
-  const endpointChanged =
-    nextUrl !== endpoint.url ||
-    nextModel !== endpoint.model ||
-    nextStreamingUrl !== endpoint.streamingUrl;
-  const urlInvalid = nextUrl !== "" && !isUrl(nextUrl);
   const canSave =
-    connected &&
-    canManage &&
-    nextUrl !== "" &&
-    !urlInvalid &&
-    !streamingUrlInvalid &&
-    isModel(nextModel) &&
-    keyReady &&
-    (!active || endpointChanged || keyChanged);
+    connected && canManage && form.valid && keyReady && (!active || form.changed || keyChanged);
   const destination = { kind: "cloud", provider: "whisper", environmentId: id } as const;
   // Under a policy that pins the URL only the key is the user's to remove.
   const removesEndpoint = locks.url === undefined;
@@ -144,11 +119,7 @@ export function WhisperVoiceConfiguration({
     if (!canSave) return;
     void write(
       {
-        cloudSpeechWhisper: unlockedWhisperEndpointPatch(locks, {
-          url: nextUrl,
-          model: nextModel,
-          streamingUrl: nextStreamingUrl,
-        }),
+        cloudSpeechWhisper: form.patch,
         ...(keyChanged ? { cloudSpeechCredentials: { whisper: credential } } : {}),
       },
       !active,
@@ -214,14 +185,14 @@ export function WhisperVoiceConfiguration({
                       autoComplete="off"
                       spellCheck={false}
                       placeholder="https://example.com/v1/audio/transcriptions"
-                      aria-invalid={urlInvalid}
+                      aria-invalid={form.urlInvalid}
                       disabled={locks.url !== undefined}
                       value={url}
                       onChange={(event) => setUrl(event.target.value)}
                     />
                     <p className="text-sm text-muted-foreground">
                       {locks.url ??
-                        (urlInvalid
+                        (form.urlInvalid
                           ? gt`Enter a full http(s) URL without credentials.`
                           : gt`Recordings are posted to this exact URL.`)}
                     </p>
@@ -250,14 +221,14 @@ export function WhisperVoiceConfiguration({
                       autoComplete="off"
                       spellCheck={false}
                       placeholder="wss://example.com/v1/realtime?intent=transcription"
-                      aria-invalid={streamingUrlInvalid}
+                      aria-invalid={form.streamingUrlInvalid}
                       disabled={locks.streamingUrl !== undefined}
                       value={streamingUrl}
                       onChange={(event) => setStreamingUrl(event.target.value)}
                     />
                     <p className="text-sm text-muted-foreground">
                       {locks.streamingUrl ??
-                        (streamingUrlInvalid
+                        (form.streamingUrlInvalid
                           ? gt`Enter a full wss:// URL without credentials.`
                           : gt`When set, audio streams while you speak, so text is ready soon after you stop.`)}
                     </p>

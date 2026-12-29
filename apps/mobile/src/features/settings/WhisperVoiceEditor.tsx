@@ -1,25 +1,19 @@
 import {
-  configuredSecretSources,
+  type SecretRequestSource,
   secretRequestReference,
 } from "@t3tools/client-runtime/secret-request";
 import {
   unlockedWhisperEndpointPatch,
+  whisperEndpointForm,
   whisperEndpointLocks,
 } from "@t3tools/client-runtime/voice-input";
 import type { SecretProviderId } from "@t3tools/contracts/secretReference";
 import type { ServerSettingsPatch } from "@t3tools/contracts/settings";
 import { isSecretReference } from "@t3tools/contracts/settingsSecretValue";
-import {
-  CloudSpeechApiKey,
-  CloudSpeechWhisperModel,
-  CloudSpeechWhisperStreamingUrl,
-  CloudSpeechWhisperUrl,
-  DEFAULT_CLOUD_SPEECH_WHISPER_MODEL,
-} from "@t3tools/contracts/speech";
+import { CloudSpeechApiKey, DEFAULT_CLOUD_SPEECH_WHISPER_MODEL } from "@t3tools/contracts/speech";
 import { cloudSpeechDisclosure } from "@t3tools/shared/speechCopy";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import * as Schema from "effect/Schema";
-import Constants from "expo-constants";
 import { useState } from "react";
 import { TextInput, View } from "react-native";
 import * as Dialog from "../../components/ui/Dialog";
@@ -27,28 +21,13 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Chip } from "../../components/ui/Chip";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListSection } from "../../components/ui/ListSection";
-import type { MessageResolver } from "../../i18n/messages";
 import type { EnvironmentPresentation } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { pendingCloudVoiceChoice } from "../voice-input/voiceDestination";
 
 const isApiKey = Schema.is(CloudSpeechApiKey);
-const isUrl = Schema.is(CloudSpeechWhisperUrl);
-const isModel = Schema.is(CloudSpeechWhisperModel);
-const isStreamingUrl = Schema.is(CloudSpeechWhisperStreamingUrl);
 const FIELD = "rounded-lg bg-background px-3 py-2 text-foreground";
-
-function enableChoice(commit: () => void, resolve: MessageResolver) {
-  try {
-    commit();
-  } catch {
-    Dialog.alert(
-      resolve(msg("Could not enable cloud dictation")),
-      resolve(msg("Check device storage and choose the provider again.")),
-    );
-  }
-}
 
 /** Sets up dictation through an OpenAI Whisper-compatible endpoint saved on the environment. */
 export function WhisperVoiceEditor({
@@ -57,6 +36,8 @@ export function WhisperVoiceEditor({
   hasKey,
   enable,
   canManage,
+  sources,
+  commitChoice,
   onSaved,
   onBack,
 }: {
@@ -68,6 +49,10 @@ export function WhisperVoiceEditor({
   /** Whether saving should also make this device dictate through the endpoint. */
   enable: boolean;
   canManage: boolean;
+  /** The secret providers the key can be a reference to. */
+  sources: ReadonlyArray<SecretRequestSource>;
+  /** Runs a pending provider choice and reports when it fails. */
+  commitChoice: (commit: () => void) => void;
   onSaved: () => void;
   onBack: () => void;
 }) {
@@ -85,12 +70,6 @@ export function WhisperVoiceEditor({
   // Under a policy that pins the URL only the key is the user's to remove.
   const removesEndpoint = locks.url === undefined;
   const managed = locks.url ?? locks.model ?? locks.streamingUrl;
-  const sources =
-    Constants.expoConfig?.extra?.secretsFeatureEnabled === true &&
-    environment.serverConfig?.secretReferences &&
-    settings
-      ? configuredSecretSources(settings.secretProviders)
-      : [];
   const storedReference =
     isSecretReference(stored) && sources.some((candidate) => candidate.id === stored.provider)
       ? stored
@@ -122,24 +101,9 @@ export function WhisperVoiceEditor({
       storedReference?.provider === credential.provider &&
       storedReference.reference === credential.reference
     );
-  const nextUrl = url.trim();
-  const nextModel = model.trim();
-  const urlInvalid = nextUrl !== "" && !isUrl(nextUrl);
-  const nextStreamingUrl = streamingUrl.trim();
-  const streamingUrlInvalid = !isStreamingUrl(nextStreamingUrl);
+  const form = whisperEndpointForm(endpoint, { url, model, streamingUrl }, locks);
   const keyReady = !draft.trim() || credential !== undefined;
-  const changed =
-    nextUrl !== endpoint.url ||
-    nextModel !== endpoint.model ||
-    nextStreamingUrl !== endpoint.streamingUrl ||
-    keyChanged;
-  const canSave =
-    nextUrl !== "" &&
-    !urlInvalid &&
-    !streamingUrlInvalid &&
-    isModel(nextModel) &&
-    keyReady &&
-    (enable || changed);
+  const canSave = form.valid && keyReady && (enable || form.changed || keyChanged);
 
   const write = async (patch: ServerSettingsPatch, thenEnable: boolean) => {
     if (saving) return;
@@ -152,18 +116,14 @@ export function WhisperVoiceEditor({
         gt`Could not save the endpoint`,
         gt`Check the environment connection and your settings permissions.`,
       );
-    if (commit) enableChoice(commit, messages);
+    if (commit) commitChoice(commit);
     onSaved();
   };
   const save = () => {
     if (!canSave) return;
     void write(
       {
-        cloudSpeechWhisper: unlockedWhisperEndpointPatch(locks, {
-          url: nextUrl,
-          model: nextModel,
-          streamingUrl: nextStreamingUrl,
-        }),
+        cloudSpeechWhisper: form.patch,
         ...(keyChanged ? { cloudSpeechCredentials: { whisper: credential } } : {}),
       },
       enable,
@@ -180,13 +140,13 @@ export function WhisperVoiceEditor({
           <ListSection
             title={gt`Endpoint`}
             footer={
-              urlInvalid
+              form.urlInvalid
                 ? gt`Enter a full http(s) URL without credentials.`
-                : streamingUrlInvalid
+                : form.streamingUrlInvalid
                   ? gt`Enter a full wss:// streaming URL without credentials, or leave it empty.`
                   : managed
                     ? `${managed} ${gt`Dimmed fields can’t be changed here.`}`
-                    : gt`Recordings are posted to this exact URL with the model below. An optional wss:// streaming URL lets web and desktop send audio while you speak.`
+                    : gt`Recordings are posted to this exact URL with the model below. An optional wss:// streaming URL sends audio while you speak.`
             }
           >
             <View className="gap-3 px-4 py-3">

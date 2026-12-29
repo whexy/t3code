@@ -12,7 +12,7 @@ import {
   type AccessPairingLink,
   selectPairingShareOption,
 } from "@t3tools/client-runtime/environment-access";
-import { qrCodePath } from "@t3tools/client-runtime/qr-code-path";
+import { type QrCodeLevel, qrCodePath } from "@t3tools/client-runtime/qr-code-path";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -215,20 +215,28 @@ export function PairingLinkDetails(props: {
 
 const QR_SIZE = 232;
 
-function PairingQrCode({ url }: { readonly url: string }) {
+export function PairingQrCode({
+  url,
+  level = "M",
+  size: side = QR_SIZE,
+}: {
+  readonly url: string;
+  readonly level?: QrCodeLevel;
+  readonly size?: number;
+}) {
   // Its own uncached loader: the app's shared SVG loaders keep their source, and this one is a
   // credential.
   const loader = useMemo(() => {
-    const { path, size } = qrCodePath(url, "M", 2);
+    const { path, size } = qrCodePath(url, level, 2);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><rect width="${size}" height="${size}" fill="#ffffff"/><path d="${path}" fill="#000000"/></svg>`;
-    return new ImageLoader(() => rasterizeSvg(svg, QR_SIZE * 3), { allowCaching: false });
-  }, [url]);
+    return new ImageLoader(() => rasterizeSvg(svg, side * 3), { allowCaching: false });
+  }, [level, side, url]);
   return (
     <View
       layout={{ padding: 8, overflow: "hidden" }}
       style={{ background: "#ffffff", cornerRadius: 16 }}
     >
-      <Image image={loader} layout={{ width: QR_SIZE, height: QR_SIZE }} />
+      <Image image={loader} layout={{ width: side, height: side }} />
     </View>
   );
 }

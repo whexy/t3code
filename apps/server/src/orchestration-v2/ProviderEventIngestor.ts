@@ -828,7 +828,11 @@ export const layer: Layer.Layer<
               ];
             case "turn_item.updated": {
               const { type, providerTurnId } = input.event.turnItem;
-              turnModelTime.observe(input.providerInstanceId, input.event.turnItem);
+              turnModelTime.observe(
+                input.event.driver,
+                input.providerInstanceId,
+                input.event.turnItem,
+              );
               const outputKey = `${input.providerInstanceId}:${providerTurnId}`;
               // A late update of a turn already reported must not start its entries again.
               const open = providerTurnId != null && !completedTurnAnalytics.has(outputKey);

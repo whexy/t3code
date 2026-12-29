@@ -71,6 +71,7 @@ import { ThreadToolkit } from "../thread/tools.ts";
 import { type ProjectListRow, ProjectToolkit } from "./tools.ts";
 import { recordForwardedLaunch, superThreadLaunch } from "../superThread/handlers.ts";
 import { recordPendingForwardedLaunch } from "../superThread/handlers.ts";
+import { rejectedLaunch } from "../../../superThread/superThreadLaunches.ts";
 
 const isAboveCeilingError = Schema.is(OrchestratorRuntimeModeAboveCeilingError);
 
@@ -738,7 +739,7 @@ const launchesThread = McpToolAccess.startsThreads(
               message: error.cause.message,
             });
           }
-          return unavailable();
+          return rejectedLaunch(error) ?? unavailable();
         }),
       );
       const thread = result.projection.thread;
@@ -769,7 +770,6 @@ const launchesThread = McpToolAccess.startsThreads(
     }),
   // The launched thread carries the caller's link, if it has one.
   "stamped",
-  recordForwardedLaunch,
   recordPendingForwardedLaunch,
 );
 
@@ -813,7 +813,11 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           `${environmentId}:${launched.threadId}`,
         );
         return launched;
-      }).pipe(Effect.orElseSucceed(() => launched)),
+      }).pipe(
+        Effect.orElseSucceed(() => launched),
+        // A super thread's own record comes first.
+        (grouped) => Effect.andThen(recordForwardedLaunch(input, environmentId, launched), grouped),
+      ),
   ),
   t3_thread_import: McpToolAccess.startsThreads(
     (input) => input,

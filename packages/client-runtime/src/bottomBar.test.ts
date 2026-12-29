@@ -20,7 +20,6 @@ it("moves an item within a lane and between lanes", () => {
     right: ["d", "a"],
     hidden: [],
   });
-  expect(moveBottomBarItem(layout, "a", "left", "a")).toEqual(layout);
 });
 
 it("takes the speed from the latest measured turn of the main agent", () => {

@@ -8,8 +8,8 @@ import type {
 import { msg } from "gt-i18n";
 
 import type { Marked } from "../errors/translatable.ts";
-import type { EnvironmentThreadShell } from "./models.ts";
-import { superThreadMemberIsWorking, superThreadMemberNeedsInput } from "./superThreads.ts";
+import { type EnvironmentThreadShell, threadFollowsConnection } from "./models.ts";
+import { type SuperThreadMemberStateInput, superThreadMemberNeedsInput } from "./superThreads.ts";
 
 export type SuperThreadMapNodeState =
   | "needs-you"
@@ -47,17 +47,8 @@ export const SUPER_THREAD_MAP_STATE_COUNTS: Record<
   planned: (count) => msg({ context: "task map item count" })`${{ count }} planned`,
 };
 
-type LinkedThread = Pick<
-  EnvironmentThreadShell,
-  | "hasPendingApprovals"
-  | "hasPendingUserInput"
-  | "pendingSubagentRequest"
-  | "pendingGuestMessageCount"
-  | "pendingBackgroundTasks"
-  | "runtime"
-  | "latestRun"
-  | "settledOverride"
->;
+type LinkedThread = SuperThreadMemberStateInput &
+  Pick<EnvironmentThreadShell, "latestRun" | "settledOverride">;
 
 const finished = (thread: LinkedThread) =>
   thread.settledOverride === "settled" || thread.latestRun?.status === "completed";
@@ -77,7 +68,7 @@ export function resolveSuperThreadMapNodeState(
     if (known.some(superThreadMemberNeedsInput)) return "needs-you";
     if (known.some((thread) => thread.runtime?.status === "failed")) return "failed";
     if (status === "dropped") return "dropped";
-    if (known.some(superThreadMemberIsWorking)) return "working";
+    if (known.some(threadFollowsConnection)) return "working";
     if (status === "blocked") return "blocked";
     if (status === "done") return "done";
     if (known.length > 0 && !unreachable && known.every(finished)) return "done";
@@ -165,7 +156,7 @@ export interface SuperThreadMapLayout {
 }
 
 /** Columns from the longest `depends` path; an edge that closes a cycle is ignored. */
-function rankNodes(map: Pick<SuperThreadMap, "nodes" | "edges">): Map<string, number> {
+function rankNodes(map: Pick<SuperThreadMap, "nodes" | "edges">) {
   const predecessors = new Map<string, Array<string>>(map.nodes.map((node) => [node.id, []]));
   for (const edge of map.edges) {
     if (edge.kind === "depends") predecessors.get(edge.to)?.push(edge.from);
@@ -186,7 +177,7 @@ function rankNodes(map: Pick<SuperThreadMap, "nodes" | "edges">): Map<string, nu
     return column;
   };
   for (const node of map.nodes) visit(node.id);
-  return rank;
+  return { rank, predecessors };
 }
 
 function edgePath(
@@ -241,17 +232,11 @@ export function layoutSuperThreadMap(
   const metrics = options.metrics ?? SUPER_THREAD_MAP_METRICS;
   const { columnGap, laneGap, laneHeader, lanePadding, margin } = metrics;
   const rowPitch = metrics.nodeHeight + metrics.rowGap;
-  const rank = rankNodes(map);
-  const order = new Map(map.nodes.map((node, index) => [node.id, index]));
+  const { rank, predecessors } = rankNodes(map);
   const laneKeys: Array<string | null> = [];
   if (map.nodes.some((node) => node.group === undefined)) laneKeys.push(null);
   for (const node of map.nodes) {
     if (node.group !== undefined && !laneKeys.includes(node.group)) laneKeys.push(node.group);
-  }
-  const predecessors = new Map<string, Array<string>>();
-  for (const edge of map.edges) {
-    if (edge.kind !== "depends") continue;
-    predecessors.set(edge.to, [...(predecessors.get(edge.to) ?? []), edge.from]);
   }
   const columns = Math.max(0, ...rank.values()) + 1;
   // An edge within the last column bends out past it, with its label beside the bend.
@@ -297,7 +282,7 @@ export function layoutSuperThreadMap(
       };
       const sorted = cell
         .map((node, index) => ({ node, key: key(node, index) }))
-        .sort((a, b) => a.key - b.key || order.get(a.node.id)! - order.get(b.node.id)!);
+        .sort((a, b) => a.key - b.key);
       sorted.forEach(({ node }, row) => {
         const placed = {
           x: margin + lanePadding + column * (nodeWidth + columnGap),

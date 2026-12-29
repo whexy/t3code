@@ -104,9 +104,7 @@ export const launchingSuperThread = Effect.fn("SuperThread.launchingSuperThread"
   if (isCoordinator(owner)) return owner;
   const superThreadId = memberSuperThread(owner);
   if (superThreadId === undefined) return undefined;
-  const superThread = yield* threads
-    .getThreadShell(superThreadId)
-    .pipe(Effect.orElseSucceed(() => null));
+  const superThread = yield* threads.getThreadShell(superThreadId);
   return superThread !== null && superThread.deletedAt === null && isCoordinator(superThread)
     ? superThread
     : undefined;
