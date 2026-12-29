@@ -14,7 +14,11 @@ const stubPush = (published: Array<string>) =>
       publish: (input) =>
         Effect.sync(() => {
           published.push(
-            `${input.environmentId}/${input.threadId}:${input.state?.phase ?? "gone"}`,
+            [
+              `${input.environmentId}/${input.threadId}`,
+              input.state?.phase ?? "gone",
+              ...(input.state?.occurrenceId === undefined ? [] : [input.state.occurrenceId]),
+            ].join(":"),
           );
           return { ok: true, deliveries: [] };
         }),
@@ -123,7 +127,7 @@ describe("t3-push routes", () => {
           method: "POST",
           path: publishPath,
           token: HOST,
-          body: { state: state("e1"), proof: "p" },
+          body: { state: state("e1"), proof: "p", occurrenceId: "request-1" },
           status: 200,
         },
         {
@@ -161,7 +165,7 @@ describe("t3-push routes", () => {
           status,
         ]);
       }
-      expect(published).toEqual(["e1/t1:running", "e1/t1:gone"]);
+      expect(published).toEqual(["e1/t1:running:request-1", "e1/t1:gone"]);
     }),
   );
 });

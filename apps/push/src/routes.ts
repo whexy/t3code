@@ -44,6 +44,11 @@ function bearerMatches(header: string | undefined, token: Redacted.Redacted<stri
 const error = (status: number, code: string) =>
   HttpServerResponse.jsonUnsafe({ error: code }, { status });
 
+const internalError = (operation: string, cause: unknown) =>
+  Effect.logError("t3-push request failed", { operation, cause }).pipe(
+    Effect.as(error(500, "internal_error")),
+  );
+
 const okResponse = HttpServerResponse.schemaJson(RelayOkResponse);
 const ok = okResponse({ ok: true });
 
@@ -72,8 +77,8 @@ export const layer = (tokens: Tokens) => {
           Effect.catchTags({
             SchemaError: () => Effect.succeed(error(400, "invalid_request")),
             HttpServerError: () => Effect.succeed(error(400, "invalid_request")),
-            HttpBodyError: () => Effect.succeed(error(500, "internal_error")),
-            PushStoreError: () => Effect.succeed(error(500, "internal_error")),
+            HttpBodyError: (cause) => internalError("encode-response", cause),
+            PushStoreError: ({ operation, cause }) => internalError(operation, cause),
           }),
         );
       });
@@ -90,7 +95,7 @@ export const layer = (tokens: Tokens) => {
           const push = yield* Push.Push;
           const params = yield* HttpRouter.schemaPathParams(PublishParams);
           // The proof is the relay's environment signature; the host token stands in for it.
-          const { state } = yield* HttpServerRequest.schemaBodyJson(
+          const { state, occurrenceId } = yield* HttpServerRequest.schemaBodyJson(
             RelayAgentActivityPublishRequest,
           );
           if (
@@ -99,7 +104,10 @@ export const layer = (tokens: Tokens) => {
           ) {
             return error(400, "state_does_not_match_path");
           }
-          const response = yield* push.publish({ ...params, state });
+          const response = yield* push.publish({
+            ...params,
+            state: state && (occurrenceId === undefined ? state : { ...state, occurrenceId }),
+          });
           return yield* HttpServerResponse.schemaJson(RelayPublishResponse)(response);
         }),
       ),

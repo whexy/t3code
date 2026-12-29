@@ -2,11 +2,13 @@ import * as NodeSqlite from "node:sqlite";
 
 import type {
   RelayAgentActivityAggregateState,
-  RelayAgentActivityState,
   RelayDeviceRegistrationRequest,
   RelayLiveActivityRegistrationRequest,
 } from "@t3tools/contracts/relay";
-import { RelayAgentActivityState as RelayAgentActivityStateSchema } from "@t3tools/contracts/relay";
+import {
+  RelayAgentActivityPublishRequest,
+  RelayAgentActivityState as RelayAgentActivityStateSchema,
+} from "@t3tools/contracts/relay";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -24,16 +26,24 @@ export class PushStoreError extends Schema.TaggedError<PushStoreError>()("PushSt
   }
 }
 
+/** A thread's published state and, when its host names it, which request or run it is about. */
+const PublishedActivity = Schema.Struct({
+  ...RelayAgentActivityStateSchema.fields,
+  occurrenceId: RelayAgentActivityPublishRequest.fields.occurrenceId,
+});
+export type PublishedActivity = typeof PublishedActivity.Type;
+
 type LiveActivityKind = "live_activity_update" | "live_activity_end";
 
-interface NotifiedThread {
+/** A thread's phase that has rung or is ringing on a device, for one request or run. */
+export interface PhaseMark {
   readonly deviceId: string;
   readonly environmentId: string;
   readonly threadId: string;
+  readonly phase: string;
+  /** Empty when the host named none. */
+  readonly occurrenceId: string;
 }
-
-/** A thread's phase that has rung or is ringing on a device. */
-export type PhaseMark = NotifiedThread & { readonly phase: string };
 
 /**
  * The SQLite state of one owner. Every method is synchronous so a caller can
@@ -43,12 +53,12 @@ export type PhaseMark = NotifiedThread & { readonly phase: string };
 export class PushStore extends Context.Service<
   PushStore,
   {
-    readonly upsertRow: (state: RelayAgentActivityState) => void;
+    readonly upsertRow: (state: PublishedActivity) => void;
     readonly deleteRow: (input: {
       readonly environmentId: string;
       readonly threadId: string;
     }) => void;
-    readonly listRows: () => ReadonlyArray<RelayAgentActivityState>;
+    readonly listRows: () => ReadonlyArray<PublishedActivity>;
     readonly pruneTerminalRows: (updatedBefore: string) => void;
     readonly registerDevice: (registration: RelayDeviceRegistrationRequest, now: string) => void;
     readonly unregisterDevice: (deviceId: string) => void;
@@ -88,10 +98,10 @@ export class PushStore extends Context.Service<
       readonly kind: LiveActivityKind | "push_notification";
       readonly invalidatedAt: string;
     }) => void;
-    /** The phase the device was last notified about for a thread, kept until the thread changes phase. */
-    readonly notifiedPhase: (thread: NotifiedThread) => string | null;
+    /** Whether the device was already notified. Marks last until the thread changes phase. */
+    readonly hasRung: (mark: PhaseMark) => boolean;
     /** Write-ahead: persisted before the notification is sent. */
-    readonly markNotified: (mark: PhaseMark) => void;
+    readonly markRung: (mark: PhaseMark) => void;
   }
 >()("@t3tools/push/PushStore") {}
 
@@ -108,12 +118,9 @@ CREATE TABLE IF NOT EXISTS devices (
   device_id TEXT PRIMARY KEY,
   label TEXT NOT NULL,
   platform TEXT NOT NULL,
-  ios_major_version INTEGER,
-  app_version TEXT,
   bundle_id TEXT,
   aps_environment TEXT,
   push_token TEXT UNIQUE,
-  push_to_start_token TEXT UNIQUE,
   preferences_json TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
@@ -122,7 +129,6 @@ CREATE TABLE IF NOT EXISTS live_activities (
   device_id TEXT PRIMARY KEY,
   activity_push_token TEXT UNIQUE,
   remote_started_at TEXT,
-  ended_at TEXT,
   last_aggregate_json TEXT,
   last_live_activity_delivery_at TEXT,
   sent_aggregate_json TEXT,
@@ -130,13 +136,16 @@ CREATE TABLE IF NOT EXISTS live_activities (
   end_pending INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL
 ) STRICT;
-CREATE TABLE IF NOT EXISTS notified_phases (
+CREATE TABLE IF NOT EXISTS rung_phases (
   device_id TEXT NOT NULL,
   environment_id TEXT NOT NULL,
   thread_id TEXT NOT NULL,
   phase TEXT NOT NULL,
-  PRIMARY KEY (device_id, environment_id, thread_id)
+  occurrence_id TEXT NOT NULL,
+  PRIMARY KEY (device_id, environment_id, thread_id, phase, occurrence_id)
 ) STRICT;
+-- Marks from before requests were told apart.
+DROP TABLE IF EXISTS notified_phases;
 `;
 
 const TARGET_SELECT = `
@@ -146,9 +155,7 @@ SELECT d.device_id, d.platform, d.bundle_id, d.aps_environment, d.push_token, d.
   coalesce(la.end_pending, 0) AS end_pending
 FROM devices d LEFT JOIN live_activities la ON la.device_id = d.device_id`;
 
-const decodeStateJson = Schema.decodeUnknownOption(
-  Schema.fromJsonString(RelayAgentActivityStateSchema),
-);
+const decodeStateJson = Schema.decodeUnknownOption(Schema.fromJsonString(PublishedActivity));
 
 type SqlRow = Record<string, NodeSqlite.SQLOutputValue>;
 const text = (row: SqlRow, column: string) => {
@@ -178,20 +185,14 @@ function toTarget(row: SqlRow): TargetRow {
 const aggregateJson = (aggregate: RelayAgentActivityAggregateState | null) =>
   aggregate === null ? null : JSON.stringify(aggregate);
 
+const markKey = (mark: PhaseMark) =>
+  [mark.deviceId, mark.environmentId, mark.threadId, mark.phase, mark.occurrenceId] as const;
+
 function make(db: NodeSqlite.DatabaseSync): PushStore["Service"] {
   db.exec("PRAGMA journal_mode = WAL");
   // The write-ahead record must reach disk before the APNs send it guards.
   db.exec("PRAGMA synchronous = FULL");
   db.exec(SCHEMA);
-  // Databases created before EndIsFinal.
-  if (
-    !db
-      .prepare("PRAGMA table_info(live_activities)")
-      .all()
-      .some((c) => c.name === "end_pending")
-  ) {
-    db.exec("ALTER TABLE live_activities ADD COLUMN end_pending INTEGER NOT NULL DEFAULT 0");
-  }
 
   const transaction = (run: () => void) => {
     db.exec("BEGIN IMMEDIATE");
@@ -218,46 +219,40 @@ function make(db: NodeSqlite.DatabaseSync): PushStore["Service"] {
   );
   // A mark lasts only while its phase does: a thread that leaves the phase may enter it again.
   const clearMovedMarks = db.prepare(
-    "DELETE FROM notified_phases WHERE environment_id = ? AND thread_id = ? AND phase != ?",
+    "DELETE FROM rung_phases WHERE environment_id = ? AND thread_id = ? AND phase != ?",
   );
   const clearThreadMarks = db.prepare(
-    "DELETE FROM notified_phases WHERE environment_id = ? AND thread_id = ?",
+    "DELETE FROM rung_phases WHERE environment_id = ? AND thread_id = ?",
   );
   const pruneOrphanMarks = db.prepare(`
-    DELETE FROM notified_phases WHERE NOT EXISTS (
+    DELETE FROM rung_phases WHERE NOT EXISTS (
       SELECT 1 FROM activity_rows r
-      WHERE r.environment_id = notified_phases.environment_id
-        AND r.thread_id = notified_phases.thread_id)`);
-  const clearDeviceMarks = db.prepare("DELETE FROM notified_phases WHERE device_id = ?");
-  const notifiedPhase = db.prepare(
-    "SELECT phase FROM notified_phases WHERE device_id = ? AND environment_id = ? AND thread_id = ?",
-  );
-  const markNotified = db.prepare(`
-    INSERT INTO notified_phases (device_id, environment_id, thread_id, phase) VALUES (?, ?, ?, ?)
-    ON CONFLICT (device_id, environment_id, thread_id) DO UPDATE SET phase = excluded.phase`);
+      WHERE r.environment_id = rung_phases.environment_id
+        AND r.thread_id = rung_phases.thread_id)`);
+  const clearDeviceMarks = db.prepare("DELETE FROM rung_phases WHERE device_id = ?");
+  const findMark = db.prepare(`
+    SELECT 1 FROM rung_phases WHERE device_id = ? AND environment_id = ? AND thread_id = ?
+      AND phase = ? AND occurrence_id = ?`);
+  const markRung = db.prepare(`
+    INSERT OR IGNORE INTO rung_phases (device_id, environment_id, thread_id, phase, occurrence_id)
+    VALUES (?, ?, ?, ?, ?)`);
   const clearMark = db.prepare(`
-    DELETE FROM notified_phases
-    WHERE device_id = ? AND environment_id = ? AND thread_id = ? AND phase = ?`);
+    DELETE FROM rung_phases WHERE device_id = ? AND environment_id = ? AND thread_id = ?
+      AND phase = ? AND occurrence_id = ?`);
   const releasePushToken = db.prepare(
     "UPDATE devices SET push_token = NULL, updated_at = ? WHERE push_token = ?",
   );
-  const releasePushToStartToken = db.prepare(
-    "UPDATE devices SET push_to_start_token = NULL, updated_at = ? WHERE push_to_start_token = ?",
-  );
   // Older builds must preserve newer routing fields on re-registration.
   const upsertDevice = db.prepare(`
-    INSERT INTO devices (device_id, label, platform, ios_major_version, app_version, bundle_id,
-      aps_environment, push_token, push_to_start_token, preferences_json, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO devices (device_id, label, platform, bundle_id, aps_environment, push_token,
+      preferences_json, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (device_id) DO UPDATE SET
       label = excluded.label,
       platform = excluded.platform,
-      ios_major_version = excluded.ios_major_version,
-      app_version = excluded.app_version,
       bundle_id = coalesce(excluded.bundle_id, devices.bundle_id),
       aps_environment = coalesce(excluded.aps_environment, devices.aps_environment),
       push_token = coalesce(excluded.push_token, devices.push_token),
-      push_to_start_token = coalesce(excluded.push_to_start_token, devices.push_to_start_token),
       preferences_json = excluded.preferences_json,
       updated_at = excluded.updated_at`);
   const deleteLiveActivity = db.prepare("DELETE FROM live_activities WHERE device_id = ?");
@@ -267,7 +262,7 @@ function make(db: NodeSqlite.DatabaseSync): PushStore["Service"] {
   );
   const releaseActivityToken = db.prepare(`
     UPDATE live_activities SET activity_push_token = NULL, remote_started_at = NULL,
-      ended_at = ?, end_pending = 0, updated_at = ?
+      end_pending = 0, updated_at = ?
     WHERE activity_push_token = ?`);
   const upsertLiveActivity = db.prepare(`
     INSERT INTO live_activities (device_id, activity_push_token, remote_started_at, updated_at)
@@ -275,7 +270,6 @@ function make(db: NodeSqlite.DatabaseSync): PushStore["Service"] {
     ON CONFLICT (device_id) DO UPDATE SET
       activity_push_token = excluded.activity_push_token,
       remote_started_at = excluded.remote_started_at,
-      ended_at = NULL,
       last_aggregate_json = NULL,
       last_live_activity_delivery_at = NULL,
       sent_aggregate_json = NULL,
@@ -299,7 +293,7 @@ function make(db: NodeSqlite.DatabaseSync): PushStore["Service"] {
     WHERE device_id = ? AND activity_push_token = ?`);
   // An ended card takes no more updates: drop its token, as LiveActivities.markDelivery does.
   const recordEnd = db.prepare(`
-    UPDATE live_activities SET activity_push_token = NULL, ended_at = ?, last_aggregate_json = ?,
+    UPDATE live_activities SET activity_push_token = NULL, last_aggregate_json = ?,
       last_live_activity_delivery_at = ?, send_unsure = 0, end_pending = 0, updated_at = ?
     WHERE device_id = ? AND activity_push_token = ?`);
   const invalidatePushToken = db.prepare(
@@ -307,7 +301,7 @@ function make(db: NodeSqlite.DatabaseSync): PushStore["Service"] {
   );
   const invalidateActivityToken = db.prepare(`
     UPDATE live_activities SET activity_push_token = NULL, remote_started_at = NULL,
-      ended_at = ?, send_unsure = 0, end_pending = 0, updated_at = ?
+      send_unsure = 0, end_pending = 0, updated_at = ?
     WHERE device_id = ? AND activity_push_token = ?`);
 
   return PushStore.of({
@@ -337,19 +331,13 @@ function make(db: NodeSqlite.DatabaseSync): PushStore["Service"] {
     registerDevice: (registration, now) =>
       transaction(() => {
         if (registration.pushToken) releasePushToken.run(now, registration.pushToken);
-        if (registration.pushToStartToken) {
-          releasePushToStartToken.run(now, registration.pushToStartToken);
-        }
         upsertDevice.run(
           registration.deviceId,
           registration.label,
           registration.platform,
-          registration.iosMajorVersion ?? null,
-          registration.appVersion ?? null,
           registration.bundleId ?? null,
           registration.apsEnvironment ?? null,
           registration.pushToken ?? null,
-          registration.pushToStartToken ?? null,
           JSON.stringify(registration.preferences),
           now,
           now,
@@ -369,7 +357,7 @@ function make(db: NodeSqlite.DatabaseSync): PushStore["Service"] {
           (current && text(current, "activity_push_token") === registration.activityPushToken
             ? text(current, "remote_started_at")
             : null) ?? now;
-        releaseActivityToken.run(now, now, registration.activityPushToken);
+        releaseActivityToken.run(now, registration.activityPushToken);
         upsertLiveActivity.run(registration.deviceId, registration.activityPushToken, armedAt, now);
       }),
     listTargets: () => listTargets.all().map(toTarget),
@@ -387,9 +375,7 @@ function make(db: NodeSqlite.DatabaseSync): PushStore["Service"] {
           input.deviceId,
           input.token,
         );
-        for (const mark of input.marks) {
-          markNotified.run(mark.deviceId, mark.environmentId, mark.threadId, mark.phase);
-        }
+        for (const mark of input.marks) markRung.run(...markKey(mark));
       });
       return previous;
     },
@@ -398,21 +384,12 @@ function make(db: NodeSqlite.DatabaseSync): PushStore["Service"] {
         if (input.card !== null) {
           restoreSent.run(input.card.sentAggregateJson, input.deviceId, input.card.token);
         }
-        for (const mark of input.marks) {
-          clearMark.run(mark.deviceId, mark.environmentId, mark.threadId, mark.phase);
-        }
+        for (const mark of input.marks) clearMark.run(...markKey(mark));
       }),
     recordDelivery: (input) => {
       const json = aggregateJson(input.aggregate);
       if (input.kind === "live_activity_end") {
-        recordEnd.run(
-          input.deliveredAt,
-          json,
-          input.deliveredAt,
-          input.deliveredAt,
-          input.deviceId,
-          input.token,
-        );
+        recordEnd.run(json, input.deliveredAt, input.deliveredAt, input.deviceId, input.token);
       } else {
         recordUpdate.run(json, input.deliveredAt, input.deliveredAt, input.deviceId, input.token);
       }
@@ -421,20 +398,12 @@ function make(db: NodeSqlite.DatabaseSync): PushStore["Service"] {
       if (input.kind === "push_notification") {
         invalidatePushToken.run(input.invalidatedAt, input.deviceId, input.token);
       } else {
-        invalidateActivityToken.run(
-          input.invalidatedAt,
-          input.invalidatedAt,
-          input.deviceId,
-          input.token,
-        );
+        invalidateActivityToken.run(input.invalidatedAt, input.deviceId, input.token);
       }
     },
-    notifiedPhase: (thread) => {
-      const row = notifiedPhase.get(thread.deviceId, thread.environmentId, thread.threadId);
-      return row === undefined ? null : text(row, "phase");
-    },
-    markNotified: (mark) => {
-      markNotified.run(mark.deviceId, mark.environmentId, mark.threadId, mark.phase);
+    hasRung: (mark) => findMark.get(...markKey(mark)) !== undefined,
+    markRung: (mark) => {
+      markRung.run(...markKey(mark));
     },
   });
 }

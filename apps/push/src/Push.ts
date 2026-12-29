@@ -1,6 +1,6 @@
 import type {
+  RelayAgentActivityAggregateRow,
   RelayAgentActivitySnapshotResponse,
-  RelayAgentActivityState,
   RelayDeliveryResult,
   RelayDeviceRegistrationRequest,
   RelayLiveActivityRegistrationRequest,
@@ -9,10 +9,12 @@ import type {
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
 import type * as Redacted from "effect/Redacted";
+import * as Schedule from "effect/Schedule";
 
 import { makeAggregateState } from "../../../infra/relay/src/agentActivity/agentActivityAggregate.ts";
 import * as Apns from "../../../infra/relay/src/agentActivity/ApnsClient.ts";
@@ -21,6 +23,7 @@ import {
   chooseDelivery,
   credentialsForTarget,
   hasCard,
+  isPassingApnsRefusal,
   isPermanentApnsTokenFailure,
   notificationForPublish,
   type ChosenDelivery,
@@ -43,7 +46,7 @@ export class Push extends Context.Service<
     readonly publish: (input: {
       readonly environmentId: string;
       readonly threadId: string;
-      readonly state: RelayAgentActivityState | null;
+      readonly state: PushStore.PublishedActivity | null;
     }) => Effect.Effect<RelayPublishResponse, PushStore.PushStoreError>;
     readonly registerDevice: (
       registration: RelayDeviceRegistrationRequest,
@@ -69,13 +72,13 @@ interface Waiter {
 
 interface Published {
   readonly key: string;
-  readonly state: RelayAgentActivityState | null;
+  readonly state: PushStore.PublishedActivity | null;
 }
 
 interface Owed {
   readonly seq: number;
   /** Null for a deleted thread, so a retried earlier state cannot come back. */
-  readonly state: RelayAgentActivityState | null;
+  readonly state: PushStore.PublishedActivity | null;
 }
 
 /**
@@ -109,7 +112,7 @@ interface Prepared {
   /** The publish this send notifies about, taken from `owed`. */
   readonly notified?: {
     readonly key: string;
-    readonly owed: Owed & { readonly state: RelayAgentActivityState };
+    readonly owed: Owed & { readonly state: PushStore.PublishedActivity };
   };
   readonly send: {
     readonly chosen: ChosenDelivery;
@@ -139,6 +142,23 @@ const deliveryResult = (
   apnsId: result.apnsId,
 });
 
+const storeRetries = Schedule.exponential("1 second").pipe(
+  Schedule.modifyDelay(({ duration }) =>
+    Effect.succeed(Duration.min(duration, Duration.millis(MAX_RETRY_DELAY_MS))),
+  ),
+);
+
+const markFor = (
+  deviceId: string,
+  state: Pick<PushStore.PublishedActivity, "environmentId" | "threadId" | "phase" | "occurrenceId">,
+): PushStore.PhaseMark => ({
+  deviceId,
+  environmentId: state.environmentId,
+  threadId: state.threadId,
+  phase: state.phase,
+  occurrenceId: state.occurrenceId ?? "",
+});
+
 const make = Effect.fn("Push.make")(function* (settings: ApnsSettings) {
   const store = yield* PushStore.PushStore;
   const apns = yield* Apns.ApnsClient;
@@ -157,6 +177,15 @@ const make = Effect.fn("Push.make")(function* (settings: ApnsSettings) {
       try: run,
       catch: (cause) => new PushStore.PushStoreError({ operation, cause }),
     });
+
+  const untilStored = (deviceId: string, operation: string, run: () => void) =>
+    storeStep(operation, run).pipe(
+      Effect.tapError(({ cause }) =>
+        Effect.logError("t3-push write failed; retrying", { deviceId, operation, cause }),
+      ),
+      // oxlint-disable-next-line t3code/no-unbounded-retry -- a mark left behind silences the alert the retry owes; ends when storage recovers or the process stops
+      Effect.retry(storeRetries),
+    );
 
   // Synchronous, so a caller can store a row and queue its delivery in one step.
   const enqueue = (deviceId: string, published: Published | null): Enqueued => {
@@ -193,23 +222,23 @@ const make = Effect.fn("Push.make")(function* (settings: ApnsSettings) {
   };
 
   // Takes owed publishes in order until one rings; a publish that rings nothing owes nothing.
-  // A host republishes a phase on a title change or a retry; the phone hears of each phase once.
+  // A host republishes a phase on a title change or a retry; the phone hears of each request or
+  // result once. A publish stays owed until its mark is stored, so a failed write loses nothing.
   const takeNotification = (queue: DeviceQueue, device: TargetRow, nowMs: number) => {
     for (const [key, owed] of queue.owed) {
-      queue.owed.delete(key);
       const state = owed.state;
-      if (state === null) continue;
-      const thread = {
-        deviceId: device.device_id,
-        environmentId: state.environmentId,
-        threadId: state.threadId,
-      };
-      if (store.notifiedPhase(thread) === state.phase) continue;
-      const chosen = notificationForPublish({ target: device, state, nowMs });
-      if (chosen === null) continue;
-      const mark = { ...thread, phase: state.phase };
-      store.markNotified(mark);
-      return { chosen, mark, notified: { key, owed: { ...owed, state } } };
+      if (state !== null) {
+        const mark = markFor(device.device_id, state);
+        const chosen = store.hasRung(mark)
+          ? null
+          : notificationForPublish({ target: device, state, nowMs });
+        if (chosen !== null) {
+          store.markRung(mark);
+          queue.owed.delete(key);
+          return { chosen, mark, notified: { key, owed: { ...owed, state } } };
+        }
+      }
+      queue.owed.delete(key);
     }
     return null;
   };
@@ -227,25 +256,23 @@ const make = Effect.fn("Push.make")(function* (settings: ApnsSettings) {
     if (credentials === null) {
       return { target, notifies, send: null, missingBundleId: true };
     }
+    const rows = store.listRows();
+    const rowMark = (row: RelayAgentActivityAggregateRow) =>
+      markFor(
+        deviceId,
+        rows.find(
+          (state) => state.environmentId === row.environmentId && state.threadId === row.threadId,
+        ) ?? row,
+      );
     const chosen = chooseDelivery({
       target: device,
-      aggregate: makeAggregateState({
-        activeStates: store.listRows(),
-        terminalState: null,
-        nowMs,
-      }),
+      aggregate: makeAggregateState({ activeStates: rows, terminalState: null, nowMs }),
+      hasRung: (row) => store.hasRung(rowMark(row)),
       nowMs,
     });
     if (chosen !== null) {
       // A card alert rings its threads' phases as a notification would (NotifyOncePerPhase).
-      const marks = (chosen.kind === "live_activity_update" ? chosen.alerted : [])
-        .map((row) => ({
-          deviceId,
-          environmentId: row.environmentId,
-          threadId: row.threadId,
-          phase: row.phase,
-        }))
-        .filter((mark) => store.notifiedPhase(mark) !== mark.phase);
+      const marks = chosen.kind === "live_activity_update" ? chosen.alerted.map(rowMark) : [];
       const previousSent = store.beginSend({
         deviceId,
         token: chosen.token,
@@ -375,7 +402,7 @@ const make = Effect.fn("Push.make")(function* (settings: ApnsSettings) {
     }
     if (outcome._tag === "unsent") {
       yield* Effect.logError("APNs provider token failed", { deviceId, error: outcome.error._tag });
-      yield* storeStep("undo-write-ahead", undoWriteAhead);
+      yield* untilStored(deviceId, "undo-write-ahead", undoWriteAhead);
       return retry();
     }
     const result = outcome.result;
@@ -399,24 +426,28 @@ const make = Effect.fn("Push.make")(function* (settings: ApnsSettings) {
       status: result.status,
       reason: result.reason ?? null,
     });
-    if (isPermanentApnsTokenFailure(result)) {
-      yield* storeStep("invalidate-token", () => {
-        undoWriteAhead();
-        store.invalidateToken({
-          deviceId,
-          token: chosen.token,
-          kind: chosen.kind,
-          invalidatedAt: deliveredAt,
-        });
-      });
-      if (chosen.kind === "push_notification") {
-        return finish(deliveryResult(deviceId, chosen.kind, result));
-      }
-      // Without the card, the same delivery may still owe a push notification.
-      return { _tag: "again", result: null } satisfies Attempt;
+    if (isPassingApnsRefusal(result)) {
+      yield* untilStored(deviceId, "undo-write-ahead", undoWriteAhead);
+      return retry();
     }
-    yield* storeStep("undo-write-ahead", undoWriteAhead);
-    return retry();
+    // A card APNs will not take gives way to notifications until the phone registers it again.
+    // The phone does not repeat its own registration, so only a dead push token is dropped.
+    const dropsToken = chosen.kind !== "push_notification" || isPermanentApnsTokenFailure(result);
+    yield* untilStored(deviceId, "undo-refused-send", () => {
+      undoWriteAhead();
+      if (!dropsToken) return;
+      store.invalidateToken({
+        deviceId,
+        token: chosen.token,
+        kind: chosen.kind,
+        invalidatedAt: deliveredAt,
+      });
+    });
+    if (chosen.kind === "push_notification") {
+      return finish(deliveryResult(deviceId, chosen.kind, result));
+    }
+    // Without the card, the same delivery may still owe a push notification.
+    return { _tag: "again", result: null } satisfies Attempt;
   });
 
   // Runs for as long as the device has deliveries owed; untraced because deliver spans each attempt.
@@ -433,6 +464,7 @@ const make = Effect.fn("Push.make")(function* (settings: ApnsSettings) {
             Effect.logError("t3-push delivery failed; retrying", {
               deviceId,
               operation: error.operation,
+              cause: error.cause,
             }).pipe(Effect.as({ _tag: "retry" } as const)),
         }),
       );
@@ -550,7 +582,10 @@ export const sweepLayer = Layer.effectDiscard(
       Effect.andThen(push.sweepIdle),
       Effect.catchTags({
         PushStoreError: (error) =>
-          Effect.logError("idle sweep failed", { operation: error.operation }),
+          Effect.logError("idle sweep failed", {
+            operation: error.operation,
+            cause: error.cause,
+          }),
       }),
       Effect.forever,
       Effect.forkScoped,
