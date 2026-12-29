@@ -5,6 +5,7 @@
  * `T3CODE_RELEASE` set, the dev OTA lane's bundle for browsers that opt in. The
  * catalog holds bearer tokens for every paired environment: keep it behind Access.
  */
+import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
@@ -13,7 +14,11 @@ import * as NodePath from "node:path";
 import * as NodeStream from "node:stream";
 import * as NodeStreamPromises from "node:stream/promises";
 import type * as NodeStreamWeb from "node:stream/web";
-import * as NodeZlib from "node:zlib";
+import * as NodeUtil from "node:util";
+
+import type { DevBundle, DevUpdatesState } from "@t3tools/shared/devUpdates";
+
+const execFile = NodeUtil.promisify(NodeChildProcess.execFile);
 
 export const SHARED_CATALOG_PATH = "/__t3code/shared-catalog";
 // Mirrors `@t3tools/shared/devUpdates`, which this image cannot import; server.test.ts keeps them equal.
@@ -56,7 +61,15 @@ export type AccessVerifier = (request: NodeHttp.IncomingMessage) => Promise<bool
 export function createSelfHostedServer(options: SelfHostedServerOptions): NodeHttp.Server {
   const catalog = makeCatalogFile(options.catalogDir, options.historyLimit);
   return NodeHttp.createServer((request, response) => {
-    const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+    let pathname: string;
+    let filePathname: string;
+    try {
+      pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+      filePathname = decodeURIComponent(pathname);
+    } catch {
+      response.writeHead(400).end();
+      return;
+    }
     const devRoot = options.devBundles?.current()?.root;
     const roots =
       devRoot === undefined
@@ -69,7 +82,7 @@ export function createSelfHostedServer(options: SelfHostedServerOptions): NodeHt
         ? handleCatalog(request, response, catalog, options.access)
         : pathname === DEV_UPDATES_HUB_PATH
           ? handleDevUpdates(request, response, options.devBundles)
-          : serveStatic(request, response, roots, pathname);
+          : serveStatic(request, response, roots, filePathname);
     handled.catch((error: unknown) => {
       console.error(error);
       if (!response.headersSent) response.writeHead(500);
@@ -184,9 +197,7 @@ function makeCatalogFile(directory: string, historyLimit: number): CatalogFile {
       const stamp = new Date().toISOString().replaceAll(":", "-");
       const version = `${stamp}-${etagOf(raw).slice(1, 9)}.json`;
       await NodeFSP.writeFile(NodePath.join(historyDir, version), raw, { mode: 0o600 });
-      const temporaryPath = `${currentPath}.${process.pid}.tmp`;
-      await NodeFSP.writeFile(temporaryPath, raw, { mode: 0o600 });
-      await NodeFSP.rename(temporaryPath, currentPath);
+      await writeFileAtomically(currentPath, raw);
 
       const versions = (await NodeFSP.readdir(historyDir)).toSorted();
       await Promise.all(
@@ -218,7 +229,7 @@ async function serveStatic(
   // Client-side routes resolve to the app shell.
   let filePath = NodePath.join(root, "index.html");
   for (const candidateRoot of roots.map((path) => NodePath.resolve(path))) {
-    const candidate = NodePath.resolve(candidateRoot, `.${decodeURIComponent(pathname)}`);
+    const candidate = NodePath.resolve(candidateRoot, `.${pathname}`);
     if (candidate.startsWith(`${candidateRoot}${NodePath.sep}`) && (await isFile(candidate))) {
       root = candidateRoot;
       filePath = candidate;
@@ -247,20 +258,6 @@ async function isFile(path: string) {
   } catch {
     return false;
   }
-}
-
-interface DevBundle {
-  readonly updateId: string;
-  readonly commit: string | null;
-  readonly createdAt: string;
-}
-
-/** Mirrors `DevUpdatesState` from `@t3tools/shared/devUpdates`. */
-export interface DevUpdatesState {
-  readonly enabled: boolean;
-  readonly runtimeVersion: string;
-  readonly running: DevBundle | null;
-  readonly pending: DevBundle | null;
 }
 
 export interface DevBundleStore {
@@ -337,7 +334,6 @@ interface ManifestAsset {
 
 interface DevManifest {
   readonly id: string;
-  readonly createdAt: string;
   readonly runtimeVersion: string;
   readonly launchAsset: ManifestAsset;
   readonly metadata?: { readonly gitCommit?: string };
@@ -357,7 +353,6 @@ export function makeDevBundleStore(input: {
   readonly release: string;
   readonly directory: string;
   readonly verificationKey: NodeCrypto.KeyObject;
-  readonly manifestUrl?: string;
   readonly fetch?: typeof fetch;
 }): DevBundleStore {
   const fetchOta = input.fetch ?? ((url, init) => globalThis.fetch(url, init));
@@ -411,7 +406,8 @@ export function makeDevBundleStore(input: {
       if (hasher.digest("base64url") !== manifest.launchAsset.hash) {
         throw new Error("bundle does not match its hash");
       }
-      await extractTarGz(archive, staging);
+      await NodeFSP.mkdir(staging);
+      await execFile("tar", ["-xzf", archive, "-C", staging]);
       if (!(await isFile(NodePath.join(staging, "index.html")))) {
         throw new Error("bundle has no index.html at its root");
       }
@@ -428,7 +424,6 @@ export function makeDevBundleStore(input: {
       bundle: {
         updateId: manifest.id,
         commit: manifest.metadata?.gitCommit ?? null,
-        createdAt: manifest.createdAt,
       },
     };
     await writeFileAtomically(currentPath, JSON.stringify(installed));
@@ -443,7 +438,7 @@ export function makeDevBundleStore(input: {
   };
 
   const poll = async () => {
-    const response = await fetchOta(input.manifestUrl ?? DEV_UPDATES_MANIFEST_URL, {
+    const response = await fetchOta(DEV_UPDATES_MANIFEST_URL, {
       headers: {
         accept: "multipart/mixed",
         "expo-platform": "web",
@@ -486,7 +481,9 @@ export function makeDevBundleStore(input: {
           return;
         }
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+          console.warn("Dev updates: ignoring the unreadable saved bundle.", error);
+        }
       }
       await uninstall();
     },
@@ -502,7 +499,7 @@ export function makeDevBundleStore(input: {
 async function writeFileAtomically(path: string, contents: string) {
   await NodeFSP.mkdir(NodePath.dirname(path), { recursive: true });
   const temporaryPath = `${path}.${process.pid}.tmp`;
-  await NodeFSP.writeFile(temporaryPath, contents);
+  await NodeFSP.writeFile(temporaryPath, contents, { mode: 0o600 });
   await NodeFSP.rename(temporaryPath, path);
 }
 
@@ -550,96 +547,6 @@ function verifyExpoSignature(body: Buffer, header: string | undefined, key: Node
   }
 }
 
-/**
- * Extracts the regular files and directories of a gzipped ustar archive (with
- * pax and GNU long names), refusing any entry that would land outside `target`.
- */
-async function extractTarGz(archivePath: string, target: string) {
-  const root = NodePath.resolve(target);
-  await NodeFSP.mkdir(root, { recursive: true });
-  const reader = byteReader(NodeFS.createReadStream(archivePath).pipe(NodeZlib.createGunzip()));
-  const field = (header: Buffer, start: number, length: number) => {
-    const bytes = header.subarray(start, start + length);
-    const end = bytes.indexOf(0);
-    return bytes.subarray(0, end < 0 ? length : end).toString("utf8");
-  };
-  let longName: string | null = null;
-  for (;;) {
-    const header = await reader.read(512);
-    if (!header || header.every((byte) => byte === 0)) break;
-    const size = Number.parseInt(field(header, 124, 12).trim() || "0", 8);
-    const type = field(header, 156, 1) || "0";
-    const prefix = field(header, 257, 6) === "ustar" ? field(header, 345, 155) : "";
-    const headerName = prefix ? `${prefix}/${field(header, 0, 100)}` : field(header, 0, 100);
-    const padding = (512 - (size % 512)) % 512;
-
-    if (type === "L" || type === "x") {
-      if (size > 1024 * 1024) throw new Error("archive has an oversized name record");
-      const chunks: Buffer[] = [];
-      for await (const chunk of reader.chunks(size)) chunks.push(chunk);
-      const data = Buffer.concat(chunks).toString("utf8");
-      longName =
-        type === "L"
-          ? data.replace(/\0+$/, "")
-          : (/(?:^|\n)\d+ path=([^\n]*)\n/.exec(data)?.[1] ?? longName);
-      for await (const _ of reader.chunks(padding));
-      continue;
-    }
-    const name = longName ?? headerName;
-    longName = null;
-    const destination = NodePath.resolve(root, name);
-    const kept = (type === "0" || type === "5") && destination !== root;
-    if (kept && !destination.startsWith(`${root}${NodePath.sep}`)) {
-      throw new Error(`archive entry ${name} leaves the bundle`);
-    }
-    if (kept && type === "5") {
-      await NodeFSP.mkdir(destination, { recursive: true });
-    } else if (kept) {
-      await NodeFSP.mkdir(NodePath.dirname(destination), { recursive: true });
-      const file = await NodeFSP.open(destination, "w");
-      try {
-        for await (const chunk of reader.chunks(size)) await file.write(chunk);
-      } finally {
-        await file.close();
-      }
-    } else {
-      for await (const _ of reader.chunks(size));
-    }
-    for await (const _ of reader.chunks(padding));
-  }
-}
-
-function byteReader(source: AsyncIterable<Buffer>) {
-  const iterator = source[Symbol.asyncIterator]();
-  let buffered: Buffer = Buffer.alloc(0);
-  const fill = async () => {
-    const next = await iterator.next();
-    if (next.done) return false;
-    buffered = buffered.length === 0 ? next.value : Buffer.concat([buffered, next.value]);
-    return true;
-  };
-  return {
-    async read(length: number): Promise<Buffer | null> {
-      while (buffered.length < length) if (!(await fill())) return null;
-      const out = buffered.subarray(0, length);
-      buffered = buffered.subarray(length);
-      return out;
-    },
-    async *chunks(length: number): AsyncGenerator<Buffer> {
-      let left = length;
-      while (left > 0) {
-        if (buffered.length === 0 && !(await fill())) {
-          throw new Error("archive ends inside an entry");
-        }
-        const out = buffered.subarray(0, Math.min(left, buffered.length));
-        buffered = buffered.subarray(out.length);
-        left -= out.length;
-        yield out;
-      }
-    },
-  };
-}
-
 interface AccessJwk extends NodeCrypto.JsonWebKey {
   readonly kid?: string;
 }
@@ -658,7 +565,9 @@ export function makeCloudflareAccessVerifier(input: {
   const fetchKeys =
     input.fetchKeys ??
     (async () => {
-      const response = await fetch(`${issuer}/cdn-cgi/access/certs`);
+      const response = await fetch(`${issuer}/cdn-cgi/access/certs`, {
+        signal: AbortSignal.timeout(10 * 1000),
+      });
       if (!response.ok) throw new Error(`Cloudflare Access certs: HTTP ${response.status}`);
       return ((await response.json()) as { keys: ReadonlyArray<AccessJwk> }).keys;
     });
@@ -676,7 +585,14 @@ export function makeCloudflareAccessVerifier(input: {
       };
       if (header.alg !== "RS256") return false;
       // Access rotates signing keys, so an unknown kid triggers one refresh.
-      if (!keys.some((key) => key.kid === header.kid)) keys = await fetchKeys();
+      if (!keys.some((key) => key.kid === header.kid)) {
+        try {
+          keys = await fetchKeys();
+        } catch (error) {
+          console.error("Refusing a catalog request: cannot load the Access signing keys.", error);
+          return false;
+        }
+      }
       const jwk = keys.find((key) => key.kid === header.kid);
       if (jwk === undefined) return false;
       const signed = NodeCrypto.verify(
@@ -708,9 +624,7 @@ export function makeCloudflareAccessVerifier(input: {
 async function startDevBundles(catalogDir: string): Promise<DevBundleStore | undefined> {
   const release = process.env.T3CODE_RELEASE?.trim();
   if (!release) return undefined;
-  const certificatePath =
-    process.env.OTA_CERTIFICATE?.trim() ||
-    NodePath.join(import.meta.dirname, "ota-certificate.pem");
+  const certificatePath = NodePath.join(import.meta.dirname, "ota-certificate.pem");
   let verificationKey: NodeCrypto.KeyObject;
   try {
     verificationKey = new NodeCrypto.X509Certificate(await NodeFSP.readFile(certificatePath))
@@ -757,7 +671,7 @@ if (import.meta.main) {
   createSelfHostedServer({
     webRoot: required("WEB_ROOT"),
     catalogDir,
-    historyLimit: Number(process.env.HISTORY_LIMIT ?? 100),
+    historyLimit: 100,
     access,
     devBundles,
   }).listen(port, () => {

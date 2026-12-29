@@ -14,11 +14,8 @@
 # does.
 #
 # Images get `sha-<12 hex>` and `1.2.<run_number>`, so the version only grows.
-# Retry with workflow_dispatch on the branch head, never "Re-run": a re-run
-# reuses run_number, so the publishing jobs refuse it. The one exception is a
-# failed ios-testflight: "Re-run failed jobs" uploads it as build
-# <run_number>.<attempt>. Never rename this file: run_number counts per
-# workflow file, and a new name restarts 1.2.N.
+# Never re-run a failed run or rename this file: .github/operations.md says why,
+# and how to retry.
 name: self-hosted-build
 
 on:
@@ -52,7 +49,8 @@ jobs:
     outputs:
       digest: ${{ steps.image.outputs.digest }}
     steps:
-      - uses: actions/checkout@v6
+      - &checkout
+        uses: actions/checkout@v6
         with:
           sparse-checkout: |
             /*
@@ -62,16 +60,8 @@ jobs:
 
       - uses: ./.github/actions/setup-ci-deps
         with:
-          install: "false"
-
-      # The branch commits no lockfile changes but the apps/mcp importer, which
-      # can fall behind upstream's catalog, so resolve before the frozen install.
-      - name: Install
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
-        run: |
-          vp install --lockfile-only
-          vp install --frozen-lockfile --filter=@t3tools/scripts... --filter=@t3tools/web...
+          install-args: --frozen-lockfile --filter=@t3tools/scripts... --filter=@t3tools/web...
+          save-pnpm-store: "false"
 
       # Tests run from their package: a repo-root run loads every package's
       # config, and the filtered install lacks the mobile app's.
@@ -113,24 +103,12 @@ jobs:
     outputs:
       digest: ${{ steps.image.outputs.digest }}
     steps:
-      - uses: actions/checkout@v6
-        with:
-          sparse-checkout: |
-            /*
-            !/.repos/
-            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
-          sparse-checkout-cone-mode: false
+      - *checkout
 
       - uses: ./.github/actions/setup-ci-deps
         with:
-          install: "false"
-
-      - name: Install
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
-        run: |
-          vp install --lockfile-only
-          vp install --frozen-lockfile --filter=@t3tools/mcp...
+          install-args: --frozen-lockfile --filter=@t3tools/mcp...
+          save-pnpm-store: "false"
 
       - name: Test, typecheck and bundle
         run: |
@@ -156,27 +134,15 @@ jobs:
     outputs:
       digest: ${{ steps.image.outputs.digest }}
     steps:
-      - uses: actions/checkout@v6
-        with:
-          sparse-checkout: |
-            /*
-            !/.repos/
-            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
-          sparse-checkout-cone-mode: false
-
-      - uses: ./.github/actions/setup-ci-deps
-        with:
-          install: "false"
+      - *checkout
 
       # The editor is not a workspace package: it borrows the web app's
       # dependencies and the server's source files. Install scripts only build
       # native modules the server runs and the editor never loads.
-      - name: Install
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
-        run: |
-          vp install --lockfile-only
-          vp install --frozen-lockfile --ignore-scripts --filter=@t3tools/web... --filter=t3...
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --frozen-lockfile --ignore-scripts --filter=@t3tools/web... --filter=t3...
+          save-pnpm-store: "false"
 
       - name: Test, typecheck and build
         working-directory: apps/policy-editor
@@ -204,26 +170,14 @@ jobs:
     outputs:
       digest: ${{ steps.image.outputs.digest }}
     steps:
-      - uses: actions/checkout@v6
-        with:
-          sparse-checkout: |
-            /*
-            !/.repos/
-            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
-          sparse-checkout-cone-mode: false
-
-      - uses: ./.github/actions/setup-ci-deps
-        with:
-          install: "false"
+      - *checkout
 
       # t3-push imports the relay's APNs modules by path, so it needs the
       # relay's dependencies as well as its own.
-      - name: Install
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
-        run: |
-          vp install --lockfile-only
-          vp install --frozen-lockfile --ignore-scripts --filter=@t3tools/push... --filter=t3code-relay...
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --frozen-lockfile --ignore-scripts --filter=@t3tools/push... --filter=t3code-relay...
+          save-pnpm-store: "false"
 
       - name: Test, typecheck and bundle
         run: |
@@ -240,68 +194,30 @@ jobs:
           dockerfile: apps/push/Dockerfile
           context: ${{ runner.temp }}/context
 
-  # ci.yml, which runs i18n and lint upstream, is disabled on the fork. Both run on
-  # pull requests only and outside the gate, so neither ever holds back a publish.
-  i18n:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          sparse-checkout: |
-            /*
-            !/.repos/
-            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
-          sparse-checkout-cone-mode: false
-
-      - uses: ./.github/actions/setup-ci-deps
-        with:
-          install: "false"
-
-      - name: Install
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
-        run: |
-          vp install --lockfile-only
-          vp install --frozen-lockfile --ignore-scripts --filter=@t3tools/scripts... --filter=@t3tools/oxlint-plugin-t3code... --filter=@t3tools/web... --filter=@t3tools/mobile... --filter=@t3tools/desktop...
-
-      - name: Check i18n catalogs
-        run: vp run i18n:check
-
-  # Formatting, lint and types for the whole workspace, untranslated copy included.
+  # Stands in for upstream's ci.yml, which is disabled on the fork. Runs only on
+  # pull requests and outside the gate, so it never holds back a publish.
   lint:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
-        with:
-          sparse-checkout: |
-            /*
-            !/.repos/
-            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
-          sparse-checkout-cone-mode: false
+      - *checkout
 
       - uses: ./.github/actions/setup-ci-deps
         with:
-          install: "false"
-
-      - name: Install
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
-        run: |
-          vp install --lockfile-only
-          vp install --frozen-lockfile --ignore-scripts
+          install-args: --frozen-lockfile --ignore-scripts
+          save-pnpm-store: "false"
 
       - name: Check format, lint and types
         run: vp run check
 
+      - name: Check i18n catalogs
+        if: ${{ !cancelled() }}
+        run: vp run i18n:check
+
   nix-linux:
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    outputs:
-      out: ${{ steps.check.outputs.out }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -349,8 +265,6 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ${{ fromJSON(github.ref == 'refs/heads/self-hosted-nightly' && vars.DARWIN_RUNNER || '"macos-15"') }}
     timeout-minutes: 90
-    outputs:
-      out: ${{ steps.check.outputs.out }}
     steps:
       - uses: actions/checkout@v6
       - if: runner.environment == 'github-hosted'
@@ -385,7 +299,6 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       upstream: ${{ steps.plan.outputs.upstream }}
       build: ${{ steps.plan.outputs.build }}
-      mac: ${{ steps.plan.outputs.mac }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -415,13 +328,12 @@ jobs:
             echo "$found" >&2
             exit 1
           fi
-          echo build=true >> "$GITHUB_OUTPUT"
-          # An unsigned Mac build cannot update itself, so it is not built at all.
-          if [[ -n "$DEVELOPER_ID_P12" && -n "$DEVELOPER_ID_P12_PASSWORD" && -n "$PROVISIONING_PROFILE" && -n "$ASC_PRIVATE_KEY" && -n "$APPLE_TEAM_ID" && -n "$MACOS_APP_ID" && -n "$RP_DOMAINS" ]]; then
-            echo mac=true >> "$GITHUB_OUTPUT"
-          else
-            echo "state=MAC_SKIPPED reason=Developer ID signing not configured" | tee -a "$GITHUB_STEP_SUMMARY"
+          # Without these, release-desktop.yml builds an unsigned Mac app, which cannot update itself.
+          if [[ -z "$DEVELOPER_ID_P12" || -z "$DEVELOPER_ID_P12_PASSWORD" || -z "$PROVISIONING_PROFILE" || -z "$ASC_PRIVATE_KEY" || -z "$APPLE_TEAM_ID" || -z "$MACOS_APP_ID" || -z "$RP_DOMAINS" ]]; then
+            echo "::error::A macOS signing secret or variable is missing; .github/operations.md lists them."
+            exit 1
           fi
+          echo build=true >> "$GITHUB_OUTPUT"
 
   # What release.yml's build_bundle makes for release-desktop.yml: the server
   # bundle with its web client, and the Electron main. No T3 Connect config,
@@ -432,24 +344,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
-        with:
-          sparse-checkout: |
-            /*
-            !/.repos/
-            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
-          sparse-checkout-cone-mode: false
+      - *checkout
 
       - uses: ./.github/actions/setup-ci-deps
         with:
-          install: "false"
-
-      - name: Install
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
-        run: |
-          vp install --lockfile-only
-          vp install --frozen-lockfile --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+          install-args: --frozen-lockfile --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+          save-pnpm-store: "false"
 
       - name: Build
         env:
@@ -529,7 +429,6 @@ jobs:
   # MACOS_NOTARIZE=false leaves notarizing to desktop-mac-notarize.
   desktop-mac:
     needs: [desktop-plan, desktop-bundle]
-    if: needs.desktop-plan.outputs.mac == 'true'
     permissions:
       actions: read
       contents: read
@@ -609,20 +508,13 @@ jobs:
     outputs:
       current: ${{ steps.head.outputs.current }}
     steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/actions
       - id: head
-        env:
-          GH_TOKEN: ${{ github.token }}
-          LINUX_OUT: ${{ needs.nix-linux.outputs.out }}
-          DARWIN_OUT: ${{ needs.nix-darwin.outputs.out }}
-        run: |
-          echo "t3-server: $LINUX_OUT $DARWIN_OUT"
-          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/self-hosted-nightly" --jq .object.sha)"
-          if [[ "$head" == "$GITHUB_SHA" ]]; then
-            echo current=true >> "$GITHUB_OUTPUT"
-          else
-            echo "state=SUPERSEDED commit=$GITHUB_SHA head=$head" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo current=false >> "$GITHUB_OUTPUT"
-          fi
+        uses: ./.github/actions/self-hosted-current
+        with:
+          allow-rerun: "true"
 
   promote-images:
     needs: [gate, web-hub, mcp, policy-editor, push]
@@ -632,6 +524,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      current: ${{ steps.current.outputs.current }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -663,15 +557,11 @@ jobs:
           promote push "$PUSH"
           echo "images: 1.2.$GITHUB_RUN_NUMBER sha-${GITHUB_SHA::12}" >> "$GITHUB_STEP_SUMMARY"
 
-  # ArgoCD Image Updater is the fallback for these images, not the trigger.
-  # GHCR delivers a digest event for a promoted tag, not always a tag event,
-  # and the updater's 30m poll can still reuse the tag list it read before the
-  # tag existed, so the hub has sat a build behind for up to an hour. This run
-  # already knows the tag it just promoted, so write it into clusters-work
-  # here: one writer, immediately after the images exist.
+  # Argo CD Image Updater writes the promoted tags into clusters-work too, but
+  # can miss one for up to an hour. This writes any tag it has not.
   deploy:
-    needs: [gate, promote-images]
-    if: needs.gate.outputs.current == 'true'
+    needs: promote-images
+    if: needs.promote-images.outputs.current == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -697,17 +587,23 @@ jobs:
         run: |
           git config user.name "whexy-bot[bot]"
           git config user.email "315421218+whexy-bot[bot]@users.noreply.github.com"
-          for app in t3code-hub t3code-mcp t3code-policy-editor t3code-push; do
-            [ -f "gitops/apps/$app/kustomization.yaml" ] || continue
-            sed -i "0,/^\( *\)newTag: .*/s//\1newTag: $TAG/" "gitops/apps/$app/kustomization.yaml"
+          # The Image Updater pushes to this branch at about the same time.
+          for attempt in 1 2 3 4 5; do
+            for app in t3code-hub t3code-mcp t3code-policy-editor t3code-push; do
+              sed -i "0,/^\( *\)newTag: .*/s//\1newTag: $TAG/" "gitops/apps/$app/kustomization.yaml"
+            done
+            git diff --stat
+            if git diff --quiet; then
+              echo "clusters-work already at $TAG"
+              exit 0
+            fi
+            git commit -am "build: t3code images $TAG"
+            if git push origin master; then exit 0; fi
+            sleep $((attempt * 2))
+            git fetch --depth=1 origin master
+            git reset --hard FETCH_HEAD
           done
-          git diff --stat
-          if git diff --quiet; then
-            echo "clusters-work already at $TAG"
-            exit 0
-          fi
-          git commit -am "build: t3code images $TAG"
-          git push origin master
+          exit 1
 
   # Hosts fetch the flake by commit; the tag keeps it fetchable after the next
   # rebase force-pushes the branch.
@@ -735,12 +631,7 @@ jobs:
 
   # The preview app signed for the fork's Apple team (apps/mobile/forkIos.ts),
   # uploaded to TestFlight as 1.2.<run_number>, which is also its OTA runtime
-  # version, so an update reaches only the build it was checked against. A
-  # re-run keeps that version and uploads build <run_number>.<attempt>.
-  # Archiving signs with the Development identity and profiles Xcode makes
-  # through the API key; the export re-signs with Distribution and the App
-  # Store profiles that scripts/self-hosted/ios-profiles.ts installs. Without
-  # the signing secrets the job only says so and succeeds.
+  # version, so an update reaches only the build it was checked against.
   ios-testflight:
     # Darwin and TestFlight can share one runner. Waiting inside the iOS job
     # would hold the runner that the gate needs for nix-darwin.
@@ -761,36 +652,18 @@ jobs:
       T3CODE_FORK_IOS_RUNTIME_VERSION: 1.2.${{ github.run_number }}
       T3CODE_MOBILE_VERSION: 1.2.${{ github.run_number }}
     steps:
-      - id: secrets
-        env:
-          DEVELOPMENT_P12: ${{ secrets.IOS_DEVELOPMENT_P12 }}
-          DISTRIBUTION_P12: ${{ secrets.IOS_DISTRIBUTION_P12 }}
-          P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
-        run: |
-          if [[ -n "$DEVELOPMENT_P12" && -n "$DISTRIBUTION_P12" && -n "$P12_PASSWORD" && -n "$ASC_KEY_ID" && -n "$ASC_ISSUER_ID" && -n "$ASC_PRIVATE_KEY" ]]; then
-            echo present=true >> "$GITHUB_OUTPUT"
-          else
-            echo "state=IOS_SKIPPED reason=signing secrets missing" | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - if: steps.secrets.outputs.present == 'true'
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v6
         with:
           sparse-checkout: |
             /*
             !/.repos/
           sparse-checkout-cone-mode: false
 
-      - if: steps.secrets.outputs.present == 'true'
-        uses: ./.github/actions/setup-ci-deps
+      - uses: ./.github/actions/setup-ci-deps
         with:
           install: "false"
 
       - name: Install
-        if: steps.secrets.outputs.present == 'true'
         run: |
           # GitHub's image names it Xcode_27.1.app, Xcodes names it Xcode-27.1.0.app.
           xcodes=(/Applications/Xcode[_-]27.1*.app)
@@ -804,14 +677,12 @@ jobs:
               exit 1
             fi
           fi
-          vp install --lockfile-only
           vp install --frozen-lockfile --filter=@t3tools/mobile...
 
       # Persistent runners share the store directly. Hosted runners need a new
       # immutable snapshot only when native inputs change.
       - name: Identify Xcode cache
         id: cas
-        if: steps.secrets.outputs.present == 'true'
         run: |
           xcode="$(xcodebuild -version | tr -s ' \n' '-' | sed 's/-$//')"
           echo "prefix=ios-cas-v1-$RUNNER_ARCH-$xcode-" >> "$GITHUB_OUTPUT"
@@ -819,7 +690,7 @@ jobs:
 
       - name: Restore Xcode compilation cache
         id: restore-cas
-        if: steps.secrets.outputs.present == 'true' && runner.environment == 'github-hosted'
+        if: runner.environment == 'github-hosted'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.IOS_CAS_PATH }}
@@ -827,7 +698,6 @@ jobs:
           restore-keys: ${{ steps.cas.outputs.prefix }}
 
       - name: Import signing credentials
-        if: steps.secrets.outputs.present == 'true'
         env:
           DEVELOPMENT_P12: ${{ secrets.IOS_DEVELOPMENT_P12 }}
           DISTRIBUTION_P12: ${{ secrets.IOS_DISTRIBUTION_P12 }}
@@ -866,7 +736,6 @@ jobs:
 
       - name: Archive
         id: archive
-        if: steps.secrets.outputs.present == 'true'
         working-directory: apps/mobile
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -926,7 +795,6 @@ jobs:
           fi
 
       - id: current
-        if: steps.secrets.outputs.present == 'true'
         uses: ./.github/actions/self-hosted-current
         with:
           allow-rerun: "true"
@@ -964,7 +832,7 @@ jobs:
 
       # A self-hosted runner outlives the job, so the keychain and key must not.
       - name: Remove signing credentials
-        if: always() && steps.secrets.outputs.present == 'true'
+        if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
           rm -f "$RUNNER_TEMP"/AuthKey_*.p8
@@ -1003,11 +871,8 @@ jobs:
   # electron-updater accepts and which cannot clash with upstream's v<version>
   # tags in a clone that fetches both.
   publish-desktop:
-    needs: [gate, desktop-plan, desktop-linux, desktop-windows, desktop-mac, desktop-mac-notarize]
-    if: >-
-      !cancelled() && needs.gate.outputs.current == 'true' &&
-      needs.desktop-linux.result == 'success' && needs.desktop-windows.result == 'success' &&
-      (needs.desktop-mac.result == 'skipped' || needs.desktop-mac-notarize.result == 'success')
+    needs: [gate, desktop-plan, desktop-linux, desktop-windows, desktop-mac-notarize]
+    if: needs.gate.outputs.current == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -1125,6 +990,7 @@ jobs:
         promote-pin,
         deploy,
         ios-testflight,
+        ios-tag,
         desktop-plan,
         desktop-bundle,
         desktop-linux,

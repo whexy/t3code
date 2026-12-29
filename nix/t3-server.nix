@@ -146,10 +146,7 @@ let
   resourceMonitor = rustPlatform.buildRustPackage {
     pname = "t3-resource-monitor";
     inherit ((lib.importTOML ../native/resource-monitor/Cargo.toml).package) version;
-    src = fs.toSource {
-      root = root + "/native/resource-monitor";
-      fileset = root + "/native/resource-monitor";
-    };
+    src = root + "/native/resource-monitor";
     cargoLock.lockFile = root + "/native/resource-monitor/Cargo.lock";
     # The test compares against macOS's own ps and BSD date, which the build sandbox lacks.
     checkFlags = lib.optionals isDarwin [

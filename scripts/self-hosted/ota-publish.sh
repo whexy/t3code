@@ -132,7 +132,7 @@ send_parts() {
 
 # publish returns 1 when the upload has to be opened again.
 publish() {
-  local code r=$tmp/publish try=0
+  local code r=$tmp/publish try=0 errors=0
   local form=(--form-string "uploadId=$id" --form-string "runtimeVersion=$runtime_version"
     -F "expoConfig=<$expo_config")
   [ -z "${OTA_MESSAGE:-}" ] || form+=(--form-string "message=$OTA_MESSAGE")
@@ -149,7 +149,7 @@ publish() {
       202) pause 2 ;;
       000 | 429 | 5??)
         log "publishing: HTTP $code $(field "$r" .code); trying again"
-        [ "$try" -lt 10 ] || break
+        [ $((errors += 1)) -lt 10 ] || break
         pause 10
         ;;
       *)

@@ -353,8 +353,12 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   // Dev-runner servers are never launcher-managed (serviceLauncherClient.ts resolveStartup).
   delete output.T3_SERVICE_LAUNCHER_CONTEXT;
   delete output.T3_BOOT_SERVICE_UNIT;
-  // The live server's public address reaches the live server, not this one.
+  // The live server's addresses reach the live server, not this one, and its push target is
+  // the developer's real phone.
   delete output.T3CODE_PUBLIC_URL;
+  delete output.T3CODE_TAILNET_URL;
+  delete output.T3CODE_PUSH_URL;
+  delete output.T3CODE_PUSH_TOKEN;
 
   // Each worktree has its own state, so a dev server would count as a new
   // install of the developer's real accounts. Set it or T3CODE_TELEMETRY_TIER to opt in.

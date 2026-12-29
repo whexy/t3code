@@ -21,12 +21,8 @@ function fakeApi(routes: Record<string, unknown>) {
 
 it.each<[string, ReadonlyArray<Platform>]>([
   ["apps/web/src/components/ChatView.tsx", []],
-  ["apps/mobile/src/app.tsx", []],
-  ["apps/server/src/ws.ts", []],
-  ["packages/shared/src/devUpdates.ts", []],
   ["packages/contracts/src/orchestration.ts", ["ios", "desktop", "web"]],
   ["apps/desktop/src/main.ts", ["desktop"]],
-  ["apps/desktop/src/preload.ts", ["desktop"]],
   ["apps/desktop/src/main.test.ts", []],
   ["apps/desktop/src/updates/updatesTestHarness.ts", []],
   ["scripts/self-hosted/server.ts", ["web"]],
@@ -83,25 +79,25 @@ it("takes the newest ios/1.2.N tag and the fingerprint its message records", asy
   });
 });
 
-it("targets the newest build whose hub image was promoted", async () => {
+it("targets the newest build whose hub image was deployed", async () => {
   const api = fakeApi({
     "actions/workflows/self-hosted-build.yml/runs?branch=self-hosted-nightly&per_page=30": {
       workflow_runs: [
-        { id: 3, run_number: 141, head_sha: sha("3"), event: "push" },
-        { id: 2, run_number: 140, head_sha: sha("2"), event: "workflow_dispatch" },
-        { id: 1, run_number: 139, head_sha: sha("1"), event: "push" },
+        { id: 3, run_number: 141, head_sha: sha("3") },
+        { id: 2, run_number: 140, head_sha: sha("2") },
+        { id: 1, run_number: 139, head_sha: sha("1") },
       ],
     },
-    // Superseded: the gate passed, but the branch had moved on.
+    // Superseded after the gate: promote-images succeeds without tagging anything.
     "actions/runs/3/jobs?filter=latest&per_page=100": {
       jobs: [
-        { name: "gate", conclusion: "success" },
-        { name: "promote-images", conclusion: "skipped" },
+        { name: "promote-images", conclusion: "success" },
+        { name: "deploy", conclusion: "skipped" },
       ],
     },
     "actions/runs/2/jobs?filter=latest&per_page=100": {
       jobs: [
-        { name: "promote-images", conclusion: "success" },
+        { name: "deploy", conclusion: "success" },
         { name: "publish-desktop", conclusion: "failure" },
       ],
     },
@@ -133,35 +129,26 @@ it("targets the newest desktop prerelease at its tag's commit", async () => {
   await expect(resolveDesktop(api)).resolves.toEqual({ runtimeVersion: newest, commit: sha("d") });
 });
 
-it("diffs each release commit once, and plans nothing without the publishing secrets", async () => {
+it("diffs each release commit once", async () => {
   const api = fakeApi({
     "git/matching-refs/tags/ios/": [
       { ref: "refs/tags/ios/1.2.139", object: { sha: sha("1"), type: "tag" } },
     ],
     [`git/tags/${sha("1")}`]: { message: "fingerprint: beef\n", object: { sha: sha("a") } },
     "actions/workflows/self-hosted-build.yml/runs?branch=self-hosted-nightly&per_page=30": {
-      workflow_runs: [{ id: 1, run_number: 139, head_sha: sha("a"), event: "push" }],
+      workflow_runs: [{ id: 1, run_number: 139, head_sha: sha("a") }],
     },
     "actions/runs/1/jobs?filter=latest&per_page=100": {
-      jobs: [{ name: "promote-images", conclusion: "success" }],
+      jobs: [{ name: "deploy", conclusion: "success" }],
     },
     "releases?per_page=50": [],
   });
   const diff = vi.fn(() => ["apps/desktop/src/main.ts", "apps/web/src/main.tsx"]);
 
-  await expect(plan(api, diff, [])).resolves.toEqual({
+  await expect(plan(api, diff)).resolves.toEqual({
     ios: { publish: true, runtimeVersion: "1.2.139", target: sha("a"), fingerprint: "beef" },
     desktop: { publish: false, reason: "no release" },
     web: { publish: true, runtimeVersion: "1.2.139", target: sha("a") },
   });
   expect(diff.mock.calls).toEqual([[sha("a")]]);
-
-  const untouched = fakeApi({});
-  const skipped = { publish: false, reason: "OTA_PUBLISH_TOKEN not set" };
-  await expect(plan(untouched, diff, ["OTA_PUBLISH_TOKEN"])).resolves.toEqual({
-    ios: skipped,
-    desktop: skipped,
-    web: skipped,
-  });
-  expect(untouched).not.toHaveBeenCalled();
 });

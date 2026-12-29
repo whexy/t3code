@@ -9,7 +9,7 @@ import * as NodePath from "node:path";
 import * as NodeZlib from "node:zlib";
 
 import * as SharedDevUpdates from "@t3tools/shared/devUpdates";
-import { afterEach, describe, expect, expectTypeOf, it } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import {
   type AccessVerifier,
@@ -18,7 +18,6 @@ import {
   DEV_UPDATES_HUB_PATH,
   DEV_UPDATES_MANIFEST_URL,
   type DevBundleStore,
-  type DevUpdatesState,
   makeCloudflareAccessVerifier,
   makeDevBundleStore,
   SHARED_CATALOG_PATH,
@@ -134,6 +133,11 @@ describe("static web app", () => {
     expect(await (await fetch(`${origin}/settings/connections`)).text()).toBe("<app-shell>");
     expect(await (await fetch(`${origin}/..%2fsecret.txt`)).text()).toBe("<app-shell>");
   });
+
+  it.each(["//", "/%E0%A4%A"])("answers 400 to the malformed path %s", async (path) => {
+    const { origin } = await startServer();
+    expect((await fetch(`${origin}${path}`)).status).toBe(400);
+  });
 });
 
 describe("Cloudflare Access verification", () => {
@@ -178,7 +182,7 @@ describe("Cloudflare Access verification", () => {
       "tampered",
       sign(valid).replace(
         /\.[^.]+\./,
-        `.${Buffer.from(JSON.stringify({ ...valid, aud: "x" })).toString("base64url")}.`,
+        `.${Buffer.from(JSON.stringify({ ...valid, email: "someone@else" })).toString("base64url")}.`,
       ),
     ],
   ])("rejects a %s token", async (_label, token) => {
@@ -200,6 +204,12 @@ describe("dev updates", () => {
   const release = "1.2.80";
   const assetUrl = (id: string) => `https://ota.test/t3code/assets/${id}.tgz`;
 
+  function writeChecksum(header: Buffer) {
+    header.fill(" ", 148, 156);
+    const sum = header.reduce((total, byte) => total + byte, 0);
+    header.write(`${sum.toString(8).padStart(6, "0")}\0 `, 148);
+  }
+
   function tarGz(entries: Record<string, string>) {
     const blocks: Buffer[] = [];
     for (const [name, content] of Object.entries(entries)) {
@@ -211,6 +221,7 @@ describe("dev updates", () => {
         record.write("././@LongLink", 0, 100);
         record.write(`${longName.length.toString(8).padStart(11, "0")}\0`, 124);
         record.write("L", 156);
+        writeChecksum(record);
         blocks.push(record, longName, Buffer.alloc((512 - (longName.length % 512)) % 512));
       }
       const header = Buffer.alloc(512);
@@ -219,6 +230,7 @@ describe("dev updates", () => {
       header.write(`${data.length.toString(8).padStart(11, "0")}\0`, 124);
       header.write(directory ? "5" : "0", 156);
       header.write("ustar\u000000", 257);
+      writeChecksum(header);
       blocks.push(header, data, Buffer.alloc((512 - (data.length % 512)) % 512));
     }
     return NodeZlib.gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)]));
@@ -312,7 +324,6 @@ describe("dev updates", () => {
       SharedDevUpdates.DEV_UPDATES_MANIFEST_URL,
       SharedDevUpdates.DEV_UPDATES_CHANNEL,
     ]);
-    expectTypeOf<DevUpdatesState>().toEqualTypeOf<SharedDevUpdates.DevUpdatesState>();
   });
 
   it("installs a signed bundle and serves it only to browsers that opted in", async () => {
@@ -366,7 +377,6 @@ describe("dev updates", () => {
     const running = {
       updateId: "update-1",
       commit: "update-10000000000",
-      createdAt: "2026-11-15T00:00:00.000Z",
     };
 
     const off = await fetch(endpoint);
@@ -517,5 +527,19 @@ describe("dev updates", () => {
     const upgraded = await makeOta({ directory: first.directory, release: "1.2.81" });
     await upgraded.store.load();
     expect(upgraded.store.current()).toBeNull();
+  });
+
+  it("starts without a dev bundle when its saved state is truncated", async () => {
+    const { store, directory, publish } = await makeOta();
+    publish("update-1", goodArchive("<one>"));
+    await store.refresh();
+    await NodeFSP.writeFile(NodePath.join(directory, "current.json"), "");
+
+    const restarted = await makeOta({ directory });
+    await restarted.store.load();
+    expect(restarted.store.current()).toBeNull();
+    restarted.publish("update-1", goodArchive("<one>"));
+    await restarted.store.refresh();
+    expect(restarted.store.current()?.bundle.updateId).toBe("update-1");
   });
 });

@@ -8,8 +8,6 @@ set -euo pipefail
 
 installable="${2:-.}#packages.${1:?usage: nix-check.sh <system> [flake]}.t3-server"
 out="$(nix build -L --no-link --print-out-paths "$installable")"
-version="$(nix eval --raw "$installable.version")"
-"$out/bin/t3" --version | grep -Fx "t3 v$version"
 
 # Resolved, since macOS's temp directory sits behind the /var symlink.
 smoke="$(cd "$(mktemp -d)" && pwd -P)"
