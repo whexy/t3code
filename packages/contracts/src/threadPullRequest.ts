@@ -147,6 +147,10 @@ export type ThreadPullRequestWatch = typeof ThreadPullRequestWatch.Type;
 export const PullRequestWatchUntil = Schema.Literals(["checks", "merged"]);
 export type PullRequestWatchUntil = typeof PullRequestWatchUntil.Type;
 
+/** The checks status an agent last saw, which may be out of date when its watch call lands. */
+export const PullRequestSeenChecks = Schema.Literals(["none", "pending", "failing", "passing"]);
+export type PullRequestSeenChecks = typeof PullRequestSeenChecks.Type;
+
 export const ThreadPullRequestLink = Schema.Struct({
   ...ThreadPullRequestKey.fields,
   url: TrimmedNonEmptyString,
