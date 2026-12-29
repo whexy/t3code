@@ -26,13 +26,8 @@ export const layer = Layer.effect(
       const existing = sessions.get(origin);
       if (existing && !existing.closed && !existing.destroyed) return existing;
       const session = NodeHttp2.connect(origin);
-      const forget = () => {
-        if (sessions.get(origin) === session) sessions.delete(origin);
-      };
       // Session errors also fail every open stream, which reports them.
-      session.on("error", forget);
-      session.on("goaway", forget);
-      session.on("close", forget);
+      session.on("error", () => {});
       // An idle connection must not keep the process alive.
       session.unref();
       sessions.set(origin, session);
@@ -42,14 +37,8 @@ export const layer = Layer.effect(
     return HttpClient.make((request, url) =>
       Effect.callback<HttpClientResponse.HttpClientResponse, HttpClientError.HttpClientError>(
         (resume) => {
-          let settled = false;
-          const settle: typeof resume = (effect) => {
-            if (settled) return;
-            settled = true;
-            resume(effect);
-          };
           const fail = (cause: unknown) =>
-            settle(
+            resume(
               Effect.fail(
                 new HttpClientError.HttpClientError({
                   reason: new HttpClientError.TransportError({ request, cause }),
@@ -61,9 +50,11 @@ export const layer = Layer.effect(
             fail(new Error(`Unsupported request body: ${body._tag}`));
             return;
           }
+          let session: NodeHttp2.ClientHttp2Session;
           let stream: NodeHttp2.ClientHttp2Stream;
           try {
-            stream = sessionFor(url.origin).request({
+            session = sessionFor(url.origin);
+            stream = session.request({
               ...request.headers,
               ":method": request.method,
               ":path": `${url.pathname}${url.search}`,
@@ -86,8 +77,10 @@ export const layer = Layer.effect(
             }
           });
           stream.on("data", (chunk: Buffer) => chunks.push(chunk));
-          stream.on("end", () =>
-            settle(
+          stream.on("end", () => {
+            // A stream cancelled or closed before its headers also ends; "close" reports it.
+            if (status === 0) return;
+            resume(
               Effect.succeed(
                 HttpClientResponse.fromWeb(
                   request,
@@ -97,13 +90,16 @@ export const layer = Layer.effect(
                   }),
                 ),
               ),
-            ),
-          );
+            );
+          });
           stream.on("error", fail);
           stream.on("close", () => fail(new Error("HTTP/2 stream closed before its response")));
           stream.end(body._tag === "Uint8Array" ? body.body : undefined);
           return Effect.sync(() => {
             if (!stream.closed) stream.close(NodeHttp2.constants.NGHTTP2_CANCEL);
+            // No answer in time may mean the network dropped the connection without a word, which
+            // only a new connection finds out. Other open requests still finish on this one.
+            session.close();
           });
         },
       ),

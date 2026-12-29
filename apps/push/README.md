@@ -18,6 +18,7 @@ After `vp i` at the repository root:
 cd apps/push
 vp test run   # deliveries against a fake APNs, the routes, and the HTTP/2 client
 vp pack       # dist/, entry bin.mjs, with no dependencies to install
+mkdir -p data
 DATA_DIR=./data HOST_TOKEN=… PHONE_TOKEN=… APNS_TEAM_ID=… APNS_KEY_ID=… \
   APNS_PRIVATE_KEY_FILE=./AuthKey.p8 node dist/bin.mjs
 ```
@@ -52,16 +53,29 @@ only a new URL and token. Each takes `Authorization: Bearer <token>`; no DPoP, a
 | `DELETE /v1/mobile/devices/:deviceId`                                   | phone |
 | `GET /healthz`                                                          | none  |
 
-A publish is answered only after a delivery that read it has been recorded for every registered
-phone. A host whose request times out must publish again; t3-push does not redeliver after a
-restart.
+A publish is answered only after a delivery that read it has been recorded, or refused by APNs for
+good, for every registered phone. A host whose request times out must publish again: after a restart
+t3-push replays the card to every phone that has one, but owed push notifications live only in
+memory and are lost.
 
 ## Connect a host and the phone
 
 - **Host:** set `T3CODE_PUSH_URL` (t3-push's public origin) and `T3CODE_PUSH_TOKEN` (`HOST_TOKEN`)
   in the T3 server's environment. They replace the T3 Connect link for agent activity.
 - **Phone:** build the fork's iOS app with `T3CODE_PUSH_URL` and `T3CODE_PUSH_TOKEN`
-  (`PHONE_TOKEN`) set; the app registers with t3-push instead of T3 Connect.
+  (`PHONE_TOKEN`) set; the app registers with t3-push instead of T3 Connect. `apps/mobile` reads
+  them from the environment at prebuild. `apps/mobile-nitro` takes them as build settings. Put both
+  in a file outside the checkout that only you can read (`chmod 600`), and add `-xcconfig <file>` to
+  its `xcodebuild` command:
+
+  ```
+  T3CODE_PUSH_URL = https:/$()/push.example.com
+  T3CODE_PUSH_TOKEN = <PHONE_TOKEN>
+  ```
+
+  `//` starts a comment in this format, hence the `$()` in the URL. Don't pass the token as a
+  command-line setting, where other processes can read it, and keep the build output private:
+  `xcodebuild` can list these settings there.
 
 ## Deployment
 

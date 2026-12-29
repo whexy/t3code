@@ -15,7 +15,7 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { makeAggregateState } from "../../../infra/relay/src/agentActivity/agentActivityAggregate.ts";
+import { statusForPhase } from "../../../infra/relay/src/agentActivity/agentActivityAggregate.ts";
 import {
   alertForActivityRows,
   attentionTransitionRows,
@@ -24,7 +24,7 @@ import {
   terminalTransitionRows,
 } from "../../../infra/relay/src/agentActivity/agentActivityAlerts.ts";
 import {
-  isTerminalPhase,
+  isExpiredAgentActivityState,
   MAX_SUMMARY_TEXT_LENGTH,
   notificationForActivity,
   truncateText,
@@ -45,6 +45,12 @@ const PERMANENT_APNS_TOKEN_REASONS = new Set([
   "BadDeviceToken",
   "DeviceTokenNotForTopic",
   "Unregistered",
+]);
+const PASSING_APNS_REASONS = new Set([
+  "ExpiredProviderToken",
+  "IdleTimeout",
+  "InvalidProviderToken",
+  "MissingProviderToken",
 ]);
 
 /** Upstream's `LiveActivities.TargetRow`, plus the write-ahead send state. */
@@ -153,26 +159,6 @@ function shouldUpdateLiveActivity(input: {
   );
 }
 
-function notificationForAggregate(input: {
-  readonly target: TargetRow;
-  readonly aggregate: RelayAgentActivityAggregateState | null;
-  readonly nowMs: number;
-}): ApnsNotificationPayload | null {
-  if (!input.target.push_token || input.aggregate === null) {
-    return null;
-  }
-  const preferences = parsePreferences(input.target.preferences_json);
-  if (!preferences?.notificationsEnabled) {
-    return null;
-  }
-  const activity = input.aggregate.activities[0];
-  if (!activity) {
-    return null;
-  }
-  if (!shouldAlertForActivity({ ...activity, preferences, nowMs: input.nowMs })) return null;
-  return notificationForActivity(activity);
-}
-
 // Differs: the grace ends at the first recorded delivery, as the push model's `armed`.
 function isFreshlyArmed(target: TargetRow, nowMs: number): boolean {
   const armedAtMs = epochMillis(target.remote_started_at);
@@ -191,15 +177,19 @@ interface AlertedRows {
 const NO_ALERTED_ROWS: AlertedRows = { attention: [], terminal: [] };
 
 // Differs: upstream rings for completions only when nothing newly asks, so a completion delivered with an ask is never alerted.
+// Differs (NotifyOncePerPhase): the baseline holds only the rows the card had room for, so a row
+// that comes back into view looks new although it has rung.
 function alertedRows(input: {
   readonly previousAggregate: RelayAgentActivityAggregateState | null;
   readonly nextAggregate: RelayAgentActivityAggregateState;
   readonly preferences: RelayAgentAwarenessPreferences;
+  readonly hasRung: (row: RelayAgentActivityAggregateRow) => boolean;
   readonly nowMs: number;
 }): AlertedRows {
+  const owed = (row: RelayAgentActivityAggregateRow) => !input.hasRung(row);
   return {
-    attention: attentionTransitionRows(input),
-    terminal: terminalTransitionRows({ ...input, includeUnobserved: true }),
+    attention: attentionTransitionRows(input).filter(owed),
+    terminal: terminalTransitionRows({ ...input, includeUnobserved: true }).filter(owed),
   };
 }
 
@@ -260,12 +250,14 @@ const endDelivery = (token: string): CardDelivery => ({
   alert: null,
 });
 
-// Suppressed Live Activity updates must not fall back to alert pushes or unchanged replays would ring.
-function chooseLiveActivityDelivery(input: {
+// Differs: never falls back to a notification. A phone without a card is notified per publish
+// by notificationForPublish.
+export function chooseDelivery(input: {
   readonly target: TargetRow;
   readonly aggregate: RelayAgentActivityAggregateState | null;
+  readonly hasRung: (row: RelayAgentActivityAggregateRow) => boolean;
   readonly nowMs: number;
-}): CardDelivery | "suppressed" | null {
+}): CardDelivery | null {
   const token = input.target.activity_push_token;
   // Differs (EndIsFinal): an end that may have arrived is resent until APNs accepts one, so no
   // update or alert goes to a card the phone may no longer show.
@@ -304,7 +296,7 @@ function chooseLiveActivityDelivery(input: {
       nowMs: input.nowMs,
     });
   if (!update) {
-    return "suppressed";
+    return null;
   }
   // Differs (ReplayAlertsFromBaseline): a replay alerts too. Upstream silences replays because it
   // keeps no record of what it last sent; sent_aggregate_json is that record, so a replay cannot
@@ -314,6 +306,7 @@ function chooseLiveActivityDelivery(input: {
         previousAggregate: alertBaseline,
         nextAggregate,
         preferences,
+        hasRung: input.hasRung,
         nowMs: input.nowMs,
       })
     : NO_ALERTED_ROWS;
@@ -326,18 +319,6 @@ function chooseLiveActivityDelivery(input: {
   };
 }
 
-// Differs: never falls back to a notification. A phone without a card is notified per publish
-// by notificationForPublish, as upstream's notification-only path; upstream's fallback alerts
-// about the aggregate's first row, which may be another thread's.
-export function chooseDelivery(input: {
-  readonly target: TargetRow;
-  readonly aggregate: RelayAgentActivityAggregateState | null;
-  readonly nowMs: number;
-}): CardDelivery | null {
-  const liveActivityDelivery = chooseLiveActivityDelivery(input);
-  return liveActivityDelivery === "suppressed" ? null : liveActivityDelivery;
-}
-
 /** Alerts ride on the card; without one, or while it is ending, they go out as notifications. */
 export function hasCard(target: TargetRow): boolean {
   return (
@@ -347,25 +328,22 @@ export function hasCard(target: TargetRow): boolean {
   );
 }
 
-/** AgentActivityPublisher's `notificationOnlyAggregate`: built from the published state alone. */
+/** Upstream's `notificationForState`: built from the published state alone. */
 export function notificationForPublish(input: {
   readonly target: TargetRow;
   readonly state: RelayAgentActivityState;
   readonly nowMs: number;
 }): ChosenDelivery | null {
-  const terminal = isTerminalPhase(input.state);
-  const notification = notificationForAggregate({
-    target: input.target,
-    aggregate: makeAggregateState({
-      activeStates: terminal ? [] : [input.state],
-      terminalState: terminal ? input.state : null,
-      nowMs: input.nowMs,
-    }),
-    nowMs: input.nowMs,
-  });
-  return notification && input.target.push_token
-    ? { kind: "push_notification", token: input.target.push_token, notification }
-    : null;
+  const { state, nowMs } = input;
+  const token = input.target.push_token;
+  if (!token || isExpiredAgentActivityState(state, nowMs)) return null;
+  const preferences = parsePreferences(input.target.preferences_json);
+  if (!shouldAlertForActivity({ ...state, preferences, nowMs })) return null;
+  return {
+    kind: "push_notification",
+    token,
+    notification: notificationForActivity({ ...state, status: statusForPhase(state.phase) }),
+  };
 }
 
 export function isPermanentApnsTokenFailure(result: Apns.ApnsDeliveryResult): boolean {
@@ -375,6 +353,18 @@ export function isPermanentApnsTokenFailure(result: Apns.ApnsDeliveryResult): bo
       (result.status === 400 &&
         result.reason !== undefined &&
         PERMANENT_APNS_TOKEN_REASONS.has(result.reason)))
+  );
+}
+
+/**
+ * A refusal a retry can outlast. The provider token's are among them: every phone shares the key,
+ * and what a key mistake holds up still arrives once the owner fixes it.
+ */
+export function isPassingApnsRefusal(result: Apns.ApnsDeliveryResult): boolean {
+  return (
+    result.status === 429 ||
+    result.status >= 500 ||
+    (result.reason !== undefined && PASSING_APNS_REASONS.has(result.reason))
   );
 }
 

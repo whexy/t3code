@@ -2,7 +2,9 @@ import * as NodeHttp2 from "node:http2";
 import type * as NodeNet from "node:net";
 
 import { describe, expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
@@ -21,9 +23,12 @@ const apnsLike = Effect.acquireRelease(
     readonly origin: string;
     readonly received: Array<Received>;
     readonly sessions: () => number;
+    /** Takes the next requests' streams instead of answering them. */
+    readonly unanswered: Array<(stream: NodeHttp2.ServerHttp2Stream) => void>;
     readonly server: NodeHttp2.Http2Server;
   }>((resume) => {
     const received: Array<Received> = [];
+    const unanswered: Array<(stream: NodeHttp2.ServerHttp2Stream) => void> = [];
     let sessions = 0;
     const server = NodeHttp2.createServer();
     server.on("session", () => (sessions += 1));
@@ -37,6 +42,8 @@ const apnsLike = Effect.acquireRelease(
           topic: headers["apns-topic"] as string | undefined,
           body: Buffer.concat(chunks).toString("utf8"),
         });
+        const take = unanswered.shift();
+        if (take) return take(stream);
         stream.respond({ ":status": 410, "apns-id": "apns-1" });
         stream.end(JSON.stringify({ reason: "Unregistered" }));
       });
@@ -48,6 +55,7 @@ const apnsLike = Effect.acquireRelease(
           origin: `http://127.0.0.1:${port}`,
           received,
           sessions: () => sessions,
+          unanswered,
           server,
         }),
       );
@@ -100,6 +108,25 @@ describe("Http2Client", () => {
         },
       ]);
       expect(apns.sessions()).toBe(1);
+    }).pipe(Effect.provide(Http2Client.layer)),
+  );
+
+  it.live("fails a request the server drops, and reconnects after one it never answers", () =>
+    Effect.gen(function* () {
+      const apns = yield* apnsLike;
+      const client = yield* HttpClient.HttpClient;
+      const send = client.execute(HttpClientRequest.post(`${apns.origin}/3/device/a`));
+
+      apns.unanswered.push((stream) => stream.session?.destroy());
+      expect((yield* Effect.flip(send)).reason._tag).toBe("TransportError");
+
+      const arrived = yield* Deferred.make<void>();
+      apns.unanswered.push(() => Deferred.doneUnsafe(arrived, Effect.void));
+      const hanging = yield* Effect.forkChild(send);
+      yield* Deferred.await(arrived);
+      yield* Fiber.interrupt(hanging);
+      expect((yield* send).status).toBe(410);
+      expect(apns.sessions()).toBe(3);
     }).pipe(Effect.provide(Http2Client.layer)),
   );
 });

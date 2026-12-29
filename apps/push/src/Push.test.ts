@@ -123,11 +123,12 @@ const startPush = (
     scope,
   ).pipe(Effect.map(Context.get(Push.Push)));
 
-const setup = (options: { readonly sweep?: boolean } = {}) =>
+const setup = (options: { readonly sweep?: boolean; readonly scope?: Scope.Scope } = {}) =>
   Effect.gen(function* () {
     const apns = yield* fakeApns;
     const store = yield* Layer.build(PushStore.layer(":memory:"));
-    const push = yield* startPush(store, apns.client, yield* Effect.scope, options);
+    const scope = options.scope ?? (yield* Effect.scope);
+    const push = yield* startPush(store, apns.client, scope, options);
     return { apns, store, push };
   });
 
@@ -180,9 +181,20 @@ const threadState = (host: string, phase: RelayAgentAwarenessPhase) =>
     ),
   );
 
-const publish = (push: Push.Push["Service"], host: string, phase: RelayAgentAwarenessPhase) =>
+const publish = (
+  push: Push.Push["Service"],
+  host: string,
+  phase: RelayAgentAwarenessPhase,
+  occurrenceId?: string,
+) =>
   threadState(host, phase).pipe(
-    Effect.flatMap((state) => push.publish({ environmentId: host, threadId: "thread", state })),
+    Effect.flatMap((state) =>
+      push.publish({
+        environmentId: host,
+        threadId: "thread",
+        state: occurrenceId === undefined ? state : { ...state, occurrenceId },
+      }),
+    ),
   );
 
 /** A host request in flight: started now, so its row is stored before this returns. */
@@ -204,10 +216,8 @@ const isPending = (fiber: Fiber.Fiber<unknown, unknown>) => fiber.pollUnsafe() =
  */
 const crashAfterApnsAccepts = (phase: RelayAgentAwarenessPhase, replayReply?: Reply) =>
   Effect.gen(function* () {
-    const apns = yield* fakeApns;
-    const store = yield* Layer.build(PushStore.layer(":memory:"));
     const doomed = yield* Scope.make();
-    const before = yield* startPush(store, apns.client, doomed);
+    const { apns, store, push: before } = yield* setup({ scope: doomed });
     yield* registerPhone(before, { card: true });
     yield* publish(before, "h1", "running");
     yield* Queue.take(apns.sent);
@@ -315,10 +325,8 @@ describe("t3-push deliveries", () => {
 
   it.effect("alerts once on the startup replay for a row stored just before a crash", () =>
     Effect.gen(function* () {
-      const apns = yield* fakeApns;
-      const store = yield* Layer.build(PushStore.layer(":memory:"));
       const doomed = yield* Scope.make();
-      const before = yield* startPush(store, apns.client, doomed);
+      const { apns, store, push: before } = yield* setup({ scope: doomed });
       yield* registerPhone(before, { card: true });
       yield* publish(before, "h1", "running");
       yield* publish(before, "h1", "waiting_for_approval");
@@ -456,6 +464,23 @@ describe("t3-push deliveries", () => {
     }),
   );
 
+  it.effect("does not ring again for a thread that returns to the card's five rows", () =>
+    Effect.gen(function* () {
+      const { apns, push } = yield* setup();
+      yield* registerPhone(push, { card: true });
+      yield* publish(push, "h1", "running");
+      yield* publish(push, "h1", "completed");
+      const others = ["h2", "h3", "h4", "h5", "h6"];
+      for (const host of others) yield* publish(push, host, "running");
+      yield* Queue.clear(apns.sent);
+
+      yield* Fiber.join(yield* startUnpublish(push, "h2"));
+      const [repaint] = yield* Queue.clear(apns.sent);
+      expect(repaint?.rows).toContain("thread:completed");
+      expect(repaint?.alert).toBeNull();
+    }),
+  );
+
   it.effect("notifies a thread that asks while an end of unknown outcome is pending", () =>
     Effect.gen(function* () {
       const { apns, push } = yield* setup();
@@ -589,12 +614,80 @@ describe("t3-push deliveries", () => {
     }),
   );
 
-  it.effect("does not repeat a notification APNs may have taken before a crash", () =>
+  it.effect("notifies each request once when requests take turns in one phase", () =>
+    Effect.gen(function* () {
+      const { apns, push } = yield* setup();
+      yield* registerPhone(push, { card: false, liveActivitiesEnabled: false });
+      for (const request of ["first", "second", "second", "first"]) {
+        yield* publish(push, "h1", "waiting_for_approval", request);
+      }
+      expect(yield* Queue.size(apns.sent)).toBe(2);
+    }),
+  );
+
+  it.effect("keeps a notification owed while the store fails to write or take back its mark", () =>
     Effect.gen(function* () {
       const apns = yield* fakeApns;
-      const store = yield* Layer.build(PushStore.layer(":memory:"));
+      const store = Context.get(
+        yield* Layer.build(PushStore.layer(":memory:")),
+        PushStore.PushStore,
+      );
+      const failing = new Set(["markRung", "undoSend"]);
+      const failOnce = (operation: string) => {
+        if (failing.delete(operation)) throw new Error("disk full");
+      };
+      const flaky = PushStore.PushStore.of({
+        ...store,
+        markRung: (mark) => {
+          failOnce("markRung");
+          store.markRung(mark);
+        },
+        undoSend: (input) => {
+          failOnce("undoSend");
+          store.undoSend(input);
+        },
+      });
+      const push = yield* startPush(
+        Context.make(PushStore.PushStore, flaky),
+        apns.client,
+        yield* Effect.scope,
+      );
+      yield* registerPhone(push, { card: false, liveActivitiesEnabled: false });
+      apns.script.push({ _tag: "status", status: 500, reason: "InternalServerError" });
+      const asks = yield* startPublish(push, "h1", "waiting_for_approval");
+      yield* TestClock.adjust("10 seconds");
+      expect((yield* Fiber.join(asks)).deliveries.map((delivery) => delivery.ok)).toEqual([true]);
+      expect(yield* Queue.size(apns.sent)).toBe(2);
+    }),
+  );
+
+  it.effect(
+    "answers a publish APNs refuses for good, notifying when only the card is refused",
+    () =>
+      Effect.gen(function* () {
+        const { apns, push } = yield* setup();
+        yield* registerPhone(push, { card: true });
+        yield* publish(push, "h1", "running");
+        yield* Queue.take(apns.sent);
+        const refusal = { _tag: "status", status: 400, reason: "TopicDisallowed" } as const;
+        apns.script.push(refusal);
+        yield* publish(push, "h1", "waiting_for_approval");
+        expect((yield* Queue.clear(apns.sent)).map((sent) => [sent.pushType, sent.alert])).toEqual([
+          ["liveactivity", "Thread on h1"],
+          ["alert", "Thread on h1"],
+        ]);
+
+        apns.script.push(refusal);
+        expect((yield* publish(push, "h2", "waiting_for_approval")).deliveries).toMatchObject([
+          { ok: false, apnsReason: "TopicDisallowed" },
+        ]);
+      }),
+  );
+
+  it.effect("does not repeat a notification APNs may have taken before a crash", () =>
+    Effect.gen(function* () {
       const doomed = yield* Scope.make();
-      const before = yield* startPush(store, apns.client, doomed);
+      const { apns, store, push: before } = yield* setup({ scope: doomed });
       yield* registerPhone(before, { card: false, liveActivitiesEnabled: false });
       apns.script.push({ _tag: "hang" });
       const lost = yield* startPublish(before, "h1", "waiting_for_approval");
@@ -672,10 +765,8 @@ describe("t3-push deliveries", () => {
 
   it.effect("ends the card of a phone that turned Live Activities off just before a crash", () =>
     Effect.gen(function* () {
-      const apns = yield* fakeApns;
-      const store = yield* Layer.build(PushStore.layer(":memory:"));
       const doomed = yield* Scope.make();
-      const before = yield* startPush(store, apns.client, doomed);
+      const { apns, store, push: before } = yield* setup({ scope: doomed });
       yield* registerPhone(before, { card: true });
       yield* publish(before, "h1", "running");
       expect((yield* Queue.take(apns.sent)).rows).toEqual(["thread:running"]);
