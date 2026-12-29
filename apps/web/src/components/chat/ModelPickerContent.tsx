@@ -27,7 +27,7 @@ import {
   type RefObject,
 } from "react";
 import { ChevronRightIcon } from "lucide-react";
-import { ModelListRow, ModelListRowContent, type ModelListRowProps } from "./ModelListRow";
+import { ModelListRow } from "./ModelListRow";
 import { ModelPickerSidebar } from "./ModelPickerSidebar";
 import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
 import { getProviderStatusMessage, hasProviderSetup } from "./ProviderStatusBanner";
@@ -276,6 +276,37 @@ function ModelPickerProviderNotices({
   );
 }
 
+function fitMountedModelLabels(picker: HTMLElement) {
+  let widest = 0;
+  const measure = () => {
+    let overflow = 0;
+    for (const row of picker.querySelectorAll("[data-model-label]")) {
+      let missing = 0;
+      for (const label of row.querySelectorAll(".truncate")) {
+        missing += label.scrollWidth - label.clientWidth;
+      }
+      overflow = Math.max(overflow, missing);
+    }
+    if (overflow === 0) return;
+    // DOM scroll and client widths round fractional glyph advances independently.
+    const width = picker.offsetWidth + overflow + 1;
+    if (width <= widest) return;
+    widest = width;
+    picker.style.setProperty("--model-picker-width", `${width}px`);
+  };
+
+  // LegendList recycles rows without resizing the list. Ignore position and highlight changes.
+  const observer = new MutationObserver(measure);
+  observer.observe(picker, { childList: true, characterData: true, subtree: true });
+  const fonts = picker.ownerDocument.fonts;
+  fonts.addEventListener("loadingdone", measure);
+  measure();
+  return () => {
+    observer.disconnect();
+    fonts.removeEventListener("loadingdone", measure);
+  };
+}
+
 function ModelPickerList({
   listRef,
   itemKeys,
@@ -396,6 +427,10 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const view = useOwnerWindow();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes this picker's mount to global keydown handlers
   useLayoutEffect(() => registerModelPickerContent(view.document), [view]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fit the popup to labels mounted by the virtual list
+  useLayoutEffect(() => {
+    if (pickerContentRef.current) return fitMountedModelLabels(pickerContentRef.current);
+  }, []);
   const highlightedModelKeyRef = useRef<string | null>(null);
   const { favorites } = useEnvironmentModelPreferences(props.environmentId);
   const activeEntry = props.instanceEntries.find(
@@ -914,39 +949,6 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     activeModelKey,
     selectedModelKeySet,
   };
-  const modelRowPropsByKey = new Map<string, Omit<ModelListRowProps, "index">>(
-    visibleModels.map((model) => {
-      const modelKey = modelPickerModelKey(model.instanceId, model.slug);
-      return [
-        modelKey,
-        {
-          slug: model.slug,
-          name: model.name,
-          subProvider: model.subProvider,
-          instanceId: model.instanceId,
-          driverKind: model.driverKind,
-          providerDisplayName: model.instanceDisplayName,
-          providerAccentColor: model.instanceAccentColor,
-          acpRegistryAgentId: model.acpRegistryAgentId,
-          acpRegistryIconUrl: model.acpRegistryIconUrl,
-          isFavorite: favoritesSet.has(providerModelKey(model.instanceId, model.slug)),
-          isSelected:
-            selectedModelKeys !== undefined
-              ? selectedModelKeySet.has(modelKey)
-              : modelKey === activeModelKey,
-          favoriteStarOnHover: selectedInstanceId === "favorites" && !isSearching,
-          showInstanceBadge: badgedInstanceIds.has(model.instanceId),
-          providerBadgeText: badgeTextByInstanceId.get(model.instanceId),
-          showNewBadge: model.badge === "new",
-          unavailable: model.isUnavailable === true,
-          notice: model.notice,
-          jumpLabel: modelJumpLabelByKey.get(modelKey) ?? null,
-          disabledReason: getModelDisabledReason?.(model.instanceId, model.slug) ?? null,
-          onToggleFavorite: toggleFavorite,
-        },
-      ] as const;
-    }),
-  );
 
   const onWindowKeyDown = (event: globalThis.KeyboardEvent) => {
     if (
@@ -1011,10 +1013,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       <div
         ref={pickerContentRef}
         className={cn(
-          "relative flex w-max max-w-(--available-width) min-w-[min(100vw,22.5rem,var(--available-width))] flex-row overflow-hidden",
-          props.docked
-            ? "max-sm:h-56 max-sm:w-full max-sm:min-w-0 max-sm:max-w-none"
-            : "max-h-86.5",
+          "relative flex w-[var(--model-picker-width,22.5rem)] max-w-(--available-width) flex-row overflow-hidden",
+          props.docked ? "max-sm:h-56 max-sm:w-screen" : "max-h-86.5",
         )}
         // Docked, the popup sets the height; a minimum here would overflow short windows.
         style={
@@ -1097,7 +1097,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
         >
           <div
             className={cn(
-              "flex min-h-0 flex-auto flex-col overflow-hidden bg-muted/40",
+              "flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/40",
               showSidebar && "border-l border-border/70",
             )}
           >
@@ -1264,11 +1264,38 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                 if (!model) {
                   return null;
                 }
-                const rowProps = modelRowPropsByKey.get(modelKey);
-                if (!rowProps) {
-                  return null;
-                }
-                return <ModelListRow key={modelKey} index={index} {...rowProps} />;
+                const disabledReason =
+                  getModelDisabledReason?.(model.instanceId, model.slug) ?? null;
+                return (
+                  <ModelListRow
+                    key={modelKey}
+                    index={index}
+                    slug={model.slug}
+                    name={model.name}
+                    subProvider={model.subProvider}
+                    instanceId={model.instanceId}
+                    driverKind={model.driverKind}
+                    providerDisplayName={model.instanceDisplayName}
+                    providerAccentColor={model.instanceAccentColor}
+                    acpRegistryAgentId={model.acpRegistryAgentId}
+                    acpRegistryIconUrl={model.acpRegistryIconUrl}
+                    isFavorite={favoritesSet.has(providerModelKey(model.instanceId, model.slug))}
+                    isSelected={
+                      selectedModelKeys !== undefined
+                        ? selectedModelKeySet.has(modelKey)
+                        : modelKey === activeModelKey
+                    }
+                    favoriteStarOnHover={selectedInstanceId === "favorites" && !isSearching}
+                    showInstanceBadge={badgedInstanceIds.has(model.instanceId)}
+                    providerBadgeText={badgeTextByInstanceId.get(model.instanceId)}
+                    showNewBadge={model.badge === "new"}
+                    unavailable={model.isUnavailable === true}
+                    notice={model.notice}
+                    jumpLabel={modelJumpLabelByKey.get(modelKey) ?? null}
+                    disabledReason={disabledReason}
+                    onToggleFavorite={toggleFavorite}
+                  />
+                );
               }}
             />
             <ModelPickerProviderNotices
@@ -1285,42 +1312,6 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               onOpenProviderSetup={onOpenProviderSetup}
             />
             {props.listFooter}
-            {/* LegendList positions rows absolutely, so this in-flow copy supplies the list's
-                max-content width; keep its row markup and horizontal wrappers in sync below. */}
-            <div
-              aria-hidden="true"
-              inert
-              data-model-picker-width-probe="true"
-              className="pointer-events-none invisible flex h-0 w-max shrink-0 flex-col"
-            >
-              <div className="pr-px">
-                <div className="px-1">
-                  <div className="scrollbar-gutter-stable overflow-y-auto overflow-x-hidden py-1.5">
-                    <div className="pl-2 pr-px">
-                      {visibleModels.map((model) => {
-                        const modelKey = modelPickerModelKey(model.instanceId, model.slug);
-                        const rowProps = modelRowPropsByKey.get(modelKey);
-                        if (!rowProps) return null;
-                        return (
-                          <div
-                            key={modelKey}
-                            className="flex min-h-8 items-center rounded-sm px-2 py-1 text-base sm:min-h-7 sm:text-sm"
-                          >
-                            <div className="flex min-w-0 flex-auto items-center gap-2 [&_svg:not([class*='text-'])]:text-muted-foreground">
-                              <ModelListRowContent
-                                {...rowProps}
-                                notice={undefined}
-                                interactive={false}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
         </Combobox>
       </div>
