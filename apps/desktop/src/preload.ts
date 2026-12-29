@@ -297,6 +297,21 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   writeClipboardPng: (png: Uint8Array) =>
     ipcRenderer.invoke(IpcChannels.WRITE_CLIPBOARD_PNG_CHANNEL, png),
   copyFile: (input) => ipcRenderer.invoke(IpcChannels.COPY_FILE_CHANNEL, input),
+  downloads: {
+    start: (input) => ipcRenderer.invoke(IpcChannels.DOWNLOADS_START_CHANNEL, input),
+    control: (input) => ipcRenderer.invoke(IpcChannels.DOWNLOADS_CONTROL_CHANNEL, input),
+    list: () => ipcRenderer.invoke(IpcChannels.DOWNLOADS_LIST_CHANNEL),
+    onChange: (listener) => {
+      const wrappedListener = (
+        _event: Electron.IpcRendererEvent,
+        downloads: Parameters<typeof listener>[0],
+      ) => listener(downloads);
+      ipcRenderer.on(IpcChannels.DOWNLOADS_CHANGED_CHANNEL, wrappedListener);
+      return () => {
+        ipcRenderer.removeListener(IpcChannels.DOWNLOADS_CHANGED_CHANNEL, wrappedListener);
+      };
+    },
+  },
   checkSystemPermission: (pane: string) =>
     ipcRenderer.invoke(IpcChannels.CHECK_SYSTEM_PERMISSION_CHANNEL, pane),
   appleSpeech: {
