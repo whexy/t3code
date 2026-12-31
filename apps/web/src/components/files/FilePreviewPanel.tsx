@@ -92,7 +92,7 @@ import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
 import { cn } from "~/lib/utils";
 import { requestWorkspaceFocus } from "~/lib/workspaceFocus";
 import type { ChatFileAttachment } from "~/types";
-import { isHostPath } from "@t3tools/shared/path";
+import { fileBasename, isHostPath } from "@t3tools/shared/path";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
@@ -113,6 +113,7 @@ import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 
+import { downloadToDisk } from "~/lib/desktopDownloads";
 import type { AttachPreviewFile } from "../media/mediaContent";
 import { AttachmentFilePreview } from "./AttachmentFilePreview";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
@@ -481,6 +482,7 @@ function WorkspaceFileSaveAction(props: {
         void (async () => {
           const url = await refreshAssetUrl();
           if (!url) throw new Error(gt`Reconnect to the environment and try again.`);
+          if (await downloadToDisk(url, fileBasename(props.name))) return;
           const response = await fetch(url);
           if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
           // Blob downloads keep desktop's custom app scheme from navigating to an external browser.

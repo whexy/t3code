@@ -99,7 +99,7 @@ import { PreviewToolkit } from "../../apps/server/src/mcp/toolkits/preview/tools
 import { PreviewControlsToolkit } from "../../apps/server/src/mcp/toolkits/previewControls/tools.ts";
 import { ProjectToolkit } from "../../apps/server/src/mcp/toolkits/project/tools.ts";
 import {
-  CHECKS_ALREADY_PASSED_WATCH_NEXT,
+  checksAlreadyPassedWatchNext,
   CHILD_PULL_REQUEST_REPORT_NEXT,
   PullRequestsToolkit,
 } from "../../apps/server/src/mcp/toolkits/pullRequests/tools.ts";
@@ -2151,10 +2151,10 @@ const isChecksState = Schema.is(PullRequestChecksState);
 
 /** A watch mock names only the checks it started on; T3's own wording follows from them. */
 const watchStartFields = (checksState: unknown) =>
-  !isChecksState(checksState)
+  checksState !== null && !isChecksState(checksState)
     ? {}
     : checksState === "passing"
-      ? { next: CHECKS_ALREADY_PASSED_WATCH_NEXT }
+      ? { next: checksAlreadyPassedWatchNext() }
       : pullRequestWatchStartResult({ checksState });
 
 /** Fields T3 adds to real thread and task results, applied to mocks and defaults alike. */

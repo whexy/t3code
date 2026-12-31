@@ -25,6 +25,7 @@ import {
 } from "@t3tools/contracts/pullRequestReviewGuide";
 import { SourceControlFailureReason } from "@t3tools/contracts/sourceControl";
 import {
+  PullRequestSeenChecks,
   PullRequestWatchUntil,
   ThreadPullRequestLinkSource,
 } from "@t3tools/contracts/threadPullRequest";
@@ -351,7 +352,17 @@ export const WatchPullRequestResult = Schema.Struct({
       description: "The PR already ended, so nothing was watched.",
     }),
   ),
-  checksState: Schema.optional(PullRequestChecksState),
+  checksState: Schema.optional(
+    Schema.NullOr(PullRequestChecksState).annotate({
+      description: "Checks as this call found them. Null: none ran.",
+    }),
+  ),
+  headSha: Schema.optional(
+    Schema.String.annotate({ description: "The commit `checksState` belongs to." }),
+  ),
+  changed: Schema.optional(
+    Schema.Boolean.annotate({ description: "The checks are no longer in `seenChecks`." }),
+  ),
   snoozedUntil: Schema.optional(
     Schema.String.annotate({
       description: "The thread stays snoozed until this time, so it is not back in the inbox yet.",
@@ -367,8 +378,13 @@ export const alreadyEndedWatchNext = (state: "merged" | "closed") =>
 export const snoozedUnwatchNext = (snoozedUntil: string) =>
   `This thread stays snoozed until ${snoozedUntil}, so it is not back in the user's inbox. If you hand the work back, say the thread is snoozed rather than in their inbox.`;
 
-export const CHECKS_ALREADY_PASSED_WATCH_NEXT =
+const CHECKS_ALREADY_PASSED_WATCH_NEXT =
   "Checks already pass on this head, so no wake will come for them. Act on that now; the watch still wakes you on later changes.";
+
+export const checksAlreadyPassedWatchNext = (next?: string) =>
+  next === undefined
+    ? CHECKS_ALREADY_PASSED_WATCH_NEXT
+    : `${CHECKS_ALREADY_PASSED_WATCH_NEXT} ${next}`;
 
 export const ThreadPullRequestEntry = Schema.Struct({
   ...PullRequestIdentity,
@@ -499,11 +515,17 @@ const WatchPullRequestInput = Schema.Struct({
         'How long this thread stays working. Omit to keep the current value; a new watch starts at "checks". "checks": until checks finish, for a PR you hand to the user. "merged": until it merges, closes or is unwatched, when you act on it yourself, such as merging after approval.',
     }),
   ),
+  seenChecks: Schema.optional(
+    PullRequestSeenChecks.annotate({
+      description:
+        "The checks status you last saw, not the one you wait for. T3 compares it with the PR now, so a change since you looked is reported by this call. Omit if you have not looked.",
+    }),
+  ),
 });
 
 const WatchPullRequestTool = Tool.make("watch_pull_request", {
   description:
-    "Watch an open PR for this thread, linking it if needed. T3 wakes you on failed checks, passed required checks, new comments or reviews, conflicts, and once on merge or close unless you did it via CLI. Handle old comments first; only new ones wake you. After this call, end your turn. The watch stays on: do not call this again on a wake. A wake is not a merge decision. Check readiness yourself.",
+    "Watch an open PR for this thread, linking it if needed. T3 wakes you on failed checks, passed required checks, new comments or reviews, conflicts, and once on merge or close unless you did it via CLI. Handle old comments first; only new ones wake you. If the result has `next`, follow it first; otherwise end your turn. The watch stays on: do not call this again on a wake. A wake is not a merge decision. Check readiness yourself.",
   parameters: WatchPullRequestInput,
   success: WatchPullRequestResult,
   failure: PullRequestToolError,

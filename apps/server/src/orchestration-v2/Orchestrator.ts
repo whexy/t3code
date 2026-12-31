@@ -1162,6 +1162,25 @@ const withoutChecksAnswer = (
 };
 
 /**
+ * The agent asked while the checks had no result, so the next one is news even if this head told
+ * the same before, as after a rerun. Owed checks already get their own wake.
+ */
+const withChecksUntold = (watch: ThreadPullRequestWatch): ThreadPullRequestWatch =>
+  (watch.owedChecks ?? []).length > 0 ||
+  (!watch.passed && watch.passedChecks.length === 0 && watch.failedChecks.length === 0)
+    ? watch
+    : { ...watch, failedChecks: [], passed: false, passedChecks: [] };
+
+/** As `withChecksUntold`, for a watch already on, which must also read the checks again. */
+const reaskedPullRequestWatch = (
+  watch: ThreadPullRequestWatch,
+  noResult: boolean,
+): ThreadPullRequestWatch => {
+  const untold = noResult ? withChecksUntold(watch) : watch;
+  return untold === watch ? watch : withoutChecksAnswer(untold);
+};
+
+/**
  * Links stored before a forge's key canonicalization widened (a TanStack Source companion
  * repository) can name one pull request twice. One link stands for all of them in the first
  * one's place: a visible one if any is, keeping a watch any of them holds.
@@ -6735,6 +6754,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               : linked;
           const existing = links.find(visible);
           if (existing === undefined) return thread;
+          const noChecksResult =
+            command.type === "thread.pull-request.watch" && command.checksPending === true;
+          const ended =
+            existing.endedWatch && noChecksResult
+              ? withChecksUntold(existing.endedWatch)
+              : existing.endedWatch;
           const watch =
             command.type === "thread.pull-request-watch.sync"
               ? existing.watch?.startedAt === command.startedAt
@@ -6743,7 +6768,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               : !command.watching
                 ? undefined
                 : withUntil(
-                    (existing.watch && { ...existing.watch, requestedAt: startedAt }) ?? {
+                    (existing.watch && {
+                      ...reaskedPullRequestWatch(existing.watch, noChecksResult),
+                      requestedAt: startedAt,
+                    }) ?? {
                       startedAt,
                       headSha: null,
                       failedChecks: [],
@@ -6751,14 +6779,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                       passedChecks: [],
                       conflicting: false,
                       // Watching again must not repeat check or conflict news the last watch told.
-                      ...(existing.endedWatch && {
-                        headSha: existing.endedWatch.headSha,
-                        failedChecks: existing.endedWatch.failedChecks,
-                        passed: existing.endedWatch.passed,
-                        passedChecks: existing.endedWatch.passedChecks,
-                        conflicting: existing.endedWatch.conflicting,
-                        rebaseRequired: existing.endedWatch.rebaseRequired,
-                        reportedPreMergeFailures: existing.endedWatch.reportedPreMergeFailures,
+                      ...(ended && {
+                        headSha: ended.headSha,
+                        failedChecks: ended.failedChecks,
+                        passed: ended.passed,
+                        passedChecks: ended.passedChecks,
+                        conflicting: ended.conflicting,
+                        rebaseRequired: ended.rebaseRequired,
+                        reportedPreMergeFailures: ended.reportedPreMergeFailures,
                       }),
                       awaitingBaseline: existing.endedWatch
                         ? existing.endedWatch.awaitingBaseline

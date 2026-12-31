@@ -95,7 +95,7 @@ export const layer = (tokens: Tokens) => {
           const push = yield* Push.Push;
           const params = yield* HttpRouter.schemaPathParams(PublishParams);
           // The proof is the relay's environment signature; the host token stands in for it.
-          const { state, occurrenceId } = yield* HttpServerRequest.schemaBodyJson(
+          const { state, occurrenceId, tip } = yield* HttpServerRequest.schemaBodyJson(
             RelayAgentActivityPublishRequest,
           );
           if (
@@ -106,7 +106,11 @@ export const layer = (tokens: Tokens) => {
           }
           const response = yield* push.publish({
             ...params,
-            state: state && (occurrenceId === undefined ? state : { ...state, occurrenceId }),
+            state: state && {
+              ...state,
+              ...(occurrenceId === undefined ? {} : { occurrenceId }),
+              ...(tip === undefined ? {} : { tip }),
+            },
           });
           return yield* HttpServerResponse.schemaJson(RelayPublishResponse)(response);
         }),

@@ -1869,7 +1869,8 @@ export type AgentAwarenessThread = ProjectThreadAwarenessV2Input["thread"] &
     | "hasActionableProposedPlan"
     | "runningSubagentCount"
     | "superThread"
-  >;
+  > &
+  Pick<OrchestrationV2AppThread, "tip">;
 
 type ShellThreadRow = {
   readonly thread_id: string;
@@ -14638,6 +14639,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               pendingBackgroundTasks: state.pendingBackgroundTasks,
               runningSubagentCount: state.runningSubagentCount,
               ...superThreadAwarenessFields(state.thread),
+              tip: state.thread.tip,
             })),
           ),
         );

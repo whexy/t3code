@@ -589,7 +589,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         branch: null,
         worktreePath: null,
       });
-      const watch = (on: boolean, id: string) =>
+      const watch = (on: boolean, id: string, checksPending?: boolean) =>
         orchestrator.dispatch({
           type: "thread.pull-request.watch",
           commandId: CommandId.make(`pr-watch-told-${id}`),
@@ -598,6 +598,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
           repository: "pingdotgg/t3code",
           number: 12,
           watching: on,
+          ...(checksPending !== undefined && { checksPending }),
           link: { url: "https://github.com/pingdotgg/t3code/pull/12", source: "agent" },
         });
       yield* watch(true, "start");
@@ -668,11 +669,24 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
       yield* worker.drain();
       assert.deepEqual(yield* summaries, ["#12: checks passed"]);
 
+      // The agent reran the checks on this head and saw them pending, so passing again is news,
+      // whether its watch was still on or it starts a new one.
+      const told = ["#12: checks passed"];
+      for (const stopFirst of [false, true]) {
+        if (stopFirst) yield* watch(false, "stop-before-rerun");
+        yield* TestClock.adjust("1 second");
+        yield* watch(true, `rerun-${stopFirst}`, true);
+        yield* restarted.sweep;
+        yield* worker.drain();
+        told.push("#12: checks passed");
+        assert.deepEqual(yield* summaries, told);
+      }
+
       headSha = "cccccccccc";
       yield* TestClock.adjust("10 minutes");
       yield* restarted.sweep;
       yield* worker.drain();
-      assert.deepEqual(yield* summaries, ["#12: checks passed", "#12: checks passed"]);
+      assert.deepEqual(yield* summaries, [...told, "#12: checks passed"]);
       yield* watch(false, "end");
     }),
   );
