@@ -69,6 +69,8 @@ of `self-hosted-nightly`. TestFlight waits for the gate before taking the Mac.
 Delete a variable to restore its hosted default. The desktop workflow
 takes a single label. Sheridan reuses Vite+, the pnpm store and Xcode's
 compilation cache. Desktop staging starts with a fresh cache each week.
+Each iOS job ends by deleting its build output, caches of other Xcode
+versions, and the pnpm store once it passes 8 GiB.
 
 ### iOS signing
 

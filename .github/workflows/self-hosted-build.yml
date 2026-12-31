@@ -837,6 +837,24 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
           rm -f "$RUNNER_TEMP"/AuthKey_*.p8
 
+      # The Mac's disk is small and shared. The next checkout deletes this build's
+      # output anyway, and nothing reads Xcode's default DerivedData. pnpm clones
+      # packages on APFS, so `pnpm store prune` cannot tell which ones are in use;
+      # an oversized store starts over instead.
+      - name: Trim the runner's disk
+        if: always() && runner.environment == 'self-hosted'
+        continue-on-error: true
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/node_modules/.cache/ios-derived-data" "$HOME/Library/Developer/Xcode/DerivedData"
+          if [[ -n "${IOS_CAS_PATH:-}" && -d "$IOS_CAS_PATH" ]]; then
+            find "$(dirname "$IOS_CAS_PATH")" -mindepth 1 -maxdepth 1 ! -name "$(basename "$IOS_CAS_PATH")" -exec rm -rf {} +
+          fi
+          store="$HOME/Library/pnpm/store"
+          if [[ -d "$store" ]] && (($(du -sk "$store" | cut -f1) > 8 * 1048576)); then
+            rm -rf "$store"
+          fi
+          echo "disk after cleanup: $(df -Pk "$GITHUB_WORKSPACE" | awk 'NR == 2 { print int($4 / 1048576) }') GiB free" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Save Xcode compilation cache
         if: ${{ !cancelled() && steps.archive.outcome == 'success' && steps.restore-cas.outcome == 'success' && steps.restore-cas.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
