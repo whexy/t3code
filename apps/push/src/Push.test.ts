@@ -54,6 +54,7 @@ interface Sent {
   readonly pushType: string | undefined;
   readonly event: string | null;
   readonly alert: string | null;
+  readonly body: string | null;
   readonly sound: string | null;
   readonly rows: ReadonlyArray<string>;
 }
@@ -70,6 +71,7 @@ const fakeApns = Effect.gen(function* () {
         pushType: request.headers["apns-push-type"],
         event: aps.event ?? null,
         alert: aps.alert?.title ?? null,
+        body: aps.alert?.body ?? null,
         sound: aps.alert?.sound ?? aps.sound ?? null,
         rows: (aps["content-state"]?.props.activities ?? []).map(
           (row) => `${row.threadId}:${row.phase}`,
@@ -296,6 +298,7 @@ describe("t3-push deliveries", () => {
           pushType: "liveactivity",
           event: "update",
           alert: null,
+          body: null,
           sound: null,
           rows: ["thread:waiting_for_approval"],
         });
@@ -554,9 +557,34 @@ describe("t3-push deliveries", () => {
         pushType: "liveactivity",
         event: "update",
         alert: null,
+        body: null,
         sound: null,
         rows: ["thread:waiting_for_approval"],
       });
+    }),
+  );
+
+  it.effect.each([true, false])("shows a thread's pinned tip in its alert (card: %s)", (card) =>
+    Effect.gen(function* () {
+      const { apns, push } = yield* setup();
+      yield* registerPhone(push, { card, liveActivitiesEnabled: card });
+      yield* publish(push, "h1", "running");
+      yield* Queue.clear(apns.sent);
+      const finish = (host: string, tip: string) =>
+        threadState(host, "completed").pipe(
+          Effect.flatMap((state) =>
+            push.publish({ environmentId: host, threadId: "thread", state: { ...state, tip } }),
+          ),
+        );
+      yield* finish("h1", "Safe to settle\nThe fix is merged.");
+      yield* finish("h2", "x".repeat(2_000));
+      const [first, second] = yield* Queue.clear(apns.sent);
+      expect(first).toMatchObject({
+        alert: "Thread on h1",
+        body: "Done: Safe to settle\nThe fix is merged.",
+      });
+      expect(second?.body).toMatch(/^Done: x+\.\.\.$/);
+      expect(second?.body).toHaveLength(400);
     }),
   );
 

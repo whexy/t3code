@@ -295,6 +295,9 @@ export const RelayAgentActivityPublishRequest = Schema.Struct({
   occurrenceId: Schema.optionalKey(TrimmedNonEmptyString).annotate({
     description: "The request the state waits on, or the run it is the result of.",
   }),
+  tip: Schema.optionalKey(TrimmedNonEmptyString).annotate({
+    description: "The thread's pinned tip as plain text. Sent only to a self-hosted push server.",
+  }),
 }).annotate({ description: "Publishes a signed agent-awareness update from an environment." });
 export type RelayAgentActivityPublishRequest = typeof RelayAgentActivityPublishRequest.Type;
 

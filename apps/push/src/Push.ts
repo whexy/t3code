@@ -257,17 +257,17 @@ const make = Effect.fn("Push.make")(function* (settings: ApnsSettings) {
       return { target, notifies, send: null, missingBundleId: true };
     }
     const rows = store.listRows();
-    const rowMark = (row: RelayAgentActivityAggregateRow) =>
-      markFor(
-        deviceId,
-        rows.find(
-          (state) => state.environmentId === row.environmentId && state.threadId === row.threadId,
-        ) ?? row,
+    const published = (row: RelayAgentActivityAggregateRow) =>
+      rows.find(
+        (state) => state.environmentId === row.environmentId && state.threadId === row.threadId,
       );
+    const rowMark = (row: RelayAgentActivityAggregateRow) =>
+      markFor(deviceId, published(row) ?? row);
     const chosen = chooseDelivery({
       target: device,
       aggregate: makeAggregateState({ activeStates: rows, terminalState: null, nowMs }),
       hasRung: (row) => store.hasRung(rowMark(row)),
+      tipFor: (row) => published(row)?.tip,
       nowMs,
     });
     if (chosen !== null) {
