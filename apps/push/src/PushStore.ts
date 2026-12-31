@@ -26,10 +26,11 @@ export class PushStoreError extends Schema.TaggedError<PushStoreError>()("PushSt
   }
 }
 
-/** A thread's published state and, when its host names it, which request or run it is about. */
+/** A thread's published state and, when its host sends them, its request or run and its pinned tip. */
 const PublishedActivity = Schema.Struct({
   ...RelayAgentActivityStateSchema.fields,
   occurrenceId: RelayAgentActivityPublishRequest.fields.occurrenceId,
+  tip: RelayAgentActivityPublishRequest.fields.tip,
 });
 export type PublishedActivity = typeof PublishedActivity.Type;
 

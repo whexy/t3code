@@ -64,6 +64,7 @@ import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.t
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
+import { pushTipText } from "./pushTip.ts";
 import { completedAtRelease, makeSuperThreadReleases } from "./superThreadReleases.ts";
 
 export class AgentAwarenessRelay extends Context.Service<
@@ -713,6 +714,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
       readonly projectId: string | null;
       readonly state: RelayAgentActivityState | null;
       readonly occurrenceId: string | null;
+      readonly tip: AgentAwarenessThread["tip"];
       readonly reason: string;
     }) {
       if (cachedRelayClient === undefined) {
@@ -726,6 +728,8 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
         state: input.state,
         jti: yield* random.uuidV4(),
       }).pipe(Effect.provideService(EnvironmentSigningKey, signingKey));
+
+      const tip = pushTarget === null ? undefined : pushTipText(input.tip, input.state?.phase);
 
       yield* Effect.logInfo("publishing agent activity for thread", {
         environmentId,
@@ -746,6 +750,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
             state: input.state,
             proof,
             ...(input.occurrenceId === null ? {} : { occurrenceId: input.occurrenceId }),
+            ...(tip === undefined ? {} : { tip }),
           },
         })
         .pipe(Effect.timeout("10 seconds"));
@@ -903,6 +908,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
           projectId: unsettled.projectId,
           state: completion,
           occurrenceId: threadShell?.latestRunId ?? null,
+          tip: threadShell?.tip,
           reason: unsettled.reason,
         }).pipe(withRelayClientTracing);
         heldCompletions.delete(threadId);
@@ -961,6 +967,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
       occurrenceId:
         state &&
         agentAwarenessOccurrenceId(state, snapshot.waitRequestId, threadShell?.latestRunId ?? null),
+      tip: threadShell?.tip,
       reason: snapshot.reason,
     }).pipe(withRelayClientTracing);
     if (state !== null && childWait !== null) {

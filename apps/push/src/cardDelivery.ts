@@ -4,7 +4,6 @@
 import type {
   RelayAgentActivityAggregateRow,
   RelayAgentActivityAggregateState,
-  RelayAgentActivityState,
   RelayAgentAwarenessPreferences,
 } from "@t3tools/contracts/relay";
 import {
@@ -36,10 +35,13 @@ import type {
   ApnsNotificationPayload,
 } from "../../../infra/relay/src/agentActivity/apnsDeliveryJobs.ts";
 import type { ApnsCredentials } from "../../../infra/relay/src/Config.ts";
+import type { PublishedActivity } from "./PushStore.ts";
 
 const MIN_LIVE_ACTIVITY_UPDATE_INTERVAL_MS = 15_000;
 // Two names plus the longest phase words and separator stay within MAX_SUMMARY_TEXT_LENGTH.
 const MAX_NAME_IN_COMBINED_ALERT = 45;
+// About what an expanded iOS notification shows; ApnsClient shortens a card alert that overflows.
+const MAX_TIP_ALERT_LENGTH = 400;
 const FRESHLY_ARMED_GRACE_MS = 2 * 60 * 1_000;
 const PERMANENT_APNS_TOKEN_REASONS = new Set([
   "BadDeviceToken",
@@ -206,8 +208,14 @@ function phaseWords(row: RelayAgentActivityAggregateRow): string {
   }
 }
 
-export function alertForAlertedRows(rows: AlertedRows): ApnsLiveActivityAlert | null {
-  const alert = alertTextForAlertedRows(rows);
+type TipFor = (row: RelayAgentActivityAggregateRow) => string | undefined;
+
+/** Differs: upstream has no pinned tip and names the project instead. */
+const tipAlertBody = (status: string, tip: string) =>
+  truncateText(`${status}: ${tip}`, MAX_TIP_ALERT_LENGTH);
+
+function alertForAlertedRows(rows: AlertedRows, tipFor: TipFor): ApnsLiveActivityAlert | null {
+  const alert = alertTextForAlertedRows(rows, tipFor);
   return (
     alert && {
       ...alert,
@@ -217,8 +225,13 @@ export function alertForAlertedRows(rows: AlertedRows): ApnsLiveActivityAlert | 
 }
 
 /** One alert for both kinds, asks first; a single kind keeps upstream's text. */
-function alertTextForAlertedRows(rows: AlertedRows): ApnsLiveActivityAlert | null {
+function alertTextForAlertedRows(rows: AlertedRows, tipFor: TipFor): ApnsLiveActivityAlert | null {
   const { attention, terminal } = rows;
+  const [only, ...others] = [...attention, ...terminal];
+  const tip = only && others.length === 0 ? tipFor(only) : undefined;
+  if (only && tip !== undefined) {
+    return { title: only.threadTitle, body: tipAlertBody(only.status, tip) };
+  }
   const asking = attention[0];
   const finished = terminal[0];
   if (!asking || !finished) return alertForActivityRows(asking ? attention : terminal);
@@ -256,6 +269,7 @@ export function chooseDelivery(input: {
   readonly target: TargetRow;
   readonly aggregate: RelayAgentActivityAggregateState | null;
   readonly hasRung: (row: RelayAgentActivityAggregateRow) => boolean;
+  readonly tipFor: TipFor;
   readonly nowMs: number;
 }): CardDelivery | null {
   const token = input.target.activity_push_token;
@@ -314,7 +328,7 @@ export function chooseDelivery(input: {
     kind: "live_activity_update",
     token,
     aggregate: nextAggregate,
-    alert: alertForAlertedRows(alerted),
+    alert: alertForAlertedRows(alerted, input.tipFor),
     alerted: [...alerted.attention, ...alerted.terminal],
   };
 }
@@ -328,10 +342,10 @@ export function hasCard(target: TargetRow): boolean {
   );
 }
 
-/** Upstream's `notificationForState`: built from the published state alone. */
+/** Upstream's `notificationForState`: built from the published state alone, its tip included. */
 export function notificationForPublish(input: {
   readonly target: TargetRow;
-  readonly state: RelayAgentActivityState;
+  readonly state: PublishedActivity;
   readonly nowMs: number;
 }): ChosenDelivery | null {
   const { state, nowMs } = input;
@@ -339,10 +353,15 @@ export function notificationForPublish(input: {
   if (!token || isExpiredAgentActivityState(state, nowMs)) return null;
   const preferences = parsePreferences(input.target.preferences_json);
   if (!shouldAlertForActivity({ ...state, preferences, nowMs })) return null;
+  const status = statusForPhase(state.phase);
+  const notification = notificationForActivity({ ...state, status });
   return {
     kind: "push_notification",
     token,
-    notification: notificationForActivity({ ...state, status: statusForPhase(state.phase) }),
+    notification:
+      state.tip === undefined
+        ? notification
+        : { ...notification, body: tipAlertBody(status, state.tip) },
   };
 }
 

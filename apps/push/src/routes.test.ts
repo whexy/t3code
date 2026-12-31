@@ -18,6 +18,7 @@ const stubPush = (published: Array<string>) =>
               `${input.environmentId}/${input.threadId}`,
               input.state?.phase ?? "gone",
               ...(input.state?.occurrenceId === undefined ? [] : [input.state.occurrenceId]),
+              ...(input.state?.tip === undefined ? [] : [input.state.tip]),
             ].join(":"),
           );
           return { ok: true, deliveries: [] };
@@ -127,7 +128,7 @@ describe("t3-push routes", () => {
           method: "POST",
           path: publishPath,
           token: HOST,
-          body: { state: state("e1"), proof: "p", occurrenceId: "request-1" },
+          body: { state: state("e1"), proof: "p", occurrenceId: "request-1", tip: "Pick a color" },
           status: 200,
         },
         {
@@ -165,7 +166,7 @@ describe("t3-push routes", () => {
           status,
         ]);
       }
-      expect(published).toEqual(["e1/t1:running:request-1", "e1/t1:gone"]);
+      expect(published).toEqual(["e1/t1:running:request-1:Pick a color", "e1/t1:gone"]);
     }),
   );
 });

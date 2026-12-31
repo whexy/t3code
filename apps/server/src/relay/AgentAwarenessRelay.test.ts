@@ -124,6 +124,7 @@ function waitingChild(
 const PublishPayload = Schema.Struct({
   state: Schema.NullOr(RelayAgentActivityState),
   occurrenceId: Schema.optionalKey(Schema.String),
+  tip: Schema.optionalKey(Schema.String),
 });
 const decodePublishPayload = Schema.decodeUnknownSync(Schema.fromJsonString(PublishPayload));
 
@@ -241,6 +242,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
     readonly authorization: string | null;
     readonly state: RelayAgentActivityState | null;
     readonly occurrenceId: string | undefined;
+    readonly tip: string | undefined;
   }> = [];
   const fetch: typeof globalThis.fetch = Object.assign(
     (
@@ -259,6 +261,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
         authorization: new Headers(init?.headers).get("authorization"),
         state: payload.state,
         occurrenceId: payload.occurrenceId,
+        tip: payload.tip,
       });
       try {
         return Promise.resolve(
@@ -1453,6 +1456,54 @@ it.effect.each([
     assert.equal(publications[1]?.authorization, "Bearer push-token");
     assert.equal(publications[1]?.state?.threadTitle, "Renamed thread");
   }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "sends the pinned tip with a result or a wait, and only to the self-hosted push target",
+  () =>
+    Effect.gen(function* () {
+      const withTip = (overrides: Partial<OrchestrationV2ThreadShell>) => ({
+        ...shell(overrides),
+        tip: {
+          level: "important" as const,
+          title: "Review the PR",
+          body: "The fix is in [PR 12](https://example.test/12).\n\n- **Merge** `dev`",
+        },
+      });
+      const request = {
+        id: RuntimeRequestId.make("request"),
+        kind: "command" as const,
+        createdAt: DateTime.makeUnsafe(NOW),
+      };
+      const publishAll = Effect.fnUntraced(function* (selfHosted: boolean) {
+        const { relay, currentShell, publications } = yield* makeTestRelay({
+          linked: !selfHosted,
+          env: selfHosted
+            ? { T3CODE_PUSH_URL: "https://push.example.test", T3CODE_PUSH_TOKEN: "push-token" }
+            : {},
+        });
+        for (const thread of [
+          withTip({}),
+          withTip({ pendingRuntimeRequest: request }),
+          withTip({ status: "failed", activityRunStatus: null }),
+          withTip({ status: "completed", activityRunStatus: null }),
+        ]) {
+          yield* Ref.set(currentShell, thread);
+          yield* relay.publishThread(THREAD_ID);
+        }
+        yield* TestClock.adjust("5 seconds");
+        yield* relay.publishThread(THREAD_ID);
+        return publications.map(({ state, tip }) => [state?.phase, tip]);
+      });
+      const tip = "Review the PR\nThe fix is in PR 12.\n- Merge dev";
+      assert.deepEqual(yield* publishAll(true), [
+        ["running", undefined],
+        ["waiting_for_approval", tip],
+        ["failed", undefined],
+        ["completed", tip],
+      ]);
+      assert.isTrue((yield* publishAll(false)).every(([, sent]) => sent === undefined));
+    }).pipe(Effect.scoped),
 );
 
 it.effect("catches up after startup without polling after success", () =>

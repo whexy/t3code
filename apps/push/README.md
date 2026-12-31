@@ -38,6 +38,13 @@ It refuses to start, naming the variable, when a required one is missing:
 Each phone's registration picks APNs sandbox or production (`apsEnvironment`, production when
 absent). SIGTERM closes the listener and the database.
 
+## What an alert says
+
+The title is the thread's. When the agent pinned a tip on the thread, the body is the status and the
+tip, such as "Done: Safe to settle", so the alert says what is left to do. Without a tip it is the
+status and the project. A failed thread's tip is not sent, since the run ended before the agent
+could update it. One alert for several threads names the threads only.
+
 ## Endpoints
 
 The relay's paths and JSON bodies (`packages/contracts/src/relay.ts`), so hosts and the app need
